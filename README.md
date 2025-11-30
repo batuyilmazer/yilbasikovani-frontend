@@ -1,75 +1,81 @@
-# React + TypeScript + Vite
+# ITÜ Secret Santa Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+ITÜ (İstanbul Teknik Üniversitesi) öğrencileri için geliştirilmiş Secret Santa (Gizli Hediye) uygulamasının web arayüzü (frontend) uygulaması.
 
-Currently, two official plugins are available:
+Bu proje, **ITÜ Secret Santa Backend** servisine bağlanan, kullanıcıların kayıt olmasını, giriş yapmasını, fazlara göre ekranları görmesini, keşif sorularını doldurmasını ve eşleştikten sonra chat özelliğini kullanmasını sağlayan tek sayfa uygulamadır (SPA).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+---
 
-## React Compiler
+## 📋 İçindekiler
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+- [Genel Bakış](#-genel-bakış)
+- [Teknolojiler](#-teknolojiler)
+- [Kurulum](#-kurulum)
+  - [Gereksinimler](#gereksinimler)
+  - [Adımlar](#adımlar)
+- [Yapılandırma](#-yapılandırma)
+  - [Environment Değişkenleri](#environment-değişkenleri)
+- [Proje Yapısı](#-proje-yapısı)
+- [Geliştirme Ortamı](#-geliştirme-ortamı)
+  - [NPM Script’leri](#npm-scriptleri)
+- [Docker ile Çalıştırma](#-docker-ile-çalıştırma)
+- [Backend ile Entegrasyon](#-backend-ile-entegrasyon)
+- [Uygulama Ekranları & Fazlar](#-uygulama-ekranları--fazlar)
+- [Kod Kalitesi & Stil](#-kod-kalitesi--stil)
+- [Katkıda Bulunma](#-katkıda-bulunma)
+- [Lisans & İletişim](#-lisans--iletişim)
 
-Note: This will impact Vite dev & build performances.
+---
 
-## Expanding the ESLint configuration
+## 🎯 Genel Bakış
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+ITÜ Secret Santa Frontend uygulaması, ITÜ’lü öğrencilerin:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- Secret Santa etkinliğine **kayıt olmasını**,
+- **Giriş yapmasını** ve hesaplarını yönetmesini,
+- **Uygulama fazlarına** göre:
+  - Kayıt ekranlarını,
+  - Keşif sorularını,
+  - Eşleşme bilgisini,
+  - Chat ekranını
+  görmesini sağlayan modern bir web arayüzüdür.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Uygulama:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- **Backend API** (REST + WebSocket) ile konuşur,
+- JWT tabanlı auth mekanizmasını kullanır,
+- Faz bazlı backend mantığını UI’da yansıtır (örneğin: bazı fazlarda butonlar/sayfalar devre dışı).
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 🛠 Teknolojiler
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- **Build Tool / Dev Server**: [Vite](https://vitejs.dev/)
+- **Frontend Framework**: React (SPA)
+- **Dil**: TypeScript (*veya JavaScript – projeye göre uyarlayabilirsiniz*)
+- **Stil**: Tailwind CSS
+- **State Yönetimi**: React context / hooks tabanlı lokal state (veya proje yapısına göre ek kütüphane)
+- **HTTP İstekleri**: Fetch API / Axios
+- **Gerçek Zamanlı**: Socket.IO client (backend chat ile entegrasyon için)
+- **Paket Yönetimi**: npm
+- **Konteyner**: Docker, docker-compose
+- **Versiyon Kontrol**: Git
+
+---
+
+## 📦 Kurulum
+
+### Gereksinimler
+
+- Node.js (v18 veya üzeri, önerilen: v20)
+- npm
+- Git
+- (Opsiyonel) Docker & Docker Compose
+
+### Adımlar
+
+1. **Projeyi klonlayın**
+
+   ```bash
+   git clone <repository-url>
+   cd itu-secretsanta-frontend
