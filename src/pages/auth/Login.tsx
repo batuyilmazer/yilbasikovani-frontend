@@ -1,10 +1,20 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { ApiException } from '../../api/apiFetch';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Get the intended destination or default to home
+  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
 
   const validateEmail = (email: string): boolean => {
     return email.endsWith('@itu.edu.tr');
@@ -14,7 +24,7 @@ const Login = () => {
     return password.length >= 8;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -30,8 +40,28 @@ const Login = () => {
       return;
     }
 
-    // TODO: Implement login logic
-    console.log('Login:', { email, password });
+    setIsSubmitting(true);
+
+    try {
+      await login({ email, password });
+      navigate(from, { replace: true });
+    } catch (err) {
+      if (err instanceof ApiException) {
+        // Handle specific error codes
+        if (err.code === 'INVALID_CREDENTIALS') {
+          setError('E-posta veya şifre hatalı.');
+        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
+          const messages = err.details.map((d) => d.message).join(' ');
+          setError(messages);
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -48,6 +78,7 @@ const Login = () => {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ornek@itu.edu.tr"
             required
+            disabled={isSubmitting}
           />
         </div>
         <div>
@@ -60,10 +91,11 @@ const Login = () => {
             placeholder="En az 8 karakter"
             required
             minLength={8}
+            disabled={isSubmitting}
           />
         </div>
-        <button type="submit">
-          Giriş Yap
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Giriş yapılıyor...' : 'Giriş Yap'}
         </button>
       </form>
       <div>
