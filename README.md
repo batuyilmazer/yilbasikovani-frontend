@@ -1,8 +1,8 @@
-# ITÜ Secret Santa Frontend
+# İTU Secret Santa Frontend
 
-ITÜ (İstanbul Teknik Üniversitesi) öğrencileri için geliştirilmiş Secret Santa (Gizli Hediye) uygulamasının web arayüzü (frontend) uygulaması.
+İTÜ (İstanbul Teknik Üniversitesi) öğrencileri için geliştirilmiş Secret Santa (Gizli Hediye) uygulamasının web arayüzü (frontend) uygulaması.
 
-Bu proje, **ITÜ Secret Santa Backend** servisine bağlanan, kullanıcıların kayıt olmasını, giriş yapmasını, fazlara göre ekranları görmesini, keşif sorularını doldurmasını ve eşleştikten sonra chat özelliğini kullanmasını sağlayan tek sayfa uygulamadır (SPA).
+Bu proje, **İTÜ Secret Santa Backend** servisine bağlanan, kullanıcıların kayıt olmasını, giriş yapmasını, fazlara göre ekranları görmesini, keşif sorularını doldurmasını ve eşleştikten sonra chat özelliğini kullanmasını sağlayan tek sayfa uygulamadır (SPA).
 
 ---
 
