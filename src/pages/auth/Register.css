@@ -1,0 +1,131 @@
+/* Register Page Styles */
+
+#register-container {
+  @apply min-h-screen flex flex-col items-center justify-center p-6;
+  background-color: #1e351f;
+}
+
+.register-title-image {
+  @apply h-auto mb-6 max-w-64 mx-auto block;
+}
+
+.register-error {
+  @apply text-red-500 text-sm mb-4 text-center;
+}
+
+.register-form {
+  @apply flex flex-col gap-4 w-full max-w-sm;
+}
+
+.register-field {
+  @apply flex flex-col gap-0 -my-1;
+}
+
+.register-field label {
+  @apply font-blackhood;
+  font-size: 1.75rem;
+  color: #ADBAAE;
+}
+
+.register-field input,
+.register-field select {
+  @apply px-4 py-2 rounded-lg border border-gray-300 bg-white;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.register-next-btn {
+  @apply mt-6 py-3 px-6 rounded-lg font-semibold transition-colors;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  background-color: #C34044;
+  color: white;
+}
+
+.register-next-btn:hover:not(:disabled) {
+  background-color: #a33538;
+}
+
+.register-footer {
+  @apply mt-6 text-center text-sm;
+  color: #608D64;
+}
+
+.register-footer a {
+  @apply font-semibold no-underline transition-colors;
+  color: #C34044;
+}
+
+.register-footer a:hover {
+  color: #a33538;
+}
+
+/* Question Step Styles */
+
+.question-step {
+  @apply flex flex-col items-center w-full max-w-md;
+}
+
+.question-progress {
+  @apply mb-6 text-center;
+  color: #ADBAAE;
+  font-size: 1rem;
+}
+
+.question-card {
+  @apply w-full p-6 rounded-xl mb-6;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.question-text {
+  @apply font-blackhood text-center mb-6;
+  font-size: 1.5rem;
+  color: #ADBAAE;
+}
+
+.question-options {
+  @apply flex flex-col gap-3;
+}
+
+.question-option {
+  @apply py-3 px-4 rounded-lg border-2 transition-all font-medium;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: transparent;
+  color: #333;
+}
+
+.question-option:hover:not(:disabled) {
+  background-color: white;
+  border-color: #608D64;
+}
+
+.question-option.selected {
+  background-color: #608D64;
+  border-color: #608D64;
+  color: white;
+}
+
+.question-navigation {
+  @apply flex gap-4 w-full;
+}
+
+.question-back-btn {
+  @apply flex-1 py-3 px-6 rounded-lg font-semibold transition-colors;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ADBAAE;
+}
+
+.question-back-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+.question-next-btn {
+  @apply flex-1 py-3 px-6 rounded-lg font-semibold transition-colors;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  background-color: #C34044;
+  color: white;
+}
+
+.question-next-btn:hover:not(:disabled) {
+  background-color: #a33538;
+}

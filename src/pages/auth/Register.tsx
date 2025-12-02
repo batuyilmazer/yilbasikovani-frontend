@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiException } from '../../api/apiFetch';
-import { DEPARTMENT_LABELS, type Department } from '../../api/types';
-
-const DEPARTMENTS = Object.entries(DEPARTMENT_LABELS) as [Department, string][];
+import { type Department } from '../../api/types';
+import PersonalInfoStep from './steps/PersonalInfoStep';
+import QuestionStep from './steps/QuestionStep';
+import './Register.css';
 
 // Placeholder questions for matchSignature generation
 const QUESTIONS = [
@@ -85,82 +86,107 @@ const generateMatchSignature = (answers: number[]): string => {
 };
 
 const Register = () => {
+  // Step state: 0 = personal info, 1-11 = questions
+  const [step, setStep] = useState(0);
+
+  // Personal info state
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [department, setDepartment] = useState<Department | ''>('');
+
+  // Question answers state
   const [questionAnswers, setQuestionAnswers] = useState<number[]>(Array(11).fill(0));
+
+  // UI state
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  const validateEmail = (email: string): boolean => {
-    return email.endsWith('@itu.edu.tr');
+  const validateEmail = (emailValue: string): boolean => {
+    return emailValue.endsWith('@itu.edu.tr');
   };
 
-  const validatePassword = (password: string): boolean => {
-    return password.length >= 8;
+  const validatePassword = (passwordValue: string): boolean => {
+    return passwordValue.length >= 8;
   };
 
-  const handleOptionSelect = (questionIndex: number, optionValue: number) => {
+  // Validate personal info (step 0)
+  const validatePersonalInfo = (): boolean => {
+    if (firstName.trim().length < 2) {
+      setError('İsim en az 2 karakter olmalıdır.');
+      return false;
+    }
+    if (lastName.trim().length < 2) {
+      setError('Soyisim en az 2 karakter olmalıdır.');
+      return false;
+    }
+    if (!validateEmail(email)) {
+      setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
+      return false;
+    }
+    if (!validatePassword(password)) {
+      setError('Şifre en az 8 karakter olmalıdır.');
+      return false;
+    }
+    if (password !== confirmPassword) {
+      setError('Şifreler eşleşmiyor!');
+      return false;
+    }
+    if (!department) {
+      setError('Lütfen bölümünüzü seçin.');
+      return false;
+    }
+    return true;
+  };
+
+  // Handle next from personal info step
+  const handlePersonalInfoNext = () => {
+    setError('');
+    if (validatePersonalInfo()) {
+      setStep(1);
+    }
+  };
+
+  // Handle option select for questions
+  const handleOptionSelect = (optionValue: number) => {
+    const questionIndex = step - 1;
     const newAnswers = [...questionAnswers];
     newAnswers[questionIndex] = optionValue;
     setQuestionAnswers(newAnswers);
   };
 
-  // Count answered questions for progress indicator
-  const answeredCount = questionAnswers.filter((a) => a >= 1 && a <= 4).length;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Handle next from question step
+  const handleQuestionNext = async () => {
     setError('');
+    const questionIndex = step - 1;
 
-    // Validate first name
-    if (firstName.trim().length < 2) {
-      setError('İsim en az 2 karakter olmalıdır.');
+    // Validate current question is answered
+    if (questionAnswers[questionIndex] < 1 || questionAnswers[questionIndex] > 4) {
+      setError('Lütfen bir seçenek seçin.');
       return;
     }
 
-    // Validate last name
-    if (lastName.trim().length < 2) {
-      setError('Soyisim en az 2 karakter olmalıdır.');
-      return;
+    // If last question, submit the form
+    if (step === QUESTIONS.length) {
+      await handleSubmit();
+    } else {
+      setStep(step + 1);
     }
+  };
 
-    // Validate email
-    if (!validateEmail(email)) {
-      setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
-      return;
-    }
+  // Handle back from question step
+  const handleQuestionBack = () => {
+    setError('');
+    setStep(step - 1);
+  };
 
-    // Validate password
-    if (!validatePassword(password)) {
-      setError('Şifre en az 8 karakter olmalıdır.');
-      return;
-    }
-
-    // Validate password confirmation
-    if (password !== confirmPassword) {
-      setError('Şifreler eşleşmiyor!');
-      return;
-    }
-
-    // Validate department
-    if (!department) {
-      setError('Lütfen bölümünüzü seçin.');
-      return;
-    }
-
-    // Validate all questions are answered
-    if (questionAnswers.some((a) => a < 1 || a > 4)) {
-      setError('Lütfen tüm sorular için bir seçenek seçin.');
-      return;
-    }
-
+  // Handle form submission
+  const handleSubmit = async () => {
     // Generate matchSignature from answers
     const matchSignature = generateMatchSignature(questionAnswers);
 
@@ -172,13 +198,12 @@ const Register = () => {
         password,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        department,
+        department: department as Department,
         matchSignature,
       });
       navigate('/', { replace: true });
     } catch (err) {
       if (err instanceof ApiException) {
-        // Handle specific error codes
         if (err.code === 'EMAIL_IN_USE') {
           setError('Bu e-posta adresi zaten kullanılıyor.');
         } else if (err.code === 'VALIDATION_ERROR' && err.details) {
@@ -198,161 +223,43 @@ const Register = () => {
   };
 
   return (
-    <div>
-      <h2>Hesap Oluştur</h2>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="firstName">İsmin</label>
-          <input
-            type="text"
-            id="firstName"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            placeholder="İsminizi girin"
-            required
-            minLength={2}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div>
-          <label htmlFor="lastName">Soyismin</label>
-          <input
-            type="text"
-            id="lastName"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            placeholder="Soyisminizi girin"
-            required
-            minLength={2}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div>
-          <label htmlFor="email">İTÜ Mail'in</label>
-          <input
-            type="email"
-            id="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="ornek@itu.edu.tr"
-            required
-            disabled={isSubmitting}
-          />
-        </div>
-        <div>
-          <label htmlFor="department">Bölümün</label>
-          <select
-            id="department"
-            value={department}
-            onChange={(e) => setDepartment(e.target.value as Department)}
-            required
-            disabled={isSubmitting}
-          >
-            <option value="">Bölüm seçin...</option>
-            {DEPARTMENTS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
+    <div id="register-container">
+      {/* Step 0: Personal Info */}
+      {step === 0 && (
+        <PersonalInfoStep
+          firstName={firstName}
+          setFirstName={setFirstName}
+          lastName={lastName}
+          setLastName={setLastName}
+          email={email}
+          setEmail={setEmail}
+          department={department}
+          setDepartment={setDepartment}
+          password={password}
+          setPassword={setPassword}
+          confirmPassword={confirmPassword}
+          setConfirmPassword={setConfirmPassword}
+          error={error}
+          isSubmitting={isSubmitting}
+          onNext={handlePersonalInfoNext}
+        />
+      )}
 
-        {/* Questionnaire Section */}
-        <div style={{ marginTop: '24px', marginBottom: '24px' }}>
-          <h3>Eşleşme Soruları</h3>
-          <p style={{ color: '#666', marginBottom: '16px' }}>
-            {answeredCount}/11 soru cevaplandı
-          </p>
-
-          {QUESTIONS.map((question, qIndex) => (
-            <div
-              key={question.id}
-              style={{
-                marginBottom: '20px',
-                padding: '16px',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                backgroundColor:
-                  questionAnswers[qIndex] > 0 ? '#f0fff0' : '#fff',
-              }}
-            >
-              <p style={{ fontWeight: 'bold', marginBottom: '12px' }}>
-                {question.text}
-              </p>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                }}
-              >
-                {question.options.map((option, optIndex) => {
-                  const optionValue = optIndex + 1; // 1-4
-                  const isSelected = questionAnswers[qIndex] === optionValue;
-                  return (
-                    <button
-                      key={optIndex}
-                      type="button"
-                      onClick={() => handleOptionSelect(qIndex, optionValue)}
-                      disabled={isSubmitting}
-                      style={{
-                        padding: '10px 16px',
-                        border: isSelected
-                          ? '2px solid #007bff'
-                          : '1px solid #ccc',
-                        borderRadius: '6px',
-                        backgroundColor: isSelected ? '#007bff' : '#fff',
-                        color: isSelected ? '#fff' : '#333',
-                        cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                        fontWeight: isSelected ? 'bold' : 'normal',
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      {option}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div>
-          <label htmlFor="password">Şifren</label>
-          <input
-            type="password"
-            id="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="En az 8 karakter"
-            required
-            minLength={8}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div>
-          <label htmlFor="confirmPassword">Şifreni Onayla</label>
-          <input
-            type="password"
-            id="confirmPassword"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Şifreni tekrar gir"
-            required
-            minLength={8}
-            disabled={isSubmitting}
-          />
-        </div>
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Kayıt yapılıyor...' : 'Hesap Oluştur'}
-        </button>
-      </form>
-      <div>
-        <p>
-          Zaten hesabın var mı? <Link to="/auth/login">Giriş Yap</Link>
-        </p>
-      </div>
+      {/* Steps 1-11: Questions */}
+      {step >= 1 && step <= QUESTIONS.length && (
+        <QuestionStep
+          question={QUESTIONS[step - 1]}
+          questionIndex={step - 1}
+          totalQuestions={QUESTIONS.length}
+          selectedOption={questionAnswers[step - 1]}
+          onSelect={handleOptionSelect}
+          onNext={handleQuestionNext}
+          onBack={handleQuestionBack}
+          isLastQuestion={step === QUESTIONS.length}
+          isSubmitting={isSubmitting}
+          error={error}
+        />
+      )}
     </div>
   );
 };
