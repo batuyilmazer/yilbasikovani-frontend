@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiException } from '../../api/apiFetch';
+import { FramedInput } from '../../components/ui/FramedInput';
+import { FramedButton } from '../../components/ui/FramedButton';
+import './Login.css';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -65,13 +68,13 @@ const Login = () => {
   };
 
   return (
-    <div>
-      <h2>Giriş Yap</h2>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-      <form onSubmit={handleSubmit}>
-        <div>
+    <div id="login-container">
+      <img id="login-title" src="/images/text_girisyap.png" alt="Giriş Yap" />
+      {error && <p id="login-error">{error}</p>}
+      <form id="login-form" onSubmit={handleSubmit}>
+        <div className="login-field">
           <label htmlFor="email">İTÜ Mail'in</label>
-          <input
+          <FramedInput
             type="email"
             id="email"
             value={email}
@@ -81,9 +84,9 @@ const Login = () => {
             disabled={isSubmitting}
           />
         </div>
-        <div>
+        <div className="login-field">
           <label htmlFor="password">Şifren</label>
-          <input
+          <FramedInput
             type="password"
             id="password"
             value={password}
@@ -94,11 +97,12 @@ const Login = () => {
             disabled={isSubmitting}
           />
         </div>
-        <button type="submit" disabled={isSubmitting}>
+        <FramedButton type="submit" disabled={isSubmitting} id="login-submit-btn">
           {isSubmitting ? 'Giriş yapılıyor...' : 'Giriş Yap'}
-        </button>
+        </FramedButton>
       </form>
-      <div>
+
+      <div id="login-footer">
         <p>
           Hesabın yok mu? <Link to="/auth/register">Hesap Oluştur</Link>
         </p>

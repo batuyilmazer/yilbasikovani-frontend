@@ -12,7 +12,9 @@
 }
 
 @import "./pages/Landing.css";
+@import "./pages/auth/Login.css";
 @import "./components/ui/FramedButton/FramedButton.css";
+@import "./components/ui/FramedInput/FramedInput.css";
 
 :root {
   /* Font defaults - can be overridden */

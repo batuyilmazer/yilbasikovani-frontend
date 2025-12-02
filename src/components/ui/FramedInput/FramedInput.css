@@ -1,0 +1,26 @@
+.framed-input {
+  @apply relative inline-flex items-center justify-center;
+  @apply w-full;
+}
+
+.framed-input__bg {
+  @apply w-full h-auto;
+  display: block;
+}
+
+.framed-input__field {
+  @apply absolute inset-0;
+  @apply w-full h-full;
+  @apply bg-transparent border-none outline-none;
+  @apply text-[#73604E] font-blackhood;
+  @apply px-6 py-2;
+  @apply placeholder:text-[#D2B9A1];
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  font-size: 1.75rem;
+  text-indent: 0.75rem;
+}
+
+.framed-input__field:focus {
+  @apply outline-none;
+}
+

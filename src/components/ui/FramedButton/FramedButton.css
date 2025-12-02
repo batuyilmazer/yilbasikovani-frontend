@@ -21,3 +21,8 @@
   transform: translateY(-4px);
 }
 
+.framed-button--disabled {
+  @apply opacity-50 cursor-not-allowed;
+  @apply hover:scale-100 active:scale-100;
+}
+
