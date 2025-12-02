@@ -6,11 +6,12 @@
 }
 
 .register-title-image {
-  @apply h-auto mb-6 max-w-64 mx-auto block;
+  @apply h-auto mb-6 max-w-72 mx-auto block;
 }
 
 .register-error {
-  @apply text-red-500 text-sm mb-4 text-center;
+  @apply text-red-500 mb-4 text-center font-blackhood;
+  font-size: 1.5rem;
 }
 
 .register-form {
@@ -22,15 +23,25 @@
 }
 
 .register-field label {
-  @apply font-blackhood;
+  @apply font-blackhood -mb-2 mt-2;
   font-size: 1.75rem;
   color: #ADBAAE;
 }
 
-.register-field input,
-.register-field select {
-  @apply px-4 py-2 rounded-lg border border-gray-300 bg-white;
+.register-submit-btn {
+  margin-top: 16px;
+}
+
+.register-navigation {
+  @apply flex items-center gap-4 w-full mt-4;
+}
+
+.register-back-btn {
+  @apply font-blackhood bg-transparent border-none cursor-pointer whitespace-nowrap;
   @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply mt-5;
+  color: #ADBAAE;
+  font-size: 1.75rem;
 }
 
 .register-next-btn {
@@ -71,61 +82,16 @@
 }
 
 .question-card {
-  @apply w-full p-6 rounded-xl mb-6;
-  background-color: rgba(255, 255, 255, 0.1);
+  @apply w-full p-6 mb-6;
 }
 
 .question-text {
-  @apply font-blackhood text-center mb-6;
-  font-size: 1.5rem;
-  color: #ADBAAE;
+  @apply font-blackhood text-center mb-6 whitespace-pre-line;
+  font-size: 2.5rem;
+  color: #F5E2CF;
+  line-height: 1.0;
 }
 
 .question-options {
-  @apply flex flex-col gap-3;
-}
-
-.question-option {
-  @apply py-3 px-4 rounded-lg border-2 transition-all font-medium;
-  @apply disabled:opacity-50 disabled:cursor-not-allowed;
-  background-color: rgba(255, 255, 255, 0.9);
-  border-color: transparent;
-  color: #333;
-}
-
-.question-option:hover:not(:disabled) {
-  background-color: white;
-  border-color: #608D64;
-}
-
-.question-option.selected {
-  background-color: #608D64;
-  border-color: #608D64;
-  color: white;
-}
-
-.question-navigation {
-  @apply flex gap-4 w-full;
-}
-
-.question-back-btn {
-  @apply flex-1 py-3 px-6 rounded-lg font-semibold transition-colors;
-  @apply disabled:opacity-50 disabled:cursor-not-allowed;
-  background-color: rgba(255, 255, 255, 0.2);
-  color: #ADBAAE;
-}
-
-.question-back-btn:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.3);
-}
-
-.question-next-btn {
-  @apply flex-1 py-3 px-6 rounded-lg font-semibold transition-colors;
-  @apply disabled:opacity-50 disabled:cursor-not-allowed;
-  background-color: #C34044;
-  color: white;
-}
-
-.question-next-btn:hover:not(:disabled) {
-  background-color: #a33538;
+  @apply grid grid-cols-2 gap-3;
 }

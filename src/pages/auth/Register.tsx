@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ApiException } from '../../api/apiFetch';
 import { type Department } from '../../api/types';
 import PersonalInfoStep from './steps/PersonalInfoStep';
+import CredentialsStep from './steps/CredentialsStep';
 import QuestionStep from './steps/QuestionStep';
 import './Register.css';
 
@@ -66,6 +67,12 @@ const QUESTIONS = [
   },
 ];
 
+// Step constants
+const STEP_PERSONAL_INFO = 0;
+const STEP_CREDENTIALS = 1;
+const STEP_QUESTIONS_START = 2;
+const STEP_QUESTIONS_END = STEP_QUESTIONS_START + QUESTIONS.length - 1;
+
 // DEBUG: Set to true to log matchSignature to console
 const DEBUG_MATCH_SIGNATURE = false;
 
@@ -86,16 +93,28 @@ const generateMatchSignature = (answers: number[]): string => {
 };
 
 const Register = () => {
-  // Step state: 0 = personal info, 1-11 = questions
+  // Step state: 0 = personal info, 1 = credentials, 2-12 = questions
   const [step, setStep] = useState(0);
 
   // Personal info state
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [department, setDepartment] = useState<Department | ''>('');
+
+  // Credentials state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [department, setDepartment] = useState<Department | ''>('');
+
+  // Parse fullName into firstName and lastName
+  // Last word is lastName, rest is firstName
+  const parseFullName = (name: string): { firstName: string; lastName: string } => {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) {
+      return { firstName: parts[0], lastName: '' };
+    }
+    const lastName = parts.pop() || '';
+    const firstName = parts.join(' ');
+    return { firstName, lastName };
+  };
 
   // Question answers state
   const [questionAnswers, setQuestionAnswers] = useState<number[]>(Array(11).fill(0));
@@ -117,24 +136,13 @@ const Register = () => {
 
   // Validate personal info (step 0)
   const validatePersonalInfo = (): boolean => {
-    if (firstName.trim().length < 2) {
-      setError('İsim en az 2 karakter olmalıdır.');
+    const { firstName, lastName } = parseFullName(fullName);
+    if (firstName.length < 2) {
+      setError('İsmini & Soyismini doğru yazdığından emin ol.');
       return false;
     }
-    if (lastName.trim().length < 2) {
-      setError('Soyisim en az 2 karakter olmalıdır.');
-      return false;
-    }
-    if (!validateEmail(email)) {
-      setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
-      return false;
-    }
-    if (!validatePassword(password)) {
-      setError('Şifre en az 8 karakter olmalıdır.');
-      return false;
-    }
-    if (password !== confirmPassword) {
-      setError('Şifreler eşleşmiyor!');
+    if (lastName.length < 2) {
+      setError('İsmini & Soyismini doğru yazdığından emin ol.');
       return false;
     }
     if (!department) {
@@ -144,17 +152,44 @@ const Register = () => {
     return true;
   };
 
+  // Validate credentials (step 1)
+  const validateCredentials = (): boolean => {
+    if (!validateEmail(email)) {
+      setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
+      return false;
+    }
+    if (!validatePassword(password)) {
+      setError('Şifre en az 8 karakter olmalıdır.');
+      return false;
+    }
+    return true;
+  };
+
   // Handle next from personal info step
   const handlePersonalInfoNext = () => {
     setError('');
     if (validatePersonalInfo()) {
-      setStep(1);
+      setStep(STEP_CREDENTIALS);
     }
+  };
+
+  // Handle next from credentials step
+  const handleCredentialsNext = () => {
+    setError('');
+    if (validateCredentials()) {
+      setStep(STEP_QUESTIONS_START);
+    }
+  };
+
+  // Handle back from credentials step
+  const handleCredentialsBack = () => {
+    setError('');
+    setStep(STEP_PERSONAL_INFO);
   };
 
   // Handle option select for questions
   const handleOptionSelect = (optionValue: number) => {
-    const questionIndex = step - 1;
+    const questionIndex = step - STEP_QUESTIONS_START;
     const newAnswers = [...questionAnswers];
     newAnswers[questionIndex] = optionValue;
     setQuestionAnswers(newAnswers);
@@ -163,7 +198,7 @@ const Register = () => {
   // Handle next from question step
   const handleQuestionNext = async () => {
     setError('');
-    const questionIndex = step - 1;
+    const questionIndex = step - STEP_QUESTIONS_START;
 
     // Validate current question is answered
     if (questionAnswers[questionIndex] < 1 || questionAnswers[questionIndex] > 4) {
@@ -172,7 +207,7 @@ const Register = () => {
     }
 
     // If last question, submit the form
-    if (step === QUESTIONS.length) {
+    if (step === STEP_QUESTIONS_END) {
       await handleSubmit();
     } else {
       setStep(step + 1);
@@ -182,7 +217,11 @@ const Register = () => {
   // Handle back from question step
   const handleQuestionBack = () => {
     setError('');
-    setStep(step - 1);
+    if (step === STEP_QUESTIONS_START) {
+      setStep(STEP_CREDENTIALS);
+    } else {
+      setStep(step - 1);
+    }
   };
 
   // Handle form submission
@@ -190,14 +229,17 @@ const Register = () => {
     // Generate matchSignature from answers
     const matchSignature = generateMatchSignature(questionAnswers);
 
+    // Parse fullName into firstName and lastName
+    const { firstName, lastName } = parseFullName(fullName);
+
     setIsSubmitting(true);
 
     try {
       await register({
         email,
         password,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
+        firstName,
+        lastName,
         department: department as Department,
         matchSignature,
       });
@@ -224,38 +266,44 @@ const Register = () => {
 
   return (
     <div id="register-container">
-      {/* Step 0: Personal Info */}
-      {step === 0 && (
+      {/* Step 0: Personal Info (fullName, department) */}
+      {step === STEP_PERSONAL_INFO && (
         <PersonalInfoStep
-          firstName={firstName}
-          setFirstName={setFirstName}
-          lastName={lastName}
-          setLastName={setLastName}
-          email={email}
-          setEmail={setEmail}
+          fullName={fullName}
+          setFullName={setFullName}
           department={department}
           setDepartment={setDepartment}
-          password={password}
-          setPassword={setPassword}
-          confirmPassword={confirmPassword}
-          setConfirmPassword={setConfirmPassword}
           error={error}
           isSubmitting={isSubmitting}
           onNext={handlePersonalInfoNext}
         />
       )}
 
-      {/* Steps 1-11: Questions */}
-      {step >= 1 && step <= QUESTIONS.length && (
+      {/* Step 1: Credentials (email, password) */}
+      {step === STEP_CREDENTIALS && (
+        <CredentialsStep
+          email={email}
+          setEmail={setEmail}
+          password={password}
+          setPassword={setPassword}
+          error={error}
+          isSubmitting={isSubmitting}
+          onNext={handleCredentialsNext}
+          onBack={handleCredentialsBack}
+        />
+      )}
+
+      {/* Steps 2-12: Questions */}
+      {step >= STEP_QUESTIONS_START && step <= STEP_QUESTIONS_END && (
         <QuestionStep
-          question={QUESTIONS[step - 1]}
-          questionIndex={step - 1}
+          question={QUESTIONS[step - STEP_QUESTIONS_START]}
+          questionIndex={step - STEP_QUESTIONS_START}
           totalQuestions={QUESTIONS.length}
-          selectedOption={questionAnswers[step - 1]}
+          selectedOption={questionAnswers[step - STEP_QUESTIONS_START]}
           onSelect={handleOptionSelect}
           onNext={handleQuestionNext}
           onBack={handleQuestionBack}
-          isLastQuestion={step === QUESTIONS.length}
+          isLastQuestion={step === STEP_QUESTIONS_END}
           isSubmitting={isSubmitting}
           error={error}
         />

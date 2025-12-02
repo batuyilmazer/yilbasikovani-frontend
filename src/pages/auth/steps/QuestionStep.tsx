@@ -1,3 +1,6 @@
+import FramedOption from '../../../components/ui/FramedOption/FramedOption';
+import FramedButton from '../../../components/ui/FramedButton/FramedButton';
+
 interface Question {
   id: number;
   text: string;
@@ -44,41 +47,39 @@ const QuestionStep = ({
             const optionValue = optIndex + 1;
             const isSelected = selectedOption === optionValue;
             return (
-              <button
+              <FramedOption
                 key={optIndex}
-                type="button"
-                className={`question-option ${isSelected ? 'selected' : ''}`}
                 onClick={() => onSelect(optionValue)}
                 disabled={isSubmitting}
+                selected={isSelected}
               >
                 {option}
-              </button>
+              </FramedOption>
             );
           })}
         </div>
       </div>
 
-      <div className="question-navigation">
+      <div className="register-navigation">
         <button
           type="button"
-          className="question-back-btn"
+          className="register-back-btn"
           onClick={onBack}
           disabled={isSubmitting}
         >
-          Geri
+          &lt; Geri
         </button>
-        <button
-          type="button"
-          className="question-next-btn"
+        <FramedButton
           onClick={onNext}
           disabled={isSubmitting}
+          className="register-submit-btn"
         >
           {isLastQuestion
             ? isSubmitting
               ? 'Kayıt yapılıyor...'
               : 'Hesap Oluştur'
             : 'İlerle'}
-        </button>
+        </FramedButton>
       </div>
     </div>
   );
