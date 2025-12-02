@@ -1,5 +1,6 @@
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
+import Landing from './pages/Landing';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -28,33 +29,28 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   return <>{children}</>;
 }
 
-// Simple auth layout - inline to avoid extra file
-const AuthLayout = () => (
-  <div>
-    <div>
-      <div>
-        <h1>ITU Tree</h1>
-        <p>Welcome to ITU Tree Platform</p>
-      </div>
-      <div>
-        <Outlet />
-      </div>
-    </div>
-  </div>
-);
-
 function App() {
   return (
     <Routes>
-      {/* Protected routes */}
+      {/* Landing page - public, redirects to /home if authenticated */}
       <Route
         path="/"
+        element={
+          <PublicOnlyRoute>
+            <Landing />
+          </PublicOnlyRoute>
+        }
+      />
+
+      {/* Protected routes */}
+      <Route
+        path="/home"
         element={
           <ProtectedRoute>
             <Home />
@@ -64,19 +60,24 @@ function App() {
 
       {/* Public auth routes - redirect if already authenticated */}
       <Route
-        path="/auth"
+        path="/auth/login"
         element={
           <PublicOnlyRoute>
-            <AuthLayout />
+            <Login />
           </PublicOnlyRoute>
         }
-      >
-        <Route index element={<Navigate to="/auth/login" replace />} />
-        <Route path="login" element={<Login />} />
-        <Route path="register" element={<Register />} />
-      </Route>
+      />
+      <Route
+        path="/auth/register"
+        element={
+          <PublicOnlyRoute>
+            <Register />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
 
-      {/* Catch all - redirect to home */}
+      {/* Catch all - redirect to landing */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
