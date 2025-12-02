@@ -9,7 +9,7 @@
 
 #landing-logo img {
   @apply max-w-full h-auto;
-  width: 150px;
+  width: 200px;
 }
 
 #landing-image {
@@ -25,15 +25,17 @@
   @apply flex flex-col gap-4 w-full max-w-xs;
 }
 
-#landing-auth-buttons a {
-  @apply block text-center py-3 px-6 rounded-lg font-medium transition-colors;
+#login-text {
+  @apply text-center text-sm;
+  color: #608D64;
 }
 
-#btn-login {
-  @apply bg-white text-[#1e351f] hover:bg-gray-100;
+#login-text a {
+  @apply font-semibold no-underline transition-colors;
+  color: #C34044;
 }
 
-#btn-register {
-  @apply border-2 border-white text-white hover:bg-white/10;
+#login-text a:hover {
+  color: #a33538;
 }
 

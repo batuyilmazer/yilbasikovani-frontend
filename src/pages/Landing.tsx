@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import './Landing.css';
+import { FramedButton } from '../components/ui/FramedButton';
 
 const Landing = () => {
   return (
@@ -16,12 +17,12 @@ const Landing = () => {
 
       {/* Auth Buttons */}
       <div id="landing-auth-buttons">
-        <Link to="/auth/register" id="btn-register">
-          Hesap Oluştur
-        </Link>
-        <Link to="/auth/login" id="btn-login">
-          Giriş Yap
-        </Link>
+        <FramedButton to="/auth/register">
+          Hediyeleşmeye Katıl!
+        </FramedButton>
+        <p id="login-text">
+          Zaten daha önce hesap açtın mı? <Link to="/auth/login">Giriş Yap</Link>
+        </p>
       </div>
     </div>
   );
