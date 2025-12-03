@@ -1,9 +1,10 @@
 .multi-select-step {
-  @apply flex flex-col items-center w-full max-w-2xl;
+  @apply flex flex-col items-center w-full overflow-hidden;
+  max-width: 100vw;
 }
 
 .multi-select-card {
-  @apply w-full p-6 mb-6;
+  @apply w-full p-6 mb-6 overflow-hidden;
 }
 
 .multi-select-count {
@@ -12,20 +13,33 @@
   color: #ADBAAE;
 }
 
-.multi-select-grid {
-  @apply grid gap-2;
-  grid-template-columns: repeat(10, 1fr);
+/* Scroll wrapper - clips overflow */
+.multi-select-scroll-wrapper {
+  @apply w-full overflow-x-auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
 }
 
-@media (max-width: 640px) {
-  .multi-select-grid {
-    grid-template-columns: repeat(5, 1fr);
-  }
+.multi-select-scroll-wrapper::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
 }
 
+/* Scroll content - contains both original and duplicate rows */
+.multi-select-scroll-content {
+  @apply flex flex-col gap-3;
+  width: max-content;
+}
+
+/* Each row is a horizontal flex container */
+.multi-select-row {
+  @apply flex gap-2;
+}
+
+/* Option width based on content */
 .multi-select-option {
-  @apply flex items-center justify-center p-2 rounded cursor-pointer transition-all duration-150;
+  @apply flex items-center justify-center px-4 py-2 rounded cursor-pointer transition-all duration-150;
   @apply hover:scale-105;
+  @apply shrink-0; /* Prevent shrinking */
   background-color: rgba(45, 80, 48, 0.6);
   border: 2px solid #4a7c4f;
 }
@@ -41,11 +55,11 @@
 }
 
 .multi-select-checkbox {
-  @apply sr-only; /* Hide native checkbox, use custom styling */
+  @apply sr-only;
 }
 
 .multi-select-label {
-  @apply font-blackhood text-center select-none;
+  @apply font-blackhood text-center select-none whitespace-nowrap;
   font-size: 1.25rem;
   color: #c8dcc9;
 }
@@ -53,4 +67,3 @@
 .multi-select-option--selected .multi-select-label {
   color: #fff;
 }
-

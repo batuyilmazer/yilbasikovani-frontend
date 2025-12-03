@@ -1,12 +1,68 @@
+import { useRef, useCallback, useEffect } from 'react';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 import './MultiSelectStep.css';
 
-// 50 options: A-Z (26) + a-x (24)
-const MULTI_SELECT_OPTIONS = [
-  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
-  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-  'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
-  'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x',
+// 50 options with label -> value mapping
+const MULTI_SELECT_OPTIONS: { label: string; value: string }[] = [
+  { label: 'Edebiyat & Kitap', value: 'A' },
+  { label: 'Fantastik/Sci-Fi', value: 'B' },
+  { label: 'Sanat & Tasarım', value: 'C' },
+  { label: 'Film & Sinema', value: 'D' },
+  { label: 'Dizi & Streaming', value: 'E' },
+  { label: 'Konsol Oyunları', value: 'F' },
+  { label: 'PC Oyunları', value: 'G' },
+  { label: 'Yazılım & Kodlama', value: 'H' },
+  { label: 'Donanım & Aksesuar', value: 'I' },
+  { label: 'Kahve Kültürü', value: 'J' },
+  { label: 'Mutfak & Yemek Yapma', value: 'K' },
+  { label: 'Alternatif Müzik', value: 'L' },
+  { label: 'Klasik Müzik & Caz', value: 'M' },
+  { label: 'Spor & Fitness', value: 'N' },
+  { label: 'Doğa Yürüyüşü (Trekking)', value: 'O' },
+  { label: 'Fotoğrafçılık', value: 'P' },
+  { label: 'Finans & Yatırım', value: 'Q' },
+  { label: 'Gönüllülük Faaliyetleri', value: 'R' },
+  { label: 'Yoga & Meditasyon', value: 'S' },
+  { label: 'Bisiklete Binmek', value: 'T' },
+  { label: 'Satranç & Strateji Oyunları', value: 'U' },
+  { label: 'Kış Sporları', value: 'V' },
+  { label: 'Tiyatro', value: 'W' },
+  { label: 'Masa Oyunları', value: 'X' },
+  { label: 'Yabancı Dil Öğrenme', value: 'Y' },
+  { label: 'Tarih & Politika', value: 'Z' },
+  { label: 'Enstrüman Çalmak', value: 'a' },
+  { label: 'Mitoloji', value: 'b' },
+  { label: 'Örgü / El Sanatları', value: 'c' },
+  { label: 'Kampçılık', value: 'd' },
+  { label: 'Bitki Bakımı', value: 'e' },
+  { label: 'Formula 1', value: 'f' },
+  { label: 'Dans', value: 'g' },
+  { label: 'Astronomi ve Uzay', value: 'h' },
+  { label: 'Koleksiyonculuk', value: 'i' },
+  { label: 'Minyatür Arabalar', value: 'j' },
+  { label: 'Dijital Çizim / İllüstrasyon', value: 'k' },
+  { label: 'Sanal Gerçeklik (VR)', value: 'l' },
+  { label: 'Blokzincir / Kripto', value: 'm' },
+  { label: 'Robotik', value: 'n' },
+  { label: 'E-Spor', value: 'o' },
+  { label: 'Hızlı Okuma', value: 'p' },
+  { label: 'Vücut Geliştirme / Fitness', value: 'q' },
+  { label: 'Gurme Gezileri', value: 'r' },
+  { label: 'Moda Tasarımı', value: 's' },
+  { label: 'Yapay Zeka (AI)', value: 't' },
+  { label: 'Webtoon / Çizgi Roman', value: 'u' },
+  { label: 'Tarihi Filmler / Belgesel', value: 'v' },
+  { label: 'Tenis / Raket Sporları', value: 'w' },
+  { label: 'Öğrenci Kulüpleri Aktiviteleri', value: 'x' },
+];
+
+// Split options into 5 rows of 10
+const ROWS = [
+  MULTI_SELECT_OPTIONS.slice(0, 10),
+  MULTI_SELECT_OPTIONS.slice(10, 20),
+  MULTI_SELECT_OPTIONS.slice(20, 30),
+  MULTI_SELECT_OPTIONS.slice(30, 40),
+  MULTI_SELECT_OPTIONS.slice(40, 50),
 ];
 
 interface MultiSelectStepProps {
@@ -30,6 +86,67 @@ const MultiSelectStep = ({
 }: MultiSelectStepProps) => {
   const selectionCount = selectedOptions.length;
   const isMaxSelected = selectionCount >= 5;
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Number of times to duplicate content (21x for smoother infinite scroll)
+  const DUPLICATE_COUNT = 21;
+
+  // Initialize scroll position to the middle
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) {
+      // Start at middle (10/21 ≈ 48%)
+      const segmentWidth = el.scrollWidth / DUPLICATE_COUNT;
+      el.scrollLeft = segmentWidth * 10;
+    }
+  }, []);
+
+  // Handle infinite scroll loop
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const segmentWidth = el.scrollWidth / DUPLICATE_COUNT;
+
+    // If scrolled past 18/21 (going right), jump back 10 segments to middle
+    if (el.scrollLeft >= segmentWidth * 18) {
+      el.scrollLeft = el.scrollLeft - segmentWidth * 10;
+    }
+    // If scrolled below 3/21 (going left), jump forward 10 segments to middle
+    else if (el.scrollLeft <= segmentWidth * 3) {
+      el.scrollLeft = el.scrollLeft + segmentWidth * 10;
+    }
+  }, []);
+
+  const renderOption = (option: { label: string; value: string }, keyPrefix: string) => {
+    const isSelected = selectedOptions.includes(option.value);
+    const isDisabled = isSubmitting || (!isSelected && isMaxSelected);
+
+    return (
+      <label
+        key={`${keyPrefix}-${option.value}`}
+        className={`multi-select-option ${isSelected ? 'multi-select-option--selected' : ''} ${isDisabled && !isSelected ? 'multi-select-option--disabled' : ''}`}
+      >
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onChange={() => onToggle(option.value)}
+          disabled={isDisabled}
+          className="multi-select-checkbox"
+        />
+        <span className="multi-select-label">{option.label}</span>
+      </label>
+    );
+  };
+
+  // Render a single row with 11x duplicated content for seamless infinite scroll
+  const renderRow = (row: typeof MULTI_SELECT_OPTIONS, rowIndex: number) => (
+    <div key={`row-${rowIndex}`} className="multi-select-row">
+      {Array.from({ length: DUPLICATE_COUNT }, (_, copyIndex) =>
+        row.map((option) => renderOption(option, `copy${copyIndex}`))
+      )}
+    </div>
+  );
 
   return (
     <div className="multi-select-step">
@@ -40,32 +157,19 @@ const MultiSelectStep = ({
       {error && <p className="register-error">{error}</p>}
 
       <div className="multi-select-card">
-        <p className="question-text">Soru 1: 5 seçenek belirleyin</p>
+        <p className="question-text">İlgi Alanlarınız</p>
         <p className="multi-select-count">
           Seçilen: {selectionCount} / 5
         </p>
-        
-        <div className="multi-select-grid">
-          {MULTI_SELECT_OPTIONS.map((option) => {
-            const isSelected = selectedOptions.includes(option);
-            const isDisabled = isSubmitting || (!isSelected && isMaxSelected);
-            
-            return (
-              <label
-                key={option}
-                className={`multi-select-option ${isSelected ? 'multi-select-option--selected' : ''} ${isDisabled && !isSelected ? 'multi-select-option--disabled' : ''}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  onChange={() => onToggle(option)}
-                  disabled={isDisabled}
-                  className="multi-select-checkbox"
-                />
-                <span className="multi-select-label">{option}</span>
-              </label>
-            );
-          })}
+
+        <div
+          ref={scrollRef}
+          className="multi-select-scroll-wrapper"
+          onScroll={handleScroll}
+        >
+          <div className="multi-select-scroll-content">
+            {ROWS.map((row, rowIndex) => renderRow(row, rowIndex))}
+          </div>
         </div>
       </div>
 
@@ -92,4 +196,3 @@ const MultiSelectStep = ({
 
 export { MULTI_SELECT_OPTIONS };
 export default MultiSelectStep;
-

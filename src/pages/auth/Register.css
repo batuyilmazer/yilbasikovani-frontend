@@ -4,6 +4,7 @@
   @apply min-h-screen flex flex-col items-center justify-center p-6;
   background-color: #1e351f;
   position: relative;
+  overflow-x: hidden;
 }
 
 .register-top-back-btn {
