@@ -1,8 +1,10 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
+import Profile from './pages/Profile';
 import Landing from './pages/Landing';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import VerifyEmail from './pages/auth/VerifyEmail';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { useAuth } from './contexts/AuthContext';
 import './App.css';
@@ -57,6 +59,14 @@ function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <Profile />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Public auth routes - redirect if already authenticated */}
       <Route
@@ -76,6 +86,9 @@ function App() {
         }
       />
       <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
+
+      {/* Email verification - accessible by both authenticated and unauthenticated users */}
+      <Route path="/auth/verify-email" element={<VerifyEmail />} />
 
       {/* Catch all - redirect to landing */}
       <Route path="*" element={<Navigate to="/" replace />} />

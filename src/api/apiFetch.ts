@@ -1,4 +1,4 @@
-import { API_BASE_URL, ACCESS_TOKEN_KEY } from './config';
+import { API_BASE_URL } from './config';
 
 export interface ApiError {
   Error?: string;
@@ -19,17 +19,21 @@ export class ApiException extends Error {
   }
 }
 
-// Token management
+// Token management - Memory based (more secure than localStorage)
+// Token is stored in memory and will be lost on page refresh
+// Refresh token (httpOnly cookie) is used to get a new access token
+let accessToken: string | null = null;
+
 export function getAccessToken(): string | null {
-  return localStorage.getItem(ACCESS_TOKEN_KEY);
+  return accessToken;
 }
 
 export function setAccessToken(token: string): void {
-  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  accessToken = token;
 }
 
 export function clearAccessToken(): void {
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  accessToken = null;
 }
 
 // Flag to prevent multiple refresh attempts
