@@ -1,0 +1,56 @@
+.multi-select-step {
+  @apply flex flex-col items-center w-full max-w-2xl;
+}
+
+.multi-select-card {
+  @apply w-full p-6 mb-6;
+}
+
+.multi-select-count {
+  @apply text-center mb-4 font-blackhood;
+  font-size: 1.25rem;
+  color: #ADBAAE;
+}
+
+.multi-select-grid {
+  @apply grid gap-2;
+  grid-template-columns: repeat(10, 1fr);
+}
+
+@media (max-width: 640px) {
+  .multi-select-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.multi-select-option {
+  @apply flex items-center justify-center p-2 rounded cursor-pointer transition-all duration-150;
+  @apply hover:scale-105;
+  background-color: rgba(45, 80, 48, 0.6);
+  border: 2px solid #4a7c4f;
+}
+
+.multi-select-option--selected {
+  background-color: rgba(195, 64, 68, 0.8);
+  border-color: #C34044;
+}
+
+.multi-select-option--disabled {
+  @apply opacity-40 cursor-not-allowed;
+  @apply hover:scale-100;
+}
+
+.multi-select-checkbox {
+  @apply sr-only; /* Hide native checkbox, use custom styling */
+}
+
+.multi-select-label {
+  @apply font-blackhood text-center select-none;
+  font-size: 1.25rem;
+  color: #c8dcc9;
+}
+
+.multi-select-option--selected .multi-select-label {
+  color: #fff;
+}
+

@@ -6,15 +6,11 @@ import { type Department, type Gender } from '../../api/types';
 import PersonalInfoStep from './steps/PersonalInfoStep';
 import CredentialsStep from './steps/CredentialsStep';
 import QuestionStep from './steps/QuestionStep';
+import MultiSelectStep from './steps/MultiSelectStep';
 import './Register.css';
 
-// Placeholder questions for matchSignature generation
+// 10 single-choice questions (questions 2-11)
 const QUESTIONS = [
-  {
-    id: 1,
-    text: 'Soru 1: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
-  },
   {
     id: 2,
     text: 'Soru 2: Tercihiniz nedir?',
@@ -67,33 +63,58 @@ const QUESTIONS = [
   },
 ];
 
+// Total questions: 1 multi-select + 10 single-choice = 11
+const TOTAL_QUESTIONS = 1 + QUESTIONS.length;
+
 // Step constants
 const STEP_PERSONAL_INFO = 0;
 const STEP_CREDENTIALS = 1;
-const STEP_QUESTIONS_START = 2;
+const STEP_MULTI_SELECT = 2; // First question (multi-select)
+const STEP_QUESTIONS_START = 3; // Single-choice questions start here
 const STEP_QUESTIONS_END = STEP_QUESTIONS_START + QUESTIONS.length - 1;
 
 // DEBUG: Set to true to log matchSignature to console
 const DEBUG_MATCH_SIGNATURE = false;
 
-// Generate 20-character matchSignature from question answers
-const generateMatchSignature = (answers: number[]): string => {
-  // First 11 chars: answers (1-4)
-  const prefix = answers.map((a) => String(a)).join('');
-  // Last 9 chars: zeros (filler)
-  const suffix = '0'.repeat(9);
-  const signature = prefix + suffix; // Total: 20 characters
+// Sort selected options alphabetically (case-sensitive: uppercase before lowercase)
+const sortCaseSensitiveAlphabetically = (options: string[]): string[] => {
+  return [...options].sort((a, b) => {
+    // JavaScript's default string comparison is case-sensitive
+    // and sorts by char code (A-Z: 65-90, a-z: 97-122)
+    return a.localeCompare(b);
+  });
+};
+
+// Generate 20-character matchSignature
+// Format: [5 chars from multi-select] + [10 chars from single-choice] + [5 zeros filler]
+const generateMatchSignature = (
+  multiSelectAnswers: string[],
+  singleChoiceAnswers: number[]
+): string => {
+  // First 5 chars: sorted multi-select answers
+  const sortedMultiSelect = sortCaseSensitiveAlphabetically(multiSelectAnswers);
+  const multiSelectPart = sortedMultiSelect.join('');
+
+  // Next 10 chars: single-choice answers (1-4)
+  const singleChoicePart = singleChoiceAnswers.map((a) => String(a)).join('');
+
+  // Last 5 chars: zeros (filler)
+  const suffix = '0'.repeat(5);
+
+  const signature = multiSelectPart + singleChoicePart + suffix; // Total: 20 characters
 
   if (DEBUG_MATCH_SIGNATURE) {
     console.log('🎯 [DEBUG] matchSignature:', signature);
-    console.log('🎯 [DEBUG] answers:', answers);
+    console.log('🎯 [DEBUG] multiSelectAnswers:', multiSelectAnswers);
+    console.log('🎯 [DEBUG] sortedMultiSelect:', sortedMultiSelect);
+    console.log('🎯 [DEBUG] singleChoiceAnswers:', singleChoiceAnswers);
   }
 
   return signature;
 };
 
 const Register = () => {
-  // Step state: 0 = personal info, 1 = credentials, 2-12 = questions
+  // Step state
   const [step, setStep] = useState(0);
 
   // Personal info state
@@ -106,7 +127,6 @@ const Register = () => {
   const [password, setPassword] = useState('');
 
   // Parse fullName into firstName and lastName
-  // Last word is lastName, rest is firstName
   const parseFullName = (name: string): { firstName: string; lastName: string } => {
     const parts = name.trim().split(/\s+/);
     if (parts.length === 1) {
@@ -117,8 +137,11 @@ const Register = () => {
     return { firstName, lastName };
   };
 
-  // Question answers state
-  const [questionAnswers, setQuestionAnswers] = useState<number[]>(Array(11).fill(0));
+  // Multi-select question state (first question)
+  const [multiSelectAnswers, setMultiSelectAnswers] = useState<string[]>([]);
+
+  // Single-choice question answers state (questions 2-11)
+  const [questionAnswers, setQuestionAnswers] = useState<number[]>(Array(10).fill(0));
 
   // UI state
   const [error, setError] = useState('');
@@ -182,7 +205,7 @@ const Register = () => {
   const handleCredentialsNext = () => {
     setError('');
     if (validateCredentials()) {
-      setStep(STEP_QUESTIONS_START);
+      setStep(STEP_MULTI_SELECT);
     }
   };
 
@@ -192,7 +215,35 @@ const Register = () => {
     setStep(STEP_PERSONAL_INFO);
   };
 
-  // Handle option select for questions
+  // Handle toggle for multi-select question
+  const handleMultiSelectToggle = (option: string) => {
+    setMultiSelectAnswers((prev) => {
+      if (prev.includes(option)) {
+        return prev.filter((o) => o !== option);
+      } else if (prev.length < 5) {
+        return [...prev, option];
+      }
+      return prev;
+    });
+  };
+
+  // Handle next from multi-select step
+  const handleMultiSelectNext = () => {
+    setError('');
+    if (multiSelectAnswers.length !== 5) {
+      setError('Lütfen tam olarak 5 seçenek seçin.');
+      return;
+    }
+    setStep(STEP_QUESTIONS_START);
+  };
+
+  // Handle back from multi-select step
+  const handleMultiSelectBack = () => {
+    setError('');
+    setStep(STEP_CREDENTIALS);
+  };
+
+  // Handle option select for single-choice questions
   const handleOptionSelect = (optionValue: number) => {
     const questionIndex = step - STEP_QUESTIONS_START;
     const newAnswers = [...questionAnswers];
@@ -223,7 +274,7 @@ const Register = () => {
   const handleQuestionBack = () => {
     setError('');
     if (step === STEP_QUESTIONS_START) {
-      setStep(STEP_CREDENTIALS);
+      setStep(STEP_MULTI_SELECT);
     } else {
       setStep(step - 1);
     }
@@ -232,7 +283,7 @@ const Register = () => {
   // Handle form submission
   const handleSubmit = async () => {
     // Generate matchSignature from answers
-    const matchSignature = generateMatchSignature(questionAnswers);
+    const matchSignature = generateMatchSignature(multiSelectAnswers, questionAnswers);
 
     // Parse fullName into firstName and lastName
     const { firstName, lastName } = parseFullName(fullName);
@@ -272,7 +323,7 @@ const Register = () => {
 
   return (
     <div id="register-container">
-      {/* Step 0: Personal Info (fullName, gender, department) */}
+      {/* Step 0: Personal Info */}
       {step === STEP_PERSONAL_INFO && (
         <PersonalInfoStep
           fullName={fullName}
@@ -287,7 +338,7 @@ const Register = () => {
         />
       )}
 
-      {/* Step 1: Credentials (email, password) */}
+      {/* Step 1: Credentials */}
       {step === STEP_CREDENTIALS && (
         <CredentialsStep
           email={email}
@@ -301,12 +352,25 @@ const Register = () => {
         />
       )}
 
-      {/* Steps 2-12: Questions */}
+      {/* Step 2: Multi-Select Question (First Question) */}
+      {step === STEP_MULTI_SELECT && (
+        <MultiSelectStep
+          selectedOptions={multiSelectAnswers}
+          onToggle={handleMultiSelectToggle}
+          onNext={handleMultiSelectNext}
+          onBack={handleMultiSelectBack}
+          isSubmitting={isSubmitting}
+          error={error}
+          totalQuestions={TOTAL_QUESTIONS}
+        />
+      )}
+
+      {/* Steps 3-12: Single-Choice Questions */}
       {step >= STEP_QUESTIONS_START && step <= STEP_QUESTIONS_END && (
         <QuestionStep
           question={QUESTIONS[step - STEP_QUESTIONS_START]}
-          questionIndex={step - STEP_QUESTIONS_START}
-          totalQuestions={QUESTIONS.length}
+          questionIndex={step - STEP_QUESTIONS_START + 1} // +1 because multi-select is question 1
+          totalQuestions={TOTAL_QUESTIONS}
           selectedOption={questionAnswers[step - STEP_QUESTIONS_START]}
           onSelect={handleOptionSelect}
           onNext={handleQuestionNext}
