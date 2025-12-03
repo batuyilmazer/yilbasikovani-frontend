@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiException } from '../../api/apiFetch';
-import { type Department } from '../../api/types';
+import { type Department, type Gender } from '../../api/types';
 import PersonalInfoStep from './steps/PersonalInfoStep';
 import CredentialsStep from './steps/CredentialsStep';
 import QuestionStep from './steps/QuestionStep';
@@ -98,6 +98,7 @@ const Register = () => {
 
   // Personal info state
   const [fullName, setFullName] = useState('');
+  const [gender, setGender] = useState<Gender | ''>('');
   const [department, setDepartment] = useState<Department | ''>('');
 
   // Credentials state
@@ -143,6 +144,10 @@ const Register = () => {
     }
     if (lastName.length < 2) {
       setError('İsmini & Soyismini doğru yazdığından emin ol.');
+      return false;
+    }
+    if (!gender) {
+      setError('Lütfen cinsiyetinizi seçin.');
       return false;
     }
     if (!department) {
@@ -240,6 +245,7 @@ const Register = () => {
         password,
         firstName,
         lastName,
+        gender: gender as Gender,
         department: department as Department,
         matchSignature,
       });
@@ -266,11 +272,13 @@ const Register = () => {
 
   return (
     <div id="register-container">
-      {/* Step 0: Personal Info (fullName, department) */}
+      {/* Step 0: Personal Info (fullName, gender, department) */}
       {step === STEP_PERSONAL_INFO && (
         <PersonalInfoStep
           fullName={fullName}
           setFullName={setFullName}
+          gender={gender}
+          setGender={setGender}
           department={department}
           setDepartment={setDepartment}
           error={error}

@@ -1,14 +1,17 @@
 import { Link } from 'react-router-dom';
-import { DEPARTMENT_LABELS, type Department } from '../../../api/types';
+import { DEPARTMENT_LABELS, GENDER_LABELS, type Department, type Gender } from '../../../api/types';
 import FramedInput from '../../../components/ui/FramedInput/FramedInput';
 import FramedSelect from '../../../components/ui/FramedSelect/FramedSelect';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 
 const DEPARTMENTS = Object.entries(DEPARTMENT_LABELS) as [Department, string][];
+const GENDERS = Object.entries(GENDER_LABELS) as [Gender, string][];
 
 interface PersonalInfoStepProps {
   fullName: string;
   setFullName: (value: string) => void;
+  gender: Gender | '';
+  setGender: (value: Gender | '') => void;
   department: Department | '';
   setDepartment: (value: Department | '') => void;
   error: string;
@@ -19,6 +22,8 @@ interface PersonalInfoStepProps {
 const PersonalInfoStep = ({
   fullName,
   setFullName,
+  gender,
+  setGender,
   department,
   setDepartment,
   error,
@@ -51,6 +56,23 @@ const PersonalInfoStep = ({
             minLength={3}
             disabled={isSubmitting}
           />
+        </div>
+        <div className="register-field">
+          <label htmlFor="gender">Cinsiyetin</label>
+          <FramedSelect
+            id="gender"
+            value={gender}
+            onChange={(e) => setGender(e.target.value as Gender)}
+            required
+            disabled={isSubmitting}
+          >
+            <option value="">Cinsiyet seçin...</option>
+            {GENDERS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </FramedSelect>
         </div>
         <div className="register-field">
           <label htmlFor="department">Bölümün</label>

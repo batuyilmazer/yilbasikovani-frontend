@@ -1,3 +1,13 @@
+// Gender enum - mirrors backend
+export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
+
+// Gender display names for UI
+export const GENDER_LABELS: Record<Gender, string> = {
+  MALE: 'Erkek',
+  FEMALE: 'Kadın',
+  OTHER: 'Diğer',
+};
+
 // Department enum - mirrors backend
 export type Department =
   | 'BILGISAYAR_MUHENDISLIGI'
@@ -103,6 +113,7 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
 export interface Participant {
   firstName: string;
   lastName: string;
+  gender: Gender;
   department: Department;
   matchSignature: string;
 }
@@ -156,6 +167,7 @@ export interface RegisterRequest {
   password: string;
   firstName: string;
   lastName: string;
+  gender: Gender;
   department: Department;
   matchSignature: string;
 }
