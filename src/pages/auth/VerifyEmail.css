@@ -1,0 +1,69 @@
+/* VerifyEmail Page Styles */
+
+#verify-email-container {
+  @apply min-h-screen flex flex-col items-center justify-center p-6;
+  background-color: #1e351f;
+}
+
+.verify-email-card {
+  @apply flex flex-col items-center text-center p-8 rounded-2xl;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-width: 400px;
+  width: 100%;
+}
+
+.verify-email-icon {
+  @apply flex items-center justify-center rounded-full mb-6;
+  width: 80px;
+  height: 80px;
+  font-size: 2.5rem;
+}
+
+.verify-email-icon.success {
+  background-color: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.verify-email-icon.error {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.verify-email-icon.loading {
+  background-color: rgba(173, 186, 174, 0.2);
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(173, 186, 174, 0.3);
+  border-top-color: #ADBAAE;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.verify-email-title {
+  @apply font-blackhood text-2xl mb-4;
+  color: #F5E2CF;
+}
+
+.verify-email-message {
+  @apply text-base mb-6 leading-relaxed;
+  color: #ADBAAE;
+}
+
+.verify-email-btn {
+  @apply mt-2;
+}
+
+.verify-email-actions {
+  @apply flex flex-col gap-3 w-full;
+}
+

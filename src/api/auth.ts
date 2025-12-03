@@ -102,3 +102,24 @@ export async function logoutAllApi(): Promise<LogoutResponse> {
   return response;
 }
 
+/**
+ * Request email verification
+ * Sends a verification email to the user's email address
+ */
+export async function requestVerificationEmail(): Promise<{ msg: string }> {
+  return apiFetch<{ msg: string }>('/auth/2fa', {
+    method: 'POST',
+    body: { scope: 'verify-email' },
+  });
+}
+
+/**
+ * Verify email with token from email link
+ * @param token - The 2FA token from the email verification link
+ */
+export async function verifyEmailWithToken(token: string): Promise<{ msg: string }> {
+  return apiFetch<{ msg: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`, {
+    method: 'POST',
+  });
+}
+
