@@ -1,0 +1,34 @@
+.framed-option {
+  @apply relative inline-flex items-center justify-center;
+  @apply cursor-pointer transition-transform duration-150;
+  @apply hover:scale-105 active:scale-95;
+  background: transparent;
+  border: none;
+}
+
+.framed-option__bg {
+  @apply w-full h-auto;
+  display: block;
+}
+
+.framed-option__text {
+  @apply absolute inset-0 flex items-center justify-center;
+  @apply font-blackhood;
+  @apply pointer-events-none;
+  font-size: 1.25rem;
+  color: #c8dcc9;
+}
+
+.framed-option--selected .framed-option__bg {
+  filter: hue-rotate(20deg) saturate(1.8) brightness(0.6);
+}
+
+.framed-option--selected .framed-option__text {
+  @apply text-white;
+}
+
+.framed-option--disabled {
+  @apply opacity-50 cursor-not-allowed;
+  @apply hover:scale-100 active:scale-100;
+}
+

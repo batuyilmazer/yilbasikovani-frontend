@@ -26,8 +26,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    // Redirect to login with return url
-    return <Navigate to="/auth/login" state={{ from: location }} replace />;
+    // Redirect to landing page with return url
+    return <Navigate to="/" state={{ from: location }} replace />;
   }
 
   return <>{children}</>;

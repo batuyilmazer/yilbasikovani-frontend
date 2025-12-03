@@ -1,0 +1,41 @@
+#landing-container {
+  @apply min-h-screen flex flex-col items-center justify-between py-12;
+  background-color: #1e351f;
+}
+
+#landing-logo {
+  @apply flex items-center justify-center w-full;
+}
+
+#landing-logo img {
+  @apply max-w-full h-auto;
+  width: 200px;
+}
+
+#landing-image {
+  @apply flex items-center justify-center flex-1 w-full;
+  ;
+}
+
+#landing-image img {
+  @apply max-w-full h-auto;
+}
+
+#landing-auth-buttons {
+  @apply flex flex-col gap-4 w-full max-w-xs;
+}
+
+#login-text {
+  @apply text-center text-sm;
+  color: #608D64;
+}
+
+#login-text a {
+  @apply font-semibold no-underline transition-colors;
+  color: #C34044;
+}
+
+#login-text a:hover {
+  color: #a33538;
+}
+

@@ -1,0 +1,97 @@
+/* Register Page Styles */
+
+#register-container {
+  @apply min-h-screen flex flex-col items-center justify-center p-6;
+  background-color: #1e351f;
+}
+
+.register-title-image {
+  @apply h-auto mb-6 max-w-72 mx-auto block;
+}
+
+.register-error {
+  @apply text-red-500 mb-4 text-center font-blackhood;
+  font-size: 1.5rem;
+}
+
+.register-form {
+  @apply flex flex-col gap-4 w-full max-w-sm;
+}
+
+.register-field {
+  @apply flex flex-col gap-0 -my-1;
+}
+
+.register-field label {
+  @apply font-blackhood -mb-2 mt-2;
+  font-size: 1.75rem;
+  color: #ADBAAE;
+}
+
+.register-submit-btn {
+  margin-top: 16px;
+}
+
+.register-navigation {
+  @apply flex items-center gap-4 w-full mt-4;
+}
+
+.register-back-btn {
+  @apply font-blackhood bg-transparent border-none cursor-pointer whitespace-nowrap;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply mt-5;
+  color: #ADBAAE;
+  font-size: 1.75rem;
+}
+
+.register-next-btn {
+  @apply mt-6 py-3 px-6 rounded-lg font-semibold transition-colors;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  background-color: #C34044;
+  color: white;
+}
+
+.register-next-btn:hover:not(:disabled) {
+  background-color: #a33538;
+}
+
+.register-footer {
+  @apply mt-6 text-center text-sm;
+  color: #608D64;
+}
+
+.register-footer a {
+  @apply font-semibold no-underline transition-colors;
+  color: #C34044;
+}
+
+.register-footer a:hover {
+  color: #a33538;
+}
+
+/* Question Step Styles */
+
+.question-step {
+  @apply flex flex-col items-center w-full max-w-md;
+}
+
+.question-progress {
+  @apply mb-6 text-center;
+  color: #ADBAAE;
+  font-size: 1rem;
+}
+
+.question-card {
+  @apply w-full p-6 mb-6;
+}
+
+.question-text {
+  @apply font-blackhood text-center mb-6 whitespace-pre-line;
+  font-size: 2.5rem;
+  color: #F5E2CF;
+  line-height: 1.0;
+}
+
+.question-options {
+  @apply grid grid-cols-2 gap-3;
+}

@@ -1,0 +1,28 @@
+.framed-button {
+  @apply relative inline-flex items-center justify-center;
+  @apply cursor-pointer transition-transform duration-150;
+  @apply hover:scale-105 active:scale-95;
+  background: transparent;
+  border: none;
+  text-decoration: none;
+}
+
+.framed-button__bg {
+  @apply w-full h-full;
+  display: block;
+}
+
+.framed-button__text {
+  @apply absolute inset-0 flex items-center justify-center;
+  @apply text-white font-blackhood;
+  @apply pointer-events-none;
+  font-size: 1.75rem;
+  /* SVG'nin şekline göre biraz yukarı kaydır */
+  transform: translateY(-4px);
+}
+
+.framed-button--disabled {
+  @apply opacity-50 cursor-not-allowed;
+  @apply hover:scale-100 active:scale-100;
+}
+
