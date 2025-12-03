@@ -323,6 +323,17 @@ const Register = () => {
 
   return (
     <div id="register-container">
+      {/* Top-left back button - only show on first step */}
+      {step === STEP_PERSONAL_INFO && (
+        <button
+          type="button"
+          className="register-top-back-btn"
+          onClick={() => navigate('/')}
+        >
+          &lt; Geri
+        </button>
+      )}
+
       {/* Step 0: Personal Info */}
       {step === STEP_PERSONAL_INFO && (
         <PersonalInfoStep

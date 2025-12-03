@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiException } from '../../api/apiFetch';
 import { FramedInput } from '../../components/ui/FramedInput';
@@ -69,6 +69,15 @@ const Login = () => {
 
   return (
     <div id="login-container">
+      {/* Top-left back button */}
+      <button
+        type="button"
+        className="login-top-back-btn"
+        onClick={() => navigate('/')}
+      >
+        &lt; Geri
+      </button>
+
       <img id="login-title" src="/images/text_girisyap.png" alt="Giriş Yap" />
       {error && <p id="login-error">{error}</p>}
       <form id="login-form" onSubmit={handleSubmit}>
@@ -101,12 +110,6 @@ const Login = () => {
           {isSubmitting ? 'Giriş yapılıyor...' : 'Giriş Yap'}
         </FramedButton>
       </form>
-
-      <div id="login-footer">
-        <p>
-          Hesabın yok mu? <Link to="/auth/register">Hesap Oluştur</Link>
-        </p>
-      </div>
     </div>
   );
 };

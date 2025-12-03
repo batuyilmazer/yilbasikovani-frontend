@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { DEPARTMENT_LABELS, GENDER_LABELS, type Department, type Gender } from '../../../api/types';
 import FramedInput from '../../../components/ui/FramedInput/FramedInput';
 import FramedSelect from '../../../components/ui/FramedSelect/FramedSelect';
@@ -95,11 +94,6 @@ const PersonalInfoStep = ({
           İlerle
         </FramedButton>
       </form>
-      <div className="register-footer">
-        <p>
-          Zaten hesabın var mı? <Link to="/auth/login">Giriş Yap</Link>
-        </p>
-      </div>
     </>
   );
 };

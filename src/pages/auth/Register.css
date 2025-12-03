@@ -3,10 +3,25 @@
 #register-container {
   @apply min-h-screen flex flex-col items-center justify-center p-6;
   background-color: #1e351f;
+  position: relative;
+}
+
+.register-top-back-btn {
+  @apply font-blackhood bg-transparent border-none cursor-pointer;
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  color: #ADBAAE;
+  font-size: 1.5rem;
+  transition: color 0.2s ease;
+}
+
+.register-top-back-btn:hover {
+  color: #F5E2CF;
 }
 
 .register-title-image {
-  @apply h-auto mb-6 max-w-72 mx-auto block;
+  @apply h-auto max-w-72 mx-auto block;
 }
 
 .register-error {
