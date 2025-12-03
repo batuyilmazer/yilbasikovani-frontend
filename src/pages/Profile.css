@@ -1,0 +1,82 @@
+.profile-container {
+  min-height: 100vh;
+  background-color: #1e351f;
+  padding: 2rem;
+}
+
+/* Logo */
+.profile-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.profile-logo img {
+  max-width: 100%;
+  height: auto;
+  width: 200px;
+}
+
+/* Back Link */
+.profile-back-link {
+  display: inline-block;
+  color: #608D64;
+  text-decoration: none;
+  font-size: 0.875rem;
+  margin-top: 1.5rem;
+  transition: color 0.2s ease;
+}
+
+.profile-back-link:hover {
+  color: #7ab07e;
+}
+
+/* Content */
+.profile-content {
+  margin-top: 1.5rem;
+}
+
+.profile-content h2 {
+  color: #ffffff;
+  font-size: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.profile-card {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.profile-card p {
+  color: #d4d4d4;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.profile-card p strong {
+  color: #ffffff;
+}
+
+/* Actions */
+.profile-actions {
+  margin-top: 2rem;
+}
+
+.profile-logout-btn {
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  cursor: pointer;
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.profile-logout-btn:hover {
+  background-color: #c82333;
+}
+
