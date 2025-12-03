@@ -89,7 +89,7 @@ const VerifyEmail = () => {
         {status === 'error' && (
           <>
             <div className="verify-email-icon error">✗</div>
-            <h1 className="verify-email-title">Doğrulama Başarısız</h1>
+            <h1 className="verify-email-title error">Doğrulama Başarısız</h1>
             <p className="verify-email-message">{errorMessage}</p>
             <div className="verify-email-actions">
               {isAuthenticated ? (
@@ -108,7 +108,7 @@ const VerifyEmail = () => {
         {status === 'no-token' && (
           <>
             <div className="verify-email-icon error">?</div>
-            <h1 className="verify-email-title">Geçersiz Link</h1>
+            <h1 className="verify-email-title error">Geçersiz Link</h1>
             <p className="verify-email-message">
               Doğrulama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak
               kopyaladığınızdan emin olun.
