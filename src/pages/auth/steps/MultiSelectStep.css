@@ -40,13 +40,38 @@
   @apply flex items-center justify-center px-4 py-2 rounded cursor-pointer transition-all duration-150;
   @apply hover:scale-105;
   @apply shrink-0; /* Prevent shrinking */
-  background-color: rgba(45, 80, 48, 0.6);
-  border: 2px solid #4a7c4f;
+  @apply relative;
+  background-color: transparent;
+  border: none;
+}
+
+/* Dashed border using background gradient (18px dash & gap, 3px width) */
+.multi-select-option::before {
+  content: '';
+  @apply absolute inset-0 rounded pointer-events-none;
+  background: 
+    repeating-linear-gradient(0deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(90deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(180deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(270deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px);
+  background-size: 3px 100%, 100% 3px, 3px 100%, 100% 3px;
+  background-position: 0 0, 0 0, 100% 0, 0 100%;
+  background-repeat: no-repeat;
 }
 
 .multi-select-option--selected {
   background-color: rgba(195, 64, 68, 0.8);
-  border-color: #C34044;
+}
+
+.multi-select-option--selected::before {
+  background: 
+    repeating-linear-gradient(0deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(90deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(180deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(270deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px);
+  background-size: 3px 100%, 100% 3px, 3px 100%, 100% 3px;
+  background-position: 0 0, 0 0, 100% 0, 0 100%;
+  background-repeat: no-repeat;
 }
 
 .multi-select-option--disabled {
@@ -54,14 +79,11 @@
   @apply hover:scale-100;
 }
 
-.multi-select-checkbox {
-  @apply sr-only;
-}
 
 .multi-select-label {
   @apply font-blackhood text-center select-none whitespace-nowrap;
-  font-size: 1.25rem;
-  color: #c8dcc9;
+  font-size: 1.5rem;
+  color: #EDD1B5;
 }
 
 .multi-select-option--selected .multi-select-label {

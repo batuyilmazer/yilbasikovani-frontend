@@ -122,20 +122,22 @@ const MultiSelectStep = ({
     const isSelected = selectedOptions.includes(option.value);
     const isDisabled = isSubmitting || (!isSelected && isMaxSelected);
 
+    const handleClick = () => {
+      if (!isDisabled) {
+        onToggle(option.value);
+      }
+    };
+
     return (
-      <label
+      <div
         key={`${keyPrefix}-${option.value}`}
+        role="checkbox"
+        aria-checked={isSelected}
+        onClick={handleClick}
         className={`multi-select-option ${isSelected ? 'multi-select-option--selected' : ''} ${isDisabled && !isSelected ? 'multi-select-option--disabled' : ''}`}
       >
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={() => onToggle(option.value)}
-          disabled={isDisabled}
-          className="multi-select-checkbox"
-        />
         <span className="multi-select-label">{option.label}</span>
-      </label>
+      </div>
     );
   };
 
