@@ -24,6 +24,10 @@
   @apply outline-none;
 }
 
+.framed-select__field--placeholder {
+  color: #d2b9a1;
+}
+
 .framed-select__field option {
   @apply bg-white text-[#73604E];
   font-size: 1rem;

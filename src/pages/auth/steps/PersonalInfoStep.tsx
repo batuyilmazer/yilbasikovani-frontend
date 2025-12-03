@@ -16,6 +16,7 @@ interface PersonalInfoStepProps {
   error: string;
   isSubmitting: boolean;
   onNext: () => void;
+  onBack: () => void;
 }
 
 const PersonalInfoStep = ({
@@ -28,6 +29,7 @@ const PersonalInfoStep = ({
   error,
   isSubmitting,
   onNext,
+  onBack,
 }: PersonalInfoStepProps) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,9 +39,9 @@ const PersonalInfoStep = ({
   return (
     <>
       <img
-        src="/images/text_hesapolustur.png"
-        alt="Hesap Oluştur"
-        className="register-title-image"
+        src="/images/text_seninhakkinda.png"
+        alt="Senin Hakkında"
+        className="register-title-image mb-8"
       />
       {error && <p className="register-error">{error}</p>}
       <form onSubmit={handleSubmit} className="register-form">
@@ -90,9 +92,19 @@ const PersonalInfoStep = ({
             ))}
           </FramedSelect>
         </div>
-        <FramedButton type="submit" disabled={isSubmitting} className="register-submit-btn">
-          İlerle
-        </FramedButton>
+        <div className="register-navigation">
+          <button
+            type="button"
+            className="register-back-btn"
+            onClick={onBack}
+            disabled={isSubmitting}
+          >
+            &lt; Geri
+          </button>
+          <FramedButton type="submit" disabled={isSubmitting} className="register-submit-btn">
+            İlerle
+          </FramedButton>
+        </div>
       </form>
     </>
   );

@@ -14,11 +14,14 @@
 
 #landing-image {
   @apply flex items-center justify-center flex-1 w-full;
+  min-height: 0;
   ;
 }
 
 #landing-image img {
-  @apply max-w-full h-auto;
+  @apply max-w-full h-full;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 #landing-auth-buttons {

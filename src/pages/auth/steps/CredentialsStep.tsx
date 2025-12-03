@@ -9,7 +9,6 @@ interface CredentialsStepProps {
   error: string;
   isSubmitting: boolean;
   onNext: () => void;
-  onBack: () => void;
 }
 
 const CredentialsStep = ({
@@ -20,7 +19,6 @@ const CredentialsStep = ({
   error,
   isSubmitting,
   onNext,
-  onBack,
 }: CredentialsStepProps) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,19 +59,9 @@ const CredentialsStep = ({
             disabled={isSubmitting}
           />
         </div>
-        <div className="register-navigation">
-          <button
-            type="button"
-            className="register-back-btn"
-            onClick={onBack}
-            disabled={isSubmitting}
-          >
-            &lt; Geri
-          </button>
-          <FramedButton type="submit" disabled={isSubmitting} className="register-submit-btn">
-            İlerle
-          </FramedButton>
-        </div>
+        <FramedButton type="submit" disabled={isSubmitting} className="register-submit-btn">
+          İlerle
+        </FramedButton>
       </form>
     </>
   );

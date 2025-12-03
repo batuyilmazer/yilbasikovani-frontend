@@ -63,13 +63,13 @@ const QUESTIONS = [
   },
 ];
 
-// Total questions: 1 multi-select + 10 single-choice = 11
-const TOTAL_QUESTIONS = 1 + QUESTIONS.length;
+// Total questions: 10 single-choice (multi-select is separate)
+const TOTAL_QUESTIONS = QUESTIONS.length;
 
 // Step constants
-const STEP_PERSONAL_INFO = 0;
-const STEP_CREDENTIALS = 1;
-const STEP_MULTI_SELECT = 2; // First question (multi-select)
+const STEP_CREDENTIALS = 0;
+const STEP_PERSONAL_INFO = 1;
+const STEP_MULTI_SELECT = 2; // Hobbies (multi-select)
 const STEP_QUESTIONS_START = 3; // Single-choice questions start here
 const STEP_QUESTIONS_END = STEP_QUESTIONS_START + QUESTIONS.length - 1;
 
@@ -193,26 +193,26 @@ const Register = () => {
     return true;
   };
 
-  // Handle next from personal info step
-  const handlePersonalInfoNext = () => {
-    setError('');
-    if (validatePersonalInfo()) {
-      setStep(STEP_CREDENTIALS);
-    }
-  };
-
   // Handle next from credentials step
   const handleCredentialsNext = () => {
     setError('');
     if (validateCredentials()) {
+      setStep(STEP_PERSONAL_INFO);
+    }
+  };
+
+  // Handle next from personal info step
+  const handlePersonalInfoNext = () => {
+    setError('');
+    if (validatePersonalInfo()) {
       setStep(STEP_MULTI_SELECT);
     }
   };
 
-  // Handle back from credentials step
-  const handleCredentialsBack = () => {
+  // Handle back from personal info step
+  const handlePersonalInfoBack = () => {
     setError('');
-    setStep(STEP_PERSONAL_INFO);
+    setStep(STEP_CREDENTIALS);
   };
 
   // Handle toggle for multi-select question
@@ -240,7 +240,7 @@ const Register = () => {
   // Handle back from multi-select step
   const handleMultiSelectBack = () => {
     setError('');
-    setStep(STEP_CREDENTIALS);
+    setStep(STEP_PERSONAL_INFO);
   };
 
   // Handle option select for single-choice questions
@@ -324,7 +324,7 @@ const Register = () => {
   return (
     <div id="register-container">
       {/* Top-left back button - only show on first step */}
-      {step === STEP_PERSONAL_INFO && (
+      {step === STEP_CREDENTIALS && (
         <button
           type="button"
           className="register-top-back-btn"
@@ -334,7 +334,20 @@ const Register = () => {
         </button>
       )}
 
-      {/* Step 0: Personal Info */}
+      {/* Step 0: Credentials */}
+      {step === STEP_CREDENTIALS && (
+        <CredentialsStep
+          email={email}
+          setEmail={setEmail}
+          password={password}
+          setPassword={setPassword}
+          error={error}
+          isSubmitting={isSubmitting}
+          onNext={handleCredentialsNext}
+        />
+      )}
+
+      {/* Step 1: Personal Info */}
       {step === STEP_PERSONAL_INFO && (
         <PersonalInfoStep
           fullName={fullName}
@@ -346,20 +359,7 @@ const Register = () => {
           error={error}
           isSubmitting={isSubmitting}
           onNext={handlePersonalInfoNext}
-        />
-      )}
-
-      {/* Step 1: Credentials */}
-      {step === STEP_CREDENTIALS && (
-        <CredentialsStep
-          email={email}
-          setEmail={setEmail}
-          password={password}
-          setPassword={setPassword}
-          error={error}
-          isSubmitting={isSubmitting}
-          onNext={handleCredentialsNext}
-          onBack={handleCredentialsBack}
+          onBack={handlePersonalInfoBack}
         />
       )}
 
@@ -380,7 +380,7 @@ const Register = () => {
       {step >= STEP_QUESTIONS_START && step <= STEP_QUESTIONS_END && (
         <QuestionStep
           question={QUESTIONS[step - STEP_QUESTIONS_START]}
-          questionIndex={step - STEP_QUESTIONS_START + 1} // +1 because multi-select is question 1
+          questionIndex={step - STEP_QUESTIONS_START}
           totalQuestions={TOTAL_QUESTIONS}
           selectedOption={questionAnswers[step - STEP_QUESTIONS_START]}
           onSelect={handleOptionSelect}

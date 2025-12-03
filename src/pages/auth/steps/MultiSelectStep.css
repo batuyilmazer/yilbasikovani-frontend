@@ -4,20 +4,34 @@
 }
 
 .multi-select-card {
-  @apply w-full p-6 mb-6 overflow-hidden;
+  @apply w-full px-3 overflow-hidden;
 }
 
 .multi-select-count {
-  @apply text-center mb-4 font-blackhood;
+  @apply text-center mt-4 mb-1 font-blackhood;
   font-size: 1.25rem;
   color: #ADBAAE;
 }
 
 /* Scroll wrapper - clips overflow */
 .multi-select-scroll-wrapper {
-  @apply w-full overflow-x-auto;
+  @apply w-full overflow-x-auto mx-auto;
+  max-width: 400px;
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE/Edge */
+}
+
+/* Limit width on larger screens */
+@media (min-width: 1024px) {
+  .multi-select-scroll-wrapper {
+    max-width: 400px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .multi-select-scroll-wrapper {
+    max-width: 400px;
+  }
 }
 
 .multi-select-scroll-wrapper::-webkit-scrollbar {
@@ -32,7 +46,7 @@
 
 /* Each row is a horizontal flex container */
 .multi-select-row {
-  @apply flex gap-2;
+  @apply flex gap-3;
 }
 
 /* Option width based on content */
@@ -41,7 +55,7 @@
   @apply hover:scale-105;
   @apply shrink-0; /* Prevent shrinking */
   @apply relative;
-  background-color: transparent;
+  background-color: #2e4931;
   border: none;
 }
 
@@ -84,6 +98,7 @@
   @apply font-blackhood text-center select-none whitespace-nowrap;
   font-size: 1.5rem;
   color: #EDD1B5;
+  letter-spacing: 0.05em;
 }
 
 .multi-select-option--selected .multi-select-label {

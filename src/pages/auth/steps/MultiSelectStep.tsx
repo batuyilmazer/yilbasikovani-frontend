@@ -152,14 +152,14 @@ const MultiSelectStep = ({
 
   return (
     <div className="multi-select-step">
-      <div className="question-progress">
-        <span>Soru 1 / {totalQuestions}</span>
-      </div>
-
       {error && <p className="register-error">{error}</p>}
 
       <div className="multi-select-card">
-        <p className="question-text">İlgi Alanlarınız</p>
+        <img
+          src="/images/text_hobilerin.png"
+          alt="Hobilerin"
+          className="register-title-image"
+        />
         <p className="multi-select-count">
           Seçilen: {selectionCount} / 5
         </p>
