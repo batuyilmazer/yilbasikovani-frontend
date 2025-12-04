@@ -6,6 +6,8 @@ export type AppState =
   | 'DELIVERY_AND_CHAT_PHASE'
   | 'OVER';
 
+
+// TODO: Edit Labels
 // AppState display names for UI
 export const APP_STATE_LABELS: Record<AppState, string> = {
   REGISTRATION_OPEN: 'Kayıt Açık',

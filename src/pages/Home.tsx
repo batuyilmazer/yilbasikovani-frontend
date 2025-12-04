@@ -56,11 +56,9 @@ function Home() {
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
 
-      const timePart = `${String(hours).padStart(2, '0')}:${String(
+      const text = `${days}gün ${String(hours).padStart(2, '0')}saat ${String(
         minutes
-      ).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-
-      const text = days > 0 ? `${days}g ${timePart}` : timePart;
+      ).padStart(2, '0')}dk ${String(seconds).padStart(2, '0')}sn`;
       setCountdownText(text);
     };
 
@@ -99,56 +97,65 @@ function Home() {
         <img src="/images/Logo.png" alt="ITU Tree Logo" />
       </div>
 
-      {/* Current State & Countdown */}
-      {!statusLoading && status && (
-        <>
-          <div className="home-status">
-            <span className="home-status-label">Mevcut Durum:</span>
-            <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
+      <div className="home-body">
+        {/* Current State & Countdown */}
+        {statusLoading && (
+          <div className="home-status-skeleton-group">
+            <div className="home-status home-skeleton" />
+            <div className="home-countdown home-skeleton" />
           </div>
+        )}
 
-          {nextPhase && countdownText && (
-            <div className="home-countdown">
-              <span className="home-countdown-label">
-                Sonraki Aşama: {APP_STATE_LABELS[nextPhase]}
+        {!statusLoading && status && (
+          <>
+            <div className="home-status">
+              <span className="home-status-label">Mevcut Durum:</span>
+              <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
+            </div>
+
+            {nextPhase && countdownText && (
+              <div className="home-countdown">
+                <span className="home-countdown-label">
+                  Sonraki Aşama: {APP_STATE_LABELS[nextPhase]}
+                </span>
+                <span className="home-countdown-value">{countdownText}</span>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Email Verification Banner */}
+        {user && !user.emailVerified && (
+          <div className="email-verify-banner">
+            <div className="email-verify-content">
+              <span className="email-verify-icon">⚠️</span>
+              <div className="email-verify-text">
+                <strong>E-posta adresin doğrulanmadı</strong>
+                <p>Tüm özellikleri kullanabilmek için e-posta adresini doğrula.</p>
+              </div>
+            </div>
+            {emailSent ? (
+              <span className="email-verify-success">
+                ✅ Doğrulama e-postası gönderildi! Gelen kutunu kontrol et.
               </span>
-              <span className="home-countdown-value">{countdownText}</span>
-            </div>
-          )}
-        </>
-      )}
-
-      {/* Email Verification Banner */}
-      {user && !user.emailVerified && (
-        <div className="email-verify-banner">
-          <div className="email-verify-content">
-            <span className="email-verify-icon">⚠️</span>
-            <div className="email-verify-text">
-              <strong>E-posta adresin doğrulanmadı</strong>
-              <p>Tüm özellikleri kullanabilmek için e-posta adresini doğrula.</p>
-            </div>
+            ) : (
+              <button
+                onClick={handleSendVerificationEmail}
+                disabled={sendingEmail}
+                className="email-verify-btn"
+              >
+                {sendingEmail ? 'Gönderiliyor...' : 'Gönderme e-postası Gönder'}
+              </button>
+            )}
+            {emailError && <span className="email-verify-error">{emailError}</span>}
           </div>
-          {emailSent ? (
-            <span className="email-verify-success">
-              ✅ Doğrulama e-postası gönderildi! Gelen kutunu kontrol et.
-            </span>
-          ) : (
-            <button
-              onClick={handleSendVerificationEmail}
-              disabled={sendingEmail}
-              className="email-verify-btn"
-            >
-              {sendingEmail ? 'Gönderiliyor...' : 'Doğrulama E-postası Gönder'}
-            </button>
-          )}
-          {emailError && <span className="email-verify-error">{emailError}</span>}
-        </div>
-      )}
+        )}
 
-      <div className="home-nav-buttons">
-        <FramedButton to="/profile">
-          Profilin
-        </FramedButton>
+        <div className="home-nav-buttons">
+          <FramedButton to="/profile">
+            Profilin
+          </FramedButton>
+        </div>
       </div>
     </div>
   );

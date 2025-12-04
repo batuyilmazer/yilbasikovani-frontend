@@ -82,7 +82,7 @@ const MultiSelectStep = ({
   onBack,
   isSubmitting,
   error,
-  totalQuestions,
+  totalQuestions: _totalQuestions,
 }: MultiSelectStepProps) => {
   const selectionCount = selectedOptions.length;
   const isMaxSelected = selectionCount >= 5;

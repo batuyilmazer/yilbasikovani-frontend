@@ -8,14 +8,21 @@ export interface ApiError {
 }
 
 export class ApiException extends Error {
+  public status: number;
+  public code: string;
+  public details?: Array<{ path: string[]; message: string }>;
+
   constructor(
-    public status: number,
-    public code: string,
+    status: number,
+    code: string,
     message: string,
-    public details?: Array<{ path: string[]; message: string }>
+    details?: Array<{ path: string[]; message: string }>
   ) {
     super(message);
     this.name = 'ApiException';
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 

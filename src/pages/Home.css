@@ -7,6 +7,15 @@
   align-items: center;
 }
 
+.home-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
 /* Logo */
 .home-logo {
   display: flex;
@@ -28,10 +37,9 @@
   align-items: center;
   gap: 0.25rem;
   margin-top: 1.5rem;
-  padding: 1rem 1.5rem;
-  background-color: rgba(96, 141, 100, 0.15);
-  border: 1px solid rgba(96, 141, 100, 0.3);
-  border-radius: 12px;
+  padding: 0;
+  background-color: transparent;
+  border: none;
   width: 100%;
   max-width: 20rem;
 }
@@ -44,24 +52,66 @@
 }
 
 .home-status-value {
-  color: #ffffff;
+  color: #f5e2cf;
   font-size: 1.125rem;
   font-weight: 600;
+  @apply text-4xl;
+  font-family: 'Blackhood', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+}
+
+/* Status & Countdown Skeleton */
+.home-status-skeleton-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 20rem;
+  margin-top: 1.5rem;
+}
+
+.home-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-skeleton::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.08) 0%,
+    rgba(148, 163, 184, 0.32) 50%,
+    rgba(148, 163, 184, 0.08) 100%
+  );
+  transform: translateX(-100%);
+  animation: home-skeleton-shimmer 1.2s infinite;
+}
+
+@keyframes home-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 /* Countdown */
 .home-countdown {
   margin-top: 0.75rem;
   padding: 0.75rem 1.25rem;
-  border-radius: 9999px;
-  border: 1px dashed rgba(148, 163, 184, 0.6);
-  background-color: rgba(15, 23, 42, 0.5);
+  border-radius: 18px;
+  border: none;
+  background-color: #2e4a31;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
   width: 100%;
   max-width: 20rem;
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .home-countdown-label {
@@ -70,12 +120,13 @@
 }
 
 .home-countdown-value {
-  color: #fbbf24;
+  color: #f5e2cf;
   font-size: 1.1rem;
   font-weight: 600;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    'Liberation Mono', 'Courier New', monospace;
-  letter-spacing: 0.08em;
+  font-family: 'Blackhood', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  letter-spacing: 0em;
+  @apply text-3xl;
 }
 
 /* Email Verification Banner */
@@ -155,7 +206,7 @@
 
 /* Navigation Buttons */
 .home-nav-buttons {
-  margin-top: 2rem;
+  margin-top: 8rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;

@@ -2,6 +2,19 @@
   min-height: 100vh;
   background-color: #1e351f;
   padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.profile-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 20rem; /* landing'deki max-w-xs (~20rem) ile aynı */
 }
 
 /* Logo */
@@ -26,6 +39,7 @@
   font-size: 0.875rem;
   margin-top: 1.5rem;
   transition: color 0.2s ease;
+  align-self: flex-start;
 }
 
 .profile-back-link:hover {
@@ -35,6 +49,7 @@
 /* Content */
 .profile-content {
   margin-top: 1.5rem;
+  width: 100%;
 }
 
 .profile-content h2 {
@@ -63,6 +78,9 @@
 /* Actions */
 .profile-actions {
   margin-top: 2rem;
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
 }
 
 .profile-logout-btn {
