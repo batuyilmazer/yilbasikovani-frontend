@@ -6,6 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "clean": "rm -rf dist node_modules/.tmp",
+    "clean:all": "rm -rf dist node_modules/.tmp node_modules package-lock.json",
+    "clean:docker": "docker-compose down && docker rmi itu_tree_frontend:latest 2>/dev/null || true",
+    "clean:docker:all": "docker-compose down -v && docker rmi itu_tree_frontend:latest 2>/dev/null || true && docker builder prune -f",
+    "clean:full": "npm run clean && npm run clean:docker",
     "lint": "eslint .",
     "preview": "vite preview"
   },
