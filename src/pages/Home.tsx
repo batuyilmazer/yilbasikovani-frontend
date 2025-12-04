@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { requestVerificationEmail } from '../api/auth';
-import { getStatus } from '../api/status';
-import { type AppStatus, APP_STATE_LABELS } from '../api/types';
+import { getStatus, getNextPhaseInfo } from '../api/status';
+import { type AppStatus, type AppState, APP_STATE_LABELS } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import './Home.css';
 
@@ -13,12 +13,19 @@ function Home() {
   const [emailError, setEmailError] = useState('');
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
+  const [nextPhase, setNextPhase] = useState<AppState | null>(null);
+  const [targetDate, setTargetDate] = useState<Date | null>(null);
+  const [countdownText, setCountdownText] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchStatus = async () => {
       try {
         const appStatus = await getStatus();
         setStatus(appStatus);
+
+        const { nextPhase, targetDate } = getNextPhaseInfo(appStatus);
+        setNextPhase(nextPhase as AppState);
+        setTargetDate(targetDate);
       } catch (error) {
         console.error('Status alınamadı:', error);
       } finally {
@@ -27,6 +34,40 @@ function Home() {
     };
     fetchStatus();
   }, []);
+
+  useEffect(() => {
+    if (!targetDate) {
+      setCountdownText(null);
+      return;
+    }
+
+    const updateCountdown = () => {
+      const now = new Date();
+      const diffMs = targetDate.getTime() - now.getTime();
+
+      if (diffMs <= 0) {
+        setCountdownText('Süre doldu');
+        return;
+      }
+
+      const totalSeconds = Math.floor(diffMs / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      const timePart = `${String(hours).padStart(2, '0')}:${String(
+        minutes
+      ).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+      const text = days > 0 ? `${days}g ${timePart}` : timePart;
+      setCountdownText(text);
+    };
+
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(timer);
+  }, [targetDate]);
 
   const handleSendVerificationEmail = async () => {
     setSendingEmail(true);
@@ -58,12 +99,23 @@ function Home() {
         <img src="/images/Logo.png" alt="ITU Tree Logo" />
       </div>
 
-      {/* Current State */}
+      {/* Current State & Countdown */}
       {!statusLoading && status && (
-        <div className="home-status">
-          <span className="home-status-label">Mevcut Durum:</span>
-          <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
-        </div>
+        <>
+          <div className="home-status">
+            <span className="home-status-label">Mevcut Durum:</span>
+            <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
+          </div>
+
+          {nextPhase && countdownText && (
+            <div className="home-countdown">
+              <span className="home-countdown-label">
+                Sonraki Aşama: {APP_STATE_LABELS[nextPhase]}
+              </span>
+              <span className="home-countdown-value">{countdownText}</span>
+            </div>
+          )}
+        </>
       )}
 
       {/* Email Verification Banner */}
