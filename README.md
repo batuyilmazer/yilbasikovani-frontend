@@ -56,20 +56,34 @@ Uygulama 5 farklı fazda çalışır:
 
 #### 1. Kayıt Aşaması (REGISTRATION_OPEN)
 
+Kayıt süreci 4 adımdan oluşur:
+
 ```
-Kullanıcı → Kayıt Formu → Backend → Veritabanı
-              │
-              ├── E-posta (@itu.edu.tr zorunlu)
-              ├── Şifre (min 8 karakter)
-              ├── İsim / Soyisim
-              ├── Bölüm seçimi
-              └── 11 Eşleşme Sorusu → matchSignature (20 karakter)
+1. Credentials (E-posta & Şifre)
+   ├── E-posta (@itu.edu.tr zorunlu)
+   ├── Şifre (min 8 karakter)
+   └── Eğer hesap varsa → Otomatik giriş yapılır
+
+2. Personal Info (Kişisel Bilgiler)
+   ├── İsim / Soyisim
+   ├── Cinsiyet seçimi
+   └── Bölüm seçimi
+
+3. Multi-Select (Hobiler)
+   ├── 50 farklı hobi seçeneği
+   └── Tam olarak 5 hobi seçilmeli
+
+4. Single-Choice Questions (10 Soru)
+   ├── Her soru 4 seçenekli
+   └── Her soru için 1 seçenek seçilmeli
 ```
 
 **matchSignature Yapısı:**
-- İlk 11 karakter: Eşleşme sorularına verilen cevaplar (1-4 arası)
-- Son 9 karakter: Rezerve (şu an '0' ile dolu)
-- Örnek: `31214234120000000000`
+- İlk 5 karakter: Multi-select hobi cevapları (alfabetik sıralı, A-Z ve a-z)
+- Sonraki 10 karakter: Single-choice soru cevapları (1-4 arası)
+- Son 5 karakter: Rezerve (şu an '0' ile dolu)
+- Toplam: 20 karakter
+- Örnek: `ABCDE1234123400000` (5 hobi + 10 soru cevabı + 5 sıfır)
 
 #### 2. Eşleştirme Algoritması
 
@@ -166,7 +180,7 @@ Bağlantı Akışı:
 │       ▼                                                     │
 │  ┌─────────────┐     ┌──────────────────┐                   │
 │  │ Access Token │     │  Refresh Token   │                   │
-│  │ (localStorage)│     │ (HTTP-only Cookie)│                   │
+│  │ (Memory)     │     │ (HTTP-only Cookie)│                   │
 │  │ Kısa ömürlü  │     │  Uzun ömürlü     │                   │
 │  └──────┬──────┘     └────────┬─────────┘                   │
 │         │                     │                             │
@@ -187,6 +201,22 @@ Bağlantı Akışı:
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+**Önemli Not:** Access token'lar güvenlik için bellekte (memory) saklanır, localStorage'da değil. Sayfa yenilendiğinde refresh token (HTTP-only cookie) kullanılarak yeni access token alınır.
+
+### 📧 E-posta Doğrulama
+
+Kullanıcılar kayıt olduktan sonra e-posta adreslerini doğrulamalıdır:
+
+```
+1. Kayıt sonrası doğrulama e-postası gönderilir
+2. Kullanıcı e-postadaki linke tıklar
+3. /auth/verify-email?token=xxx sayfasına yönlendirilir
+4. Token doğrulanır ve e-posta onaylanır
+5. Kullanıcı tüm özellikleri kullanabilir
+```
+
+Ana sayfada e-posta doğrulanmamış kullanıcılar için uyarı banner'ı gösterilir ve doğrulama e-postası tekrar gönderilebilir.
 
 ### 📱 Frontend State Yönetimi
 
@@ -248,6 +278,13 @@ Bağlantı Akışı:
 | Keşif Soruları | ❌ | ❌ | ✅ | ✅ |
 | Chat | ❌ | ❌ | ❌ | ✅ |
 
+### 📊 Durum ve Geri Sayım Sistemi
+
+Ana sayfada kullanıcılar:
+- Mevcut uygulama fazını görebilir
+- Sonraki faz için geri sayım görebilir (gün, saat, dakika, saniye)
+- Faz geçişlerini takip edebilir
+
 ---
 
 ## 🛠 Teknolojiler
@@ -258,11 +295,13 @@ Bağlantı Akışı:
 | Framework | [React](https://react.dev/) | 19.2.0 |
 | Dil | TypeScript | 5.9.x |
 | Routing | React Router DOM | 7.9.6 |
-| Stil | Tailwind CSS | 4.1.x |
+| Stil | Tailwind CSS | 3.4.x |
+| Markdown | react-markdown | 10.1.0 |
 | Optimizasyon | React Compiler | 1.0.0 |
 | Linting | ESLint | 9.x |
 | Paket Yönetimi | npm | - |
 | Konteyner | Docker | - |
+| Web Server | Nginx | - |
 
 ---
 
@@ -312,22 +351,40 @@ Bağlantı Akışı:
 src/
 ├── api/                    # API iletişim katmanı
 │   ├── apiFetch.ts         # HTTP client wrapper (token yönetimi, retry logic)
-│   ├── auth.ts             # Auth API fonksiyonları (login, register, logout)
+│   ├── auth.ts             # Auth API fonksiyonları (login, register, logout, email verification)
 │   ├── config.ts           # API yapılandırması ve sabitler
-│   └── types.ts            # TypeScript tip tanımları (User, Department, vb.)
+│   ├── status.ts           # Uygulama durumu ve faz bilgisi API'leri
+│   └── types.ts            # TypeScript tip tanımları (User, Department, AppState, vb.)
 │
 ├── components/             # Paylaşılan bileşenler
-│   └── ProtectedRoute.tsx  # Auth gerektiren route wrapper'ı
+│   ├── ProtectedRoute.tsx  # Auth gerektiren route wrapper'ı
+│   └── ui/                 # Özel UI bileşenleri
+│       ├── FramedButton/   # Çerçeveli buton bileşeni
+│       ├── FramedInput/    # Çerçeveli input bileşeni
+│       ├── FramedOption/   # Çerçeveli seçenek bileşeni
+│       └── FramedSelect/   # Çerçeveli select bileşeni
+│
+├── contents/               # Markdown içerik dosyaları
+│   ├── showcase_What.md    # "Nedir?" bölümü içeriği
+│   ├── showcase_How.md     # "Nasıl Çalışır?" bölümü içeriği
+│   └── showcase_Extras.md  # "Öne Çıkan Özellikler" içeriği
 │
 ├── contexts/               # React Context'ler
 │   └── AuthContext.tsx     # Merkezi auth state yönetimi
 │
 ├── pages/                  # Sayfa bileşenleri
-│   ├── Home.tsx            # Ana sayfa (korumalı)
+│   ├── Home.tsx            # Ana sayfa (korumalı, faz durumu, geri sayım)
+│   ├── Landing.tsx          # Landing sayfası (public, showcase içeriği)
+│   ├── Profile.tsx         # Profil sayfası (korumalı)
 │   └── auth/               # Auth sayfaları
-│       ├── AuthLayout.tsx  # Auth sayfaları için layout
 │       ├── Login.tsx       # Giriş formu
-│       └── Register.tsx    # Kayıt formu
+│       ├── Register.tsx    # Kayıt formu (4 adımlı)
+│       ├── VerifyEmail.tsx # E-posta doğrulama sayfası
+│       └── steps/          # Kayıt formu adımları
+│           ├── CredentialsStep.tsx    # E-posta & şifre
+│           ├── PersonalInfoStep.tsx   # Kişisel bilgiler
+│           ├── MultiSelectStep.tsx    # Hobi seçimi (5/50)
+│           └── QuestionStep.tsx       # Tek seçim soruları
 │
 ├── App.tsx                 # Ana uygulama ve routing
 ├── App.css                 # Global stiller
@@ -370,6 +427,11 @@ proxy: {
 | `npm run build` | Production build oluşturur |
 | `npm run preview` | Production build'i önizler |
 | `npm run lint` | ESLint ile kod kalitesi kontrolü |
+| `npm run clean` | Build çıktılarını temizler |
+| `npm run clean:all` | Tüm bağımlılıkları ve build çıktılarını temizler |
+| `npm run clean:docker` | Docker container ve image'ları temizler |
+| `npm run clean:docker:all` | Docker volume'lar dahil tüm Docker kaynaklarını temizler |
+| `npm run clean:full` | Build ve Docker temizliği birlikte |
 
 ---
 
@@ -381,14 +443,23 @@ proxy: {
 docker-compose up -d
 ```
 
-Bu komut frontend'i `http://localhost:5173` adresinde çalıştırır.
+Bu komut frontend'i `http://localhost:4006` adresinde çalıştırır.
+
+**Not:** Production build Nginx ile serve edilir.
 
 ### Manuel Docker Build
 
 ```bash
 docker build -t itu-tree-frontend .
-docker run -p 5173:5173 -v $(pwd):/app -v /app/node_modules itu-tree-frontend
+docker run -p 4006:80 itu-tree-frontend
 ```
+
+### Docker Yapısı
+
+- **Build Stage**: Node.js 20-slim ile Vite build
+- **Runtime Stage**: Nginx Alpine ile static dosya servisi
+- **Port**: 80 (container içi) → 4006 (host)
+- **Health Check**: `/health` endpoint'i ile container sağlığı kontrol edilir
 
 ---
 
@@ -398,7 +469,7 @@ docker run -p 5173:5173 -v $(pwd):/app -v /app/node_modules itu-tree-frontend
 
 Uygulama JWT tabanlı authentication kullanır:
 
-1. **Access Token**: `localStorage`'da saklanır, kısa ömürlüdür
+1. **Access Token**: Bellekte (memory) saklanır, kısa ömürlüdür
 2. **Refresh Token**: HTTP-only cookie olarak backend tarafından yönetilir
 
 ### API Endpoints
@@ -409,7 +480,11 @@ Uygulama JWT tabanlı authentication kullanır:
 | `/auth/register` | POST | Yeni kullanıcı kaydı |
 | `/auth/refresh` | POST | Access token yenileme |
 | `/auth/logout` | POST | Oturum kapatma |
+| `/auth/logout-all` | POST | Tüm cihazlardan çıkış |
+| `/auth/2fa` | POST | E-posta doğrulama isteği |
+| `/auth/verify-email` | POST | E-posta doğrulama (token ile) |
 | `/me` | GET | Mevcut kullanıcı bilgisi |
+| `/status` | GET | Uygulama durumu ve faz bilgisi |
 
 ### Automatic Token Refresh
 
@@ -421,6 +496,12 @@ Uygulama JWT tabanlı authentication kullanır:
 // 2. Yeni access token alınırsa, orijinal istek tekrarlanır
 // 3. Refresh da başarısız olursa, kullanıcı çıkış yapar
 ```
+
+### Token Güvenliği
+
+- Access token'lar **localStorage'da değil**, bellekte (memory) saklanır
+- Sayfa yenilendiğinde refresh token (HTTP-only cookie) kullanılarak yeni access token alınır
+- Bu yaklaşım XSS saldırılarına karşı daha güvenlidir
 
 ---
 
@@ -444,11 +525,32 @@ Tam liste için `src/api/types.ts` dosyasına bakınız.
 
 | Route | Erişim | Açıklama |
 |-------|--------|----------|
-| `/` | 🔒 Korumalı | Ana sayfa, giriş gerektirir |
-| `/auth/login` | 🌐 Public | Giriş sayfası |
-| `/auth/register` | 🌐 Public | Kayıt sayfası |
+| `/` | 🌐 Public | Landing sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
+| `/home` | 🔒 Korumalı | Ana sayfa, giriş gerektirir |
+| `/profile` | 🔒 Korumalı | Profil sayfası, giriş gerektirir |
+| `/auth/login` | 🌐 Public | Giriş sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
+| `/auth/register` | 🌐 Public | Kayıt sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
+| `/auth/verify-email` | 🌐 Public | E-posta doğrulama sayfası, token ile erişilir |
 
 Giriş yapmış kullanıcılar auth sayfalarına yönlendirilmez, otomatik olarak ana sayfaya gider.
+
+---
+
+## 🎨 UI Bileşenleri
+
+Proje özel tasarımlı UI bileşenleri kullanır:
+
+### FramedButton
+Çerçeveli buton bileşeni. Link veya buton olarak kullanılabilir.
+
+### FramedInput
+Çerçeveli input bileşeni. Form input'ları için kullanılır.
+
+### FramedOption
+Çerçeveli seçenek bileşeni. Tek seçim soruları için kullanılır.
+
+### FramedSelect
+Çerçeveli select bileşeni. Dropdown seçimler için kullanılır.
 
 ---
 
@@ -456,4 +558,27 @@ Giriş yapmış kullanıcılar auth sayfalarına yönlendirilmez, otomatik olara
 
 - **React Compiler**: Otomatik memoization için React Compiler kullanılmaktadır
 - **TypeScript Strict Mode**: Tip güvenliği için strict mod aktiftir
-- **Tailwind CSS v4**: Modern JIT compiler ile utility-first styling
+- **Tailwind CSS v3**: Utility-first styling
+- **Markdown İçerik**: Showcase içerikleri Markdown formatında `contents/` klasöründe tutulur
+- **Token Güvenliği**: Access token'lar bellekte saklanır, localStorage kullanılmaz
+- **Auto-Login**: Kayıt formunda mevcut hesap bilgileri girilirse otomatik giriş yapılır
+- **Infinite Scroll**: Multi-select hobi seçiminde sonsuz kaydırma özelliği vardır
+- **Responsive Design**: Tüm sayfalar mobil uyumludur
+
+---
+
+## 🚀 Production Build
+
+Production build için:
+
+```bash
+npm run build
+```
+
+Build çıktıları `dist/` klasörüne oluşturulur. Bu dosyalar Nginx gibi bir web sunucusu ile serve edilebilir.
+
+---
+
+## 📄 Lisans
+
+Bu proje İTÜ ACM tarafından geliştirilmiştir.
