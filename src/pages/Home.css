@@ -21,6 +21,34 @@
   width: 200px;
 }
 
+/* Status Display */
+.home-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.5rem;
+  background-color: rgba(96, 141, 100, 0.15);
+  border: 1px solid rgba(96, 141, 100, 0.3);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 20rem;
+}
+
+.home-status-label {
+  color: #9ca3af;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.home-status-value {
+  color: #ffffff;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
 /* Email Verification Banner */
 .email-verify-banner {
   background-color: rgba(251, 191, 36, 0.15);

@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { requestVerificationEmail } from '../api/auth';
+import { getStatus } from '../api/status';
+import { type AppStatus, APP_STATE_LABELS } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import './Home.css';
 
@@ -9,6 +11,22 @@ function Home() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [emailError, setEmailError] = useState('');
+  const [status, setStatus] = useState<AppStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const appStatus = await getStatus();
+        setStatus(appStatus);
+      } catch (error) {
+        console.error('Status alınamadı:', error);
+      } finally {
+        setStatusLoading(false);
+      }
+    };
+    fetchStatus();
+  }, []);
 
   const handleSendVerificationEmail = async () => {
     setSendingEmail(true);
@@ -39,6 +57,14 @@ function Home() {
       <div className="home-logo">
         <img src="/images/Logo.png" alt="ITU Tree Logo" />
       </div>
+
+      {/* Current State */}
+      {!statusLoading && status && (
+        <div className="home-status">
+          <span className="home-status-label">Mevcut Durum:</span>
+          <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
+        </div>
+      )}
 
       {/* Email Verification Banner */}
       {user && !user.emailVerified && (

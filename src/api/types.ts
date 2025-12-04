@@ -1,3 +1,28 @@
+// AppState enum - mirrors backend
+export type AppState =
+  | 'REGISTRATION_OPEN'
+  | 'REGISTRATION_CLOSED'
+  | 'MATCHED_PHASE'
+  | 'DELIVERY_AND_CHAT_PHASE'
+  | 'OVER';
+
+// AppState display names for UI
+export const APP_STATE_LABELS: Record<AppState, string> = {
+  REGISTRATION_OPEN: 'Kayıt Açık',
+  REGISTRATION_CLOSED: 'Kayıt Kapandı',
+  MATCHED_PHASE: 'Eşleşme Tamamlandı',
+  DELIVERY_AND_CHAT_PHASE: 'Hediyeleşme Dönemi',
+  OVER: 'Etkinlik Sona Erdi',
+};
+
+// App Status response
+export interface AppStatus {
+  currentState: AppState;
+  registrationDeadline: string;
+  matchingDate: string;
+  revealDate: string;
+}
+
 // Gender enum - mirrors backend
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 
