@@ -30,6 +30,16 @@
   font-size: 1.5rem;
 }
 
+.register-error-large {
+  font-size: 2rem;
+}
+
+.register-error-sub {
+  @apply text-red-400 mb-4 text-center;
+  font-size: 1.25rem;
+  margin-top: -0.5rem;
+}
+
 .register-form {
   @apply flex flex-col gap-4 w-full max-w-sm;
 }

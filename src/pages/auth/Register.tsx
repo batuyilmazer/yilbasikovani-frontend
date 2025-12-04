@@ -145,9 +145,10 @@ const Register = () => {
 
   // UI state
   const [error, setError] = useState('');
+  const [errorSubMessage, setErrorSubMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { register } = useAuth();
+  const { register, login } = useAuth();
   const navigate = useNavigate();
 
   const validateEmail = (emailValue: string): boolean => {
@@ -163,18 +164,22 @@ const Register = () => {
     const { firstName, lastName } = parseFullName(fullName);
     if (firstName.length < 2) {
       setError('İsmini & Soyismini doğru yazdığından emin ol.');
+      setErrorSubMessage('');
       return false;
     }
     if (lastName.length < 2) {
       setError('İsmini & Soyismini doğru yazdığından emin ol.');
+      setErrorSubMessage('');
       return false;
     }
     if (!gender) {
       setError('Lütfen cinsiyetinizi seçin.');
+      setErrorSubMessage('');
       return false;
     }
     if (!department) {
       setError('Lütfen bölümünüzü seçin.');
+      setErrorSubMessage('');
       return false;
     }
     return true;
@@ -184,26 +189,57 @@ const Register = () => {
   const validateCredentials = (): boolean => {
     if (!validateEmail(email)) {
       setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
+      setErrorSubMessage('');
       return false;
     }
     if (!validatePassword(password)) {
       setError('Şifre en az 8 karakter olmalıdır.');
+      setErrorSubMessage('');
       return false;
     }
     return true;
   };
 
   // Handle next from credentials step
-  const handleCredentialsNext = () => {
+  const handleCredentialsNext = async () => {
     setError('');
-    if (validateCredentials()) {
-      setStep(STEP_PERSONAL_INFO);
+    setErrorSubMessage('');
+    if (!validateCredentials()) {
+      return;
+    }
+
+    // Try to login first - if account exists with correct credentials, login directly
+    setIsSubmitting(true);
+    try {
+      await login({ email, password });
+      // Login successful - redirect to home
+      navigate('/', { replace: true });
+      return;
+    } catch (loginErr) {
+      // Login failed - check if it's invalid credentials (account might not exist or wrong password)
+      if (loginErr instanceof ApiException && loginErr.code === 'INVALID_CREDENTIALS') {
+        // Account might not exist or password is wrong
+        // Continue with registration flow - if account exists, we'll catch it at submit
+        setStep(STEP_PERSONAL_INFO);
+      } else {
+        // Other errors - show error and don't proceed
+        if (loginErr instanceof ApiException) {
+          setError(loginErr.message);
+          setErrorSubMessage('');
+        } else {
+          setError('Bir hata oluştu. Lütfen tekrar deneyin.');
+          setErrorSubMessage('');
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // Handle next from personal info step
   const handlePersonalInfoNext = () => {
     setError('');
+    setErrorSubMessage('');
     if (validatePersonalInfo()) {
       setStep(STEP_MULTI_SELECT);
     }
@@ -212,6 +248,7 @@ const Register = () => {
   // Handle back from personal info step
   const handlePersonalInfoBack = () => {
     setError('');
+    setErrorSubMessage('');
     setStep(STEP_CREDENTIALS);
   };
 
@@ -230,8 +267,10 @@ const Register = () => {
   // Handle next from multi-select step
   const handleMultiSelectNext = () => {
     setError('');
+    setErrorSubMessage('');
     if (multiSelectAnswers.length !== 5) {
       setError('Lütfen tam olarak 5 seçenek seçin.');
+      setErrorSubMessage('');
       return;
     }
     setStep(STEP_QUESTIONS_START);
@@ -240,6 +279,7 @@ const Register = () => {
   // Handle back from multi-select step
   const handleMultiSelectBack = () => {
     setError('');
+    setErrorSubMessage('');
     setStep(STEP_PERSONAL_INFO);
   };
 
@@ -254,11 +294,13 @@ const Register = () => {
   // Handle next from question step
   const handleQuestionNext = async () => {
     setError('');
+    setErrorSubMessage('');
     const questionIndex = step - STEP_QUESTIONS_START;
 
     // Validate current question is answered
     if (questionAnswers[questionIndex] < 1 || questionAnswers[questionIndex] > 4) {
       setError('Lütfen bir seçenek seçin.');
+      setErrorSubMessage('');
       return;
     }
 
@@ -273,6 +315,7 @@ const Register = () => {
   // Handle back from question step
   const handleQuestionBack = () => {
     setError('');
+    setErrorSubMessage('');
     if (step === STEP_QUESTIONS_START) {
       setStep(STEP_MULTI_SELECT);
     } else {
@@ -303,18 +346,23 @@ const Register = () => {
       navigate('/', { replace: true });
     } catch (err) {
       if (err instanceof ApiException) {
-        if (err.code === 'EMAIL_IN_USE') {
-          setError('Bu e-posta adresi zaten kullanılıyor.');
+        if (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE')) {
+          setError('Bu eposta zaten kullanılıyor');
+          setErrorSubMessage('Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.');
         } else if (err.code === 'VALIDATION_ERROR' && err.details) {
           const messages = err.details.map((d) => d.message).join(' ');
           setError(messages);
+          setErrorSubMessage('');
         } else if (err.code === 'FORBIDDEN') {
           setError('Kayıtlar şu anda kapalı.');
+          setErrorSubMessage('');
         } else {
           setError(err.message);
+          setErrorSubMessage('');
         }
       } else {
         setError('Bir hata oluştu. Lütfen tekrar deneyin.');
+        setErrorSubMessage('');
       }
     } finally {
       setIsSubmitting(false);
@@ -389,6 +437,7 @@ const Register = () => {
           isLastQuestion={step === STEP_QUESTIONS_END}
           isSubmitting={isSubmitting}
           error={error}
+          errorSubMessage={errorSubMessage}
         />
       )}
     </div>

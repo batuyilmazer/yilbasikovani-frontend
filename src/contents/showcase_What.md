@@ -1,0 +1,1 @@
+İTÜ Yılbaşı Kovanı, İstanbul Teknik Üniversitesi öğrencilerini birbirleriyle anonim olarak eşleştirip, yılbaşı döneminde küçük hediyeler ve hoş sürprizler paylaşmalarını sağlayan bir eşleştirme ve sohbet platformudur. Tüm süreç İTÜ e-posta adresiyle güvenli şekilde yürütülür ve yalnızca öğrenciler katılabilir.

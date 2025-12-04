@@ -18,6 +18,7 @@ interface QuestionStepProps {
   isLastQuestion: boolean;
   isSubmitting: boolean;
   error: string;
+  errorSubMessage?: string;
 }
 
 const QuestionStep = ({
@@ -31,6 +32,7 @@ const QuestionStep = ({
   isLastQuestion,
   isSubmitting,
   error,
+  errorSubMessage,
 }: QuestionStepProps) => {
   return (
     <div className="question-step">
@@ -38,7 +40,14 @@ const QuestionStep = ({
         <span>Soru {questionIndex + 1} / {totalQuestions}</span>
       </div>
 
-      {error && <p className="register-error">{error}</p>}
+      {error && (
+        <div>
+          <p className="register-error register-error-large">{error}</p>
+          {errorSubMessage && (
+            <p className="register-error-sub">{errorSubMessage}</p>
+          )}
+        </div>
+      )}
 
       <div className="question-card">
         <p className="question-text">{question.text}</p>

@@ -1,30 +1,73 @@
 import { Link } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import './Landing.css';
 import { FramedButton } from '../components/ui/FramedButton';
+import showcaseWhat from '../contents/showcase_What.md?raw';
+import showcaseHow from '../contents/showcase_How.md?raw';
+import showcaseExtras from '../contents/showcase_Extras.md?raw';
 
 const Landing = () => {
+  const scrollToShowcase = () => {
+    const showcase = document.getElementById('landing-showcase');
+    if (showcase) {
+      showcase.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <div id="landing-container">
-      {/* Logo */}
-      <div id="landing-logo">
-        <img src="/images/Logo.png" alt="ITU Tree Logo" />
+    <>
+      <div id="landing-container">
+        {/* Logo */}
+        <div id="landing-logo">
+          <img src="/images/Logo.png" alt="ITU Tree Logo" />
+        </div>
+
+        {/* Center Image */}
+        <div id="landing-image">
+          <img src="/images/Image.svg" alt="ITU Tree" />
+        </div>
+
+        {/* Auth Buttons */}
+        <div id="landing-auth-buttons">
+          <FramedButton to="/auth/register">
+            Hediyeleşmeye Katıl!
+          </FramedButton>
+          <p id="login-text">
+            Zaten daha önce hesap açtın mı? <Link to="/auth/login">Giriş Yap</Link>
+          </p>
+          <div id="scroll-indicator" onClick={scrollToShowcase}>
+            <span>Aşağı Kaydır <span className="scroll-arrow">↓</span></span>
+          </div>
+        </div>
       </div>
 
-      {/* Center Image */}
-      <div id="landing-image">
-        <img src="/images/Image.svg" alt="ITU Tree" />
+      {/* Showcase Content */}
+      <div id="landing-showcase">
+        <section className="showcase-section">
+          <div className="showcase-title-image">
+            <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
+          </div>
+          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+        </section>
+        <section className="showcase-section">
+          <div className="showcase-title-image">
+            <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
+          </div>
+          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+        </section>
+        <section className="showcase-section">
+          <div className="showcase-title-image">
+            <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
+          </div>
+          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+        </section>
       </div>
 
-      {/* Auth Buttons */}
-      <div id="landing-auth-buttons">
-        <FramedButton to="/auth/register">
-          Hediyeleşmeye Katıl!
-        </FramedButton>
-        <p id="login-text">
-          Zaten daha önce hesap açtın mı? <Link to="/auth/login">Giriş Yap</Link>
-        </p>
-      </div>
-    </div>
+      {/* Footer */}
+      <footer id="landing-footer">
+        <p>Coded by İTÜ ACM, with <em>la passion</em></p>
+      </footer>
+    </>
   );
 };
 

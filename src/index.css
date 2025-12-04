@@ -29,8 +29,13 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+html {
+  background-color: #1e351f;
+}
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background-color: #1e351f;
 }

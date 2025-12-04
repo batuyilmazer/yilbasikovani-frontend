@@ -4,6 +4,10 @@ import { requestVerificationEmail } from '../api/auth';
 import { getStatus, getNextPhaseInfo } from '../api/status';
 import { type AppStatus, type AppState, APP_STATE_LABELS } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
+import ReactMarkdown from 'react-markdown';
+import showcaseWhat from '../contents/showcase_What.md?raw';
+import showcaseHow from '../contents/showcase_How.md?raw';
+import showcaseExtras from '../contents/showcase_Extras.md?raw';
 import './Home.css';
 
 function Home() {
@@ -82,6 +86,13 @@ function Home() {
     }
   };
 
+  const scrollToShowcase = () => {
+    const showcase = document.getElementById('home-showcase');
+    if (showcase) {
+      showcase.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   if (isLoading) {
     return (
       <div style={{ textAlign: 'center', padding: '2rem' }}>
@@ -91,73 +102,111 @@ function Home() {
   }
 
   return (
-    <div className="home-container">
-      {/* Logo */}
-      <div className="home-logo">
-        <img src="/images/Logo.png" alt="ITU Tree Logo" />
-      </div>
+    <>
+      <div className="home-container">
+        {/* Logo */}
+        <div className="home-logo">
+          <img src="/images/Logo.png" alt="ITU Tree Logo" />
+        </div>
 
-      <div className="home-body">
-        {/* Current State & Countdown */}
-        {statusLoading && (
-          <div className="home-status-skeleton-group">
-            <div className="home-status home-skeleton" />
-            <div className="home-countdown home-skeleton" />
-          </div>
-        )}
-
-        {!statusLoading && status && (
-          <>
-            <div className="home-status">
-              <span className="home-status-label">Mevcut Durum:</span>
-              <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
-            </div>
-
-            {nextPhase && countdownText && (
-              <div className="home-countdown">
-                <span className="home-countdown-label">
-                  Sonraki Aşama: {APP_STATE_LABELS[nextPhase]}
-                </span>
-                <span className="home-countdown-value">{countdownText}</span>
+        <div className="home-body">
+          <div className="home-body-content">
+            {/* Current State & Countdown */}
+            {statusLoading && (
+              <div className="home-status-skeleton-group">
+                <div className="home-status home-skeleton" />
+                <div className="home-countdown home-skeleton" />
               </div>
             )}
-          </>
-        )}
 
-        {/* Email Verification Banner */}
-        {user && !user.emailVerified && (
-          <div className="email-verify-banner">
-            <div className="email-verify-content">
-              <span className="email-verify-icon">⚠️</span>
-              <div className="email-verify-text">
-                <strong>E-posta adresin doğrulanmadı</strong>
-                <p>Tüm özellikleri kullanabilmek için e-posta adresini doğrula.</p>
-              </div>
-            </div>
-            {emailSent ? (
-              <span className="email-verify-success">
-                ✅ Doğrulama e-postası gönderildi! Gelen kutunu kontrol et.
-              </span>
-            ) : (
-              <button
-                onClick={handleSendVerificationEmail}
-                disabled={sendingEmail}
-                className="email-verify-btn"
-              >
-                {sendingEmail ? 'Gönderiliyor...' : 'Gönderme e-postası Gönder'}
-              </button>
+            {!statusLoading && status && (
+              <>
+                <div className="home-status">
+                  <span className="home-status-label">Mevcut Durum:</span>
+                  <span className="home-status-value">{APP_STATE_LABELS[status.currentState]}</span>
+                </div>
+
+                {nextPhase && countdownText && (
+                  <div className="home-countdown">
+                    <span className="home-countdown-label">
+                      Sonraki Aşama: {APP_STATE_LABELS[nextPhase]}
+                    </span>
+                    <span className="home-countdown-value">{countdownText}</span>
+                  </div>
+                )}
+              </>
             )}
-            {emailError && <span className="email-verify-error">{emailError}</span>}
-          </div>
-        )}
 
-        <div className="home-nav-buttons">
-          <FramedButton to="/profile">
-            Profilin
-          </FramedButton>
+            {/* Email Verification Banner */}
+            {user && !user.emailVerified && (
+              <div className="email-verify-banner">
+                <div className="email-verify-content">
+                  <span className="email-verify-icon">⚠️</span>
+                  <div className="email-verify-text">
+                    <strong>E-posta adresin doğrulanmadı</strong>
+                    <p>Tüm özellikleri kullanabilmek için e-posta adresini doğrula.</p>
+                  </div>
+                </div>
+                {emailSent ? (
+                  <span className="email-verify-success">
+                    ✅ Doğrulama e-postası gönderildi! Gelen kutunu kontrol et.
+                  </span>
+                ) : (
+                  <button
+                    onClick={handleSendVerificationEmail}
+                    disabled={sendingEmail}
+                    className="email-verify-btn"
+                  >
+                    {sendingEmail ? 'Gönderiliyor...' : 'Gönderme e-postası Gönder'}
+                  </button>
+                )}
+                {emailError && <span className="email-verify-error">{emailError}</span>}
+              </div>
+            )}
+          </div>
+
+          <div className="home-body-bottom">
+            <div className="home-nav-buttons">
+              <FramedButton to="/profile">
+                Profilin
+              </FramedButton>
+            </div>
+
+            {/* Scroll Indicator */}
+            <div className="home-scroll-indicator" onClick={scrollToShowcase}>
+              <span>Aşağı Kaydır <span className="scroll-arrow">↓</span></span>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Showcase Content */}
+      <div id="home-showcase">
+        <section className="showcase-section">
+          <div className="showcase-title-image">
+            <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
+          </div>
+          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+        </section>
+        <section className="showcase-section">
+          <div className="showcase-title-image">
+            <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
+          </div>
+          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+        </section>
+        <section className="showcase-section">
+          <div className="showcase-title-image">
+            <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
+          </div>
+          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+        </section>
+      </div>
+
+      {/* Footer */}
+      <footer id="home-footer">
+        <p>Coded by İTÜ ACM, with <em>la passion</em></p>
+      </footer>
+    </>
   );
 }
 
