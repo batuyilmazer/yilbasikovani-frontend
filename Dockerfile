@@ -8,6 +8,10 @@ RUN npm ci
 
 COPY . .
 
+# Environment variable'ı build arg olarak al
+ARG VITE_API_BASE_URL
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
 RUN npm run build
 
 # ------------------------------------------------------------
