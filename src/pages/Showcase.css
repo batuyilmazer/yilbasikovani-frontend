@@ -116,6 +116,17 @@
 #landing-footer {
   @apply w-full text-center py-8;
   background-color: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+#home-footer img,
+#landing-footer img {
+  max-width: 200px;
+  height: auto;
+  opacity: 0.8;
 }
 
 #home-footer p,
