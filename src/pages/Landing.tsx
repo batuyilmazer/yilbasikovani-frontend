@@ -49,7 +49,7 @@ const Landing = () => {
             <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
           </div>
           <div className="showcase-content">
-            <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
           </div>
         </section>
         <section className="showcase-section">
@@ -57,7 +57,7 @@ const Landing = () => {
             <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
           </div>
           <div className="showcase-content">
-            <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
           </div>
         </section>
         <section className="showcase-section">
@@ -65,7 +65,7 @@ const Landing = () => {
             <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
           </div>
           <div className="showcase-content">
-            <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
           </div>
         </section>
       </div>

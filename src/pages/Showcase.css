@@ -2,7 +2,7 @@
 #home-showcase,
 #landing-showcase {
   @apply w-full max-w-2xl mx-auto px-4 py-8 space-y-12;
-  background-color: #1e351f;
+  background-color: transparent;
 }
 
 /* Showcase Sections */
@@ -12,8 +12,11 @@
 
 .showcase-content {
   padding: 2rem;
-  background-color: rgba(0, 0, 0, 0.2);
-  border-radius: 1rem;
+  padding-top: 1rem !important;
+  background-color: rgba(255, 255, 255, 0.03);
+  border-radius: 2rem;
+  @apply relative;
+  overflow: visible;
 }
 
 .showcase-content h1,
@@ -85,30 +88,34 @@
 }
 
 .showcase-content p {
-  @apply mb-4 leading-relaxed;
-  color: #9bd0a0;
+  @apply mb-0 leading-relaxed;
+  color: #edd1b5;
+  font-size: 1.2rem;
 }
 
 .showcase-content ul,
 .showcase-content ol {
   @apply mb-4 ml-6;
+  color: #edd1b5;
+  font-size: 1.2rem;
 }
 
 .showcase-content li {
-  @apply mb-2;
-  color: #9bd0a0;
+  @apply mb-4;
+  color: #edd1b5;
+  font-size: 1.2rem;
 }
 
 .showcase-content strong {
   @apply font-semibold;
-  color: #608D64;
+  color: #f5dcc4;
 }
 
 /* Showcase Footer */
 #home-footer,
 #landing-footer {
   @apply w-full text-center py-8;
-  background-color: #1e351f;
+  background-color: transparent;
 }
 
 #home-footer p,
@@ -142,13 +149,10 @@
   
   .showcase-content h1,
   .showcase-content h2 {
-    margin-top: -1.5rem;
     margin-left: -1.5rem;
     margin-right: -1.5rem;
     padding-left: 1.5rem;
     padding-right: 1.5rem;
-    padding-top: 0.75rem;
-    margin-bottom: 0.25rem;
   }
   
   .showcase-content h1 {
@@ -156,12 +160,13 @@
   }
   
   .showcase-content p {
-    padding-right: 1rem;
+    padding-top: 0.5rem !important;
   }
   
   .showcase-content ul,
   .showcase-content ol {
     padding-right: 1rem;
+    margin-top: 0.5rem;
   }
   
   .showcase-section:nth-child(2) .showcase-content h2 {
