@@ -1,0 +1,180 @@
+/* Showcase Container */
+#home-showcase,
+#landing-showcase {
+  @apply w-full max-w-2xl mx-auto px-4 py-8 space-y-12;
+  background-color: #1e351f;
+}
+
+/* Showcase Sections */
+.showcase-section {
+  @apply text-white;
+}
+
+.showcase-content {
+  padding: 2rem;
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 1rem;
+}
+
+.showcase-content h1,
+.showcase-content h2 {
+  margin-top: -2rem;
+  margin-left: -2rem;
+  margin-right: -2rem;
+  padding-left: 2rem;
+  padding-right: 2rem;
+  padding-top: 1rem;
+  margin-bottom: 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+.showcase-title-image {
+  @apply flex justify-center mb-4;
+  margin-left: -2rem;
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+
+.showcase-title-image img {
+  @apply max-w-full h-auto mb-2 mt-10;
+  max-width: 500px !important;
+}
+
+.showcase-content h1 {
+  @apply text-5xl font-bold mb-4 font-blackhood;
+  color: #C34044;
+  letter-spacing: 0.05em;
+}
+
+.showcase-content h2 {
+  @apply text-3xl font-semibold mb-2 mt-2 font-blackhood;
+  color: #d8c4af;
+  letter-spacing: 0.05em;
+}
+
+/* Counter for "Nasıl Çalışır" section (second showcase-section) */
+.showcase-section:nth-child(2) {
+  counter-reset: step-counter;
+}
+
+.showcase-section:nth-child(2) .showcase-content h2 {
+  position: relative;
+  padding-left: 5.5rem;
+  counter-increment: step-counter;
+}
+
+.showcase-section:nth-child(2) .showcase-content h2::before {
+  content: counter(step-counter);
+  position: absolute;
+  left: 2rem;
+  top: 0.5rem;
+  transform: translateY(0);
+  width: 3rem;
+  height: 3rem;
+  background-color: #d8c4af;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Blackhood', sans-serif;
+  font-size: 2rem;
+  font-weight: bold;
+  color: #1d3520;
+  line-height: 1;
+}
+
+.showcase-content p {
+  @apply mb-4 leading-relaxed;
+  color: #9bd0a0;
+}
+
+.showcase-content ul,
+.showcase-content ol {
+  @apply mb-4 ml-6;
+}
+
+.showcase-content li {
+  @apply mb-2;
+  color: #9bd0a0;
+}
+
+.showcase-content strong {
+  @apply font-semibold;
+  color: #608D64;
+}
+
+/* Showcase Footer */
+#home-footer,
+#landing-footer {
+  @apply w-full text-center py-8;
+  background-color: #1e351f;
+}
+
+#home-footer p,
+#landing-footer p {
+  @apply text-sm;
+  color: #608D64;
+  opacity: 0.7;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  #home-showcase,
+  #landing-showcase {
+    @apply px-6;
+  }
+  
+  .showcase-title-image {
+    margin-left: -1.5rem;
+    padding-left: 3rem;
+    margin-bottom: 1rem;
+  }
+  
+  .showcase-title-image img {
+    max-width: 320px !important;
+    margin-left: 0.5rem;
+  }
+  
+  .showcase-content {
+    padding: 1.5rem;
+  }
+  
+  .showcase-content h1,
+  .showcase-content h2 {
+    margin-top: -1.5rem;
+    margin-left: -1.5rem;
+    margin-right: -1.5rem;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    padding-top: 0.75rem;
+    margin-bottom: 0.25rem;
+  }
+  
+  .showcase-content h1 {
+    @apply text-4xl;
+  }
+  
+  .showcase-content p {
+    padding-right: 1rem;
+  }
+  
+  .showcase-content ul,
+  .showcase-content ol {
+    padding-right: 1rem;
+  }
+  
+  .showcase-section:nth-child(2) .showcase-content h2 {
+    padding-left: 4.5rem;
+  }
+  
+  .showcase-section:nth-child(2) .showcase-content h2::before {
+    left: 1.5rem;
+    top: 0.375rem;
+    transform: translateY(0);
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.25rem;
+  }
+}
+

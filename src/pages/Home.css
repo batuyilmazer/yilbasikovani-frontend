@@ -20,7 +20,8 @@
 .home-body-bottom {
   @apply flex flex-col items-center;
   width: 100%;
-  gap: 5rem;
+  gap: clamp(2.5rem, 8vw, 5rem);
+  margin-top: clamp(1rem, 4vw, 2rem);
 }
 
 /* Logo */
@@ -29,6 +30,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+  margin-bottom: clamp(1.5rem, 4vw, 3rem);
 }
 
 .home-logo img {
@@ -106,6 +108,7 @@
 /* Countdown */
 .home-countdown {
   margin-top: 0.75rem;
+  margin-bottom: clamp(2rem, 6vw, 4rem);
   padding: 0.75rem 1.25rem;
   border-radius: 18px;
   border: none;
@@ -122,7 +125,7 @@
 }
 
 .home-countdown-label {
-  color: #e5e7eb;
+  color: #9bd0a0;
   font-size: 0.75rem;
 }
 
@@ -134,12 +137,29 @@
     'Segoe UI', sans-serif;
   letter-spacing: 0em;
   @apply text-3xl;
+  display: flex;
+  align-items: baseline;
+  gap: 0.125rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.home-countdown-value .countdown-number {
+  font-size: 4rem;
+  font-weight: 700;
+  @apply text-5xl;
+}
+
+.home-countdown-value .countdown-label {
+  font-size: 1.5rem;
+  font-weight: 400;
+  opacity: 0.8;
 }
 
 /* Email Verification Banner */
 .email-verify-banner {
-  background-color: rgba(251, 191, 36, 0.15);
-  border: 1px solid rgba(251, 191, 36, 0.4);
+  background-color: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
   border-radius: 12px;
   padding: 1rem 1.25rem;
   margin: 1.5rem 0 0 0;
@@ -166,7 +186,7 @@
 }
 
 .email-verify-text strong {
-  color: #fbbf24;
+  color: #ef4444;
   font-size: 1rem;
   display: block;
   margin-bottom: 0.25rem;
@@ -179,8 +199,8 @@
 }
 
 .email-verify-btn {
-  background-color: #fbbf24;
-  color: #1e351f;
+  background-color: #ef4444;
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   padding: 0.625rem 1rem;
@@ -188,11 +208,11 @@
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s ease;
-  align-self: flex-start;
+  align-self: center;
 }
 
 .email-verify-btn:hover:not(:disabled) {
-  background-color: #f59e0b;
+  background-color: #dc2626;
 }
 
 .email-verify-btn:disabled {
@@ -209,6 +229,27 @@
 .email-verify-error {
   color: #ef4444;
   font-size: 0.875rem;
+}
+
+/* Success Banner for Verified Users */
+.email-verify-success-banner {
+  background-color: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: clamp(1.5rem, 5vw, 4rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 20rem;
+}
+
+.email-verify-success-banner .email-verify-text p {
+  color: #9bd0a0;
+  font-size: 0.875rem;
+  margin: 0;
+  line-height: 1.5;
 }
 
 /* Navigation Buttons */
@@ -246,6 +287,7 @@
   border: 1px solid rgba(96, 141, 100, 0.4);
   width: fit-content;
   white-space: nowrap;
+  margin-bottom: clamp(1rem, 4vw, 2rem);
 }
 
 .home-scroll-indicator:hover {
@@ -271,139 +313,3 @@
   }
 }
 
-/* Home Showcase */
-#home-showcase {
-  @apply w-full max-w-2xl mx-auto px-4 py-8 space-y-12;
-  background-color: #1e351f;
-}
-
-/* Showcase Sections */
-.showcase-section {
-  @apply text-white;
-  padding: 2rem;
-  padding-left: 2rem;
-  background-color: rgba(0, 0, 0, 0.2);
-  border-radius: 1rem;
-}
-
-.showcase-title-image {
-  @apply flex justify-center mb-4;
-  margin-left: -2rem;
-  padding-left: 2rem;
-  padding-right: 2rem;
-}
-
-.showcase-title-image img {
-  @apply max-w-full h-auto mb-10;
-  max-width: 300px;
-}
-
-.showcase-section h2 {
-  @apply text-3xl font-semibold mb-3 mt-6 font-blackhood;
-  color: #d8c4af;
-  letter-spacing: 0.05em;
-}
-
-/* Counter for "Nasıl Çalışır" section (second showcase-section) */
-.showcase-section:nth-child(2) {
-  counter-reset: step-counter;
-}
-
-.showcase-section:nth-child(2) h2 {
-  position: relative;
-  padding-left: 4rem;
-  counter-increment: step-counter;
-}
-
-.showcase-section:nth-child(2) h2::before {
-  content: counter(step-counter);
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3rem;
-  height: 3rem;
-  background-color: #d8c4af;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'Blackhood', sans-serif;
-  font-size: 2rem;
-  font-weight: bold;
-  color: #1d3520;
-  line-height: 1;
-}
-
-.showcase-section p {
-  @apply mb-4 leading-relaxed;
-  color: #9bd0a0;
-}
-
-.showcase-section ul,
-.showcase-section ol {
-  @apply mb-4 ml-6;
-}
-
-.showcase-section li {
-  @apply mb-2;
-  color: #9bd0a0;
-}
-
-.showcase-section strong {
-  @apply font-semibold;
-  color: #608D64;
-}
-
-/* Home Footer */
-#home-footer {
-  @apply w-full text-center py-8;
-  background-color: #1e351f;
-}
-
-#home-footer p {
-  @apply text-sm;
-  color: #608D64;
-  opacity: 0.7;
-}
-
-/* Responsive */
-@media (max-width: 640px) {
-  #home-showcase {
-    @apply px-6;
-  }
-  
-  .showcase-section {
-    padding: 1.5rem;
-    padding-left: 1.5rem;
-  }
-  
-  .showcase-title-image {
-    margin-left: -1.5rem;
-    padding-left: 3rem;
-    margin-bottom: 2rem;
-  }
-  
-  .showcase-title-image img {
-    max-width: 350px;
-  }
-  
-  .showcase-section p {
-    padding-right: 1rem;
-  }
-  
-  .showcase-section ul,
-  .showcase-section ol {
-    padding-right: 1rem;
-  }
-  
-  .showcase-section:nth-child(2) h2 {
-    padding-left: 3.5rem;
-  }
-  
-  .showcase-section:nth-child(2) h2::before {
-    width: 2.5rem;
-    height: 2.5rem;
-    font-size: 1.25rem;
-  }
-}

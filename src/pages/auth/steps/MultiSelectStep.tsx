@@ -88,16 +88,16 @@ const MultiSelectStep = ({
   const isMaxSelected = selectionCount >= 5;
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Number of times to duplicate content (21x for smoother infinite scroll)
-  const DUPLICATE_COUNT = 21;
+  // Number of times to duplicate content (27x for smoother infinite scroll)
+  const DUPLICATE_COUNT = 27;
 
   // Initialize scroll position to the middle
   useEffect(() => {
     const el = scrollRef.current;
     if (el) {
-      // Start at middle (10/21 ≈ 48%)
+      // Start at middle (13/27 ≈ 48%)
       const segmentWidth = el.scrollWidth / DUPLICATE_COUNT;
-      el.scrollLeft = segmentWidth * 10;
+      el.scrollLeft = segmentWidth * 13;
     }
   }, []);
 
@@ -108,13 +108,13 @@ const MultiSelectStep = ({
 
     const segmentWidth = el.scrollWidth / DUPLICATE_COUNT;
 
-    // If scrolled past 18/21 (going right), jump back 10 segments to middle
-    if (el.scrollLeft >= segmentWidth * 18) {
-      el.scrollLeft = el.scrollLeft - segmentWidth * 10;
+    // If scrolled past 21/27 (going right), jump back 12 segments to middle
+    if (el.scrollLeft >= segmentWidth * 21) {
+      el.scrollLeft = el.scrollLeft - segmentWidth * 12;
     }
-    // If scrolled below 3/21 (going left), jump forward 10 segments to middle
-    else if (el.scrollLeft <= segmentWidth * 3) {
-      el.scrollLeft = el.scrollLeft + segmentWidth * 10;
+    // If scrolled below 6/27 (going left), jump forward 12 segments to middle
+    else if (el.scrollLeft <= segmentWidth * 6) {
+      el.scrollLeft = el.scrollLeft + segmentWidth * 12;
     }
   }, []);
 
@@ -141,7 +141,7 @@ const MultiSelectStep = ({
     );
   };
 
-  // Render a single row with 11x duplicated content for seamless infinite scroll
+  // Render a single row with 27x duplicated content for seamless infinite scroll
   const renderRow = (row: typeof MULTI_SELECT_OPTIONS, rowIndex: number) => (
     <div key={`row-${rowIndex}`} className="multi-select-row">
       {Array.from({ length: DUPLICATE_COUNT }, (_, copyIndex) =>

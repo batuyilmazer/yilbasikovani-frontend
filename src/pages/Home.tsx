@@ -9,6 +9,7 @@ import showcaseWhat from '../contents/showcase_What.md?raw';
 import showcaseHow from '../contents/showcase_How.md?raw';
 import showcaseExtras from '../contents/showcase_Extras.md?raw';
 import './Home.css';
+import './Showcase.css';
 
 function Home() {
   const { user, isLoading } = useAuth();
@@ -111,6 +112,18 @@ function Home() {
 
         <div className="home-body">
           <div className="home-body-content">
+            {/* Success Message for Verified Users in Registration Open Phase */}
+            {user && user.emailVerified && status && status.currentState === 'REGISTRATION_OPEN' && (
+              <div className="email-verify-success-banner">
+                <div className="email-verify-content">
+                  <span className="email-verify-icon">🎉</span>
+                  <div className="email-verify-text">
+                    <p>Tebrikler! Hediye arkadaşınla eşleşmen için her şey hazır, eşleşmelerden sonra uğramayı unutma!</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Current State & Countdown */}
             {statusLoading && (
               <div className="home-status-skeleton-group">
@@ -144,7 +157,7 @@ function Home() {
                   <span className="email-verify-icon">⚠️</span>
                   <div className="email-verify-text">
                     <strong>E-posta adresin doğrulanmadı</strong>
-                    <p>Tüm özellikleri kullanabilmek için e-posta adresini doğrula.</p>
+                    <p>Eşleşebilmek için epostanı doğrula. Epostan doğrulanmadığı takdirde sisteme katılamazsın.</p>
                   </div>
                 </div>
                 {emailSent ? (
@@ -157,7 +170,7 @@ function Home() {
                     disabled={sendingEmail}
                     className="email-verify-btn"
                   >
-                    {sendingEmail ? 'Gönderiliyor...' : 'Gönderme e-postası Gönder'}
+                    {sendingEmail ? 'Gönderiliyor...' : 'Doğrulama Epostası Gönder'}
                   </button>
                 )}
                 {emailError && <span className="email-verify-error">{emailError}</span>}
@@ -186,19 +199,25 @@ function Home() {
           <div className="showcase-title-image">
             <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
           </div>
-          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+          <div className="showcase-content">
+            <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+          </div>
         </section>
         <section className="showcase-section">
           <div className="showcase-title-image">
             <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
           </div>
-          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+          <div className="showcase-content">
+            <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+          </div>
         </section>
         <section className="showcase-section">
           <div className="showcase-title-image">
             <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
           </div>
-          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+          <div className="showcase-content">
+            <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+          </div>
         </section>
       </div>
 

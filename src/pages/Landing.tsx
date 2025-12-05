@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import './Landing.css';
+import './Showcase.css';
 import { FramedButton } from '../components/ui/FramedButton';
 import showcaseWhat from '../contents/showcase_What.md?raw';
 import showcaseHow from '../contents/showcase_How.md?raw';
@@ -47,19 +48,25 @@ const Landing = () => {
           <div className="showcase-title-image">
             <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
           </div>
-          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+          <div className="showcase-content">
+            <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
+          </div>
         </section>
         <section className="showcase-section">
           <div className="showcase-title-image">
             <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
           </div>
-          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+          <div className="showcase-content">
+            <ReactMarkdown>{showcaseHow}</ReactMarkdown>
+          </div>
         </section>
         <section className="showcase-section">
           <div className="showcase-title-image">
             <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
           </div>
-          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+          <div className="showcase-content">
+            <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
+          </div>
         </section>
       </div>
 

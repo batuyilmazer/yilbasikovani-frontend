@@ -1,10 +1,10 @@
 ## Kayıt Ol 📝
    - `@itu.edu.tr` uzantılı e-posta adresinle hesap açarsın.
-   - Kısa bir form doldurur, bölümünü ve ilgi alanlarını seçersin.
+   - Kayıt için kısa bir "senin hakkında" formu doldurursun.
    - Eşleştirme için kullanılan birkaç soruya cevap verirsin (ilgi alanların, sevdiğin şeyler vb.).
 
 ## Eşleş 🎯
-   - Kayıt dönemi kapandıktan sonra sistem, cevaplarına göre sana en uygun başka bir İTÜ öğrencisiyle seni eşleştirir.
+   - Kayıt dönemi sona erdikten sonra sistem, verdiğin yanıtlara göre seni en uygun İTÜ öğrencisiyle eşleştirir.
    - Amaç, benzer ilgi alanlarına sahip kişileri bir araya getirerek daha keyifli bir hediyeleşme deneyimi sunmaktır.
 
 ## Birbirinizi Tanıyın 👥
