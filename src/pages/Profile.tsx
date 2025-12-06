@@ -38,10 +38,13 @@ function Profile() {
                 </p>
               </>
             )}
-            <p>{user.email}</p>
-            <p className="profile-secondary">
-              {user.emailVerified ? 'Eposta doğrulandı ✅' : 'Eposta doğrulanmadı ❌'}
-            </p>
+            <div className="profile-email-info">
+              <span className="profile-email-label">E-posta:</span>
+              <span className="profile-email-value">{user.email}</span>
+              <span className="profile-email-status">
+                {user.emailVerified ? 'Eposta doğrulandı ✅' : 'Eposta doğrulanmadı ❌'}
+              </span>
+            </div>
           </div>
           <div className="profile-actions">
             <FramedButton onClick={handleLogout}>
