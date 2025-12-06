@@ -5,17 +5,23 @@
 
 .multi-select-card {
   @apply w-full px-3 overflow-hidden;
+  overscroll-behavior-y: none; /* Prevent vertical momentum scrolling */
 }
 
 .multi-select-count {
   @apply text-center mt-4 mb-1 font-blackhood;
   font-size: 1.25rem;
   color: #ADBAAE;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 /* Scroll wrapper - clips overflow */
 .multi-select-scroll-wrapper {
   @apply w-full overflow-x-auto mx-auto;
+  overflow-y: hidden; /* Prevent vertical scrolling */
+  overscroll-behavior-y: none; /* Prevent momentum scrolling on vertical axis */
+  overscroll-behavior-x: auto; /* Allow horizontal scrolling */
   max-width: 400px;
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE/Edge */
@@ -99,6 +105,8 @@
   font-size: 1.5rem;
   color: #EDD1B5;
   letter-spacing: 0.05em;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .multi-select-option--selected .multi-select-label {

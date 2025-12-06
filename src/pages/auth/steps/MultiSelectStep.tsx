@@ -118,6 +118,32 @@ const MultiSelectStep = ({
     }
   }, []);
 
+  // Handle wheel event: convert vertical scrolling to horizontal scrolling
+  // Use native event listener with passive: false to ensure preventDefault works
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      // Always prevent default if there's any vertical scrolling component
+      if (e.deltaY !== 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        // Convert vertical scroll to horizontal scroll
+        el.scrollLeft += e.deltaY;
+        // Also prevent any momentum scrolling by stopping propagation
+        return false;
+      }
+    };
+
+    // Use capture phase to catch events early
+    el.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+
+    return () => {
+      el.removeEventListener('wheel', handleWheel, true);
+    };
+  }, []);
+
   const renderOption = (option: { label: string; value: string }, keyPrefix: string) => {
     const isSelected = selectedOptions.includes(option.value);
     const isDisabled = isSubmitting || (!isSelected && isMaxSelected);

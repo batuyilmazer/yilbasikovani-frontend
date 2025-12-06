@@ -3,15 +3,16 @@ import ReactMarkdown from 'react-markdown';
 import './Landing.css';
 import './Showcase.css';
 import { FramedButton } from '../components/ui/FramedButton';
+import Countdown from '../components/Countdown';
 import showcaseWhat from '../contents/showcase_What.md?raw';
 import showcaseHow from '../contents/showcase_How.md?raw';
 import showcaseExtras from '../contents/showcase_Extras.md?raw';
 
 const Landing = () => {
   const scrollToShowcase = () => {
-    const showcase = document.getElementById('landing-showcase');
-    if (showcase) {
-      showcase.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const countdown = document.getElementById('landing-countdown-wrapper');
+    if (countdown) {
+      countdown.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -40,6 +41,11 @@ const Landing = () => {
             <span>Aşağı Kaydır <span className="scroll-arrow">↓</span></span>
           </div>
         </div>
+      </div>
+
+      {/* Countdown Component */}
+      <div id="landing-countdown-wrapper">
+        <Countdown />
       </div>
 
       {/* Showcase Content */}

@@ -15,6 +15,8 @@
   color: #ADBAAE;
   font-size: 1.5rem;
   transition: color 0.2s ease;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .register-top-back-btn:hover {
@@ -28,6 +30,8 @@
 .register-error {
   @apply text-red-500 mb-4 text-center font-blackhood;
   font-size: 1.5rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .register-error-large {
@@ -52,6 +56,8 @@
   @apply font-blackhood -mb-2 mt-2;
   font-size: 1.75rem;
   color: #ADBAAE;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .register-submit-btn {
@@ -68,6 +74,8 @@
   @apply mt-5;
   color: #ADBAAE;
   font-size: 1.75rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .register-next-btn {
@@ -116,8 +124,17 @@
   font-size: 2.5rem;
   color: #F5E2CF;
   line-height: 1.0;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .question-options {
   @apply grid grid-cols-2 gap-3;
+}
+
+/* Tek sayıda option olduğunda son option'ı ortala */
+.question-options > *:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 50%;
 }

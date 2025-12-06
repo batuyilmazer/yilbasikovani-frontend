@@ -16,6 +16,13 @@
   font-display: swap;
 }
 
+/* Disable ligatures for Blackhood font to prevent L and a from merging */
+.font-blackhood,
+[class*="font-blackhood"] {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
 :root {
   /* Font defaults - can be overridden */
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;

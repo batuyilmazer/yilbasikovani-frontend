@@ -19,6 +19,8 @@
   font-size: 1.75rem;
   /* SVG'nin şekline göre biraz yukarı kaydır */
   transform: translateY(-4px);
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .framed-button--disabled {
