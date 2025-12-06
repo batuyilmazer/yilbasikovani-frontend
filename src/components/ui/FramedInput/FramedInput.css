@@ -18,6 +18,8 @@
   @apply disabled:opacity-50 disabled:cursor-not-allowed;
   font-size: 1.75rem;
   text-indent: 0.75rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .framed-input__field:focus {

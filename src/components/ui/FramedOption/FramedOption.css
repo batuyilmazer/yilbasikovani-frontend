@@ -4,19 +4,33 @@
   @apply hover:scale-105 active:scale-95;
   background: transparent;
   border: none;
+  min-height: fit-content;
 }
 
 .framed-option__bg {
   @apply w-full h-auto;
   display: block;
+  min-height: 100%;
+  object-fit: contain;
 }
 
 .framed-option__text {
   @apply absolute inset-0 flex items-center justify-center;
   @apply font-blackhood;
   @apply pointer-events-none;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   color: #c8dcc9;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  padding: 0.75rem 1rem;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  text-align: center;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .framed-option--selected .framed-option__bg {

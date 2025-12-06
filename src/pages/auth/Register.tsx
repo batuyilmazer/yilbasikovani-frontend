@@ -13,53 +13,53 @@ import './Register.css';
 const QUESTIONS = [
   {
     id: 2,
-    text: 'Soru 2: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Akşam arkadaşlarınla dışarı çıkıyorsun. Nereye gidersiniz?',
+    options: ['Kadıköy', 'Üsküdar', 'Taksim/Cihangir', 'Maçka/Nişantaşı'],
   },
   {
     id: 3,
-    text: 'Soru 3: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Bir sosyal medya seçsen?',
+    options: ['Instagram', 'Twitter', 'TikTok', 'Reddit','Linkedin'],
   },
   {
     id: 4,
-    text: 'Soru 4: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Olmazsa olmaz ulaşım aracın',
+    options: ['M2', 'M4', 'Vapur', 'Metrobüs', 'Marmaray','Otobüs'],
   },
   {
     id: 5,
-    text: 'Soru 5: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Okul çıkışı arkadaşlarınla dışardasın ne içersin?',
+    options: ['Kahve', 'Bira', 'Soda', 'Çay'],
   },
   {
     id: 6,
-    text: 'Soru 6: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Okul\'dasın ve açsın.',
+    options: ['Med Makarna', 'Küçük Ev Izgara Köfte', 'Big Slice Pizza', 'Med Börek','Yemekhane'],
   },
   {
     id: 7,
-    text: 'Soru 7: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Hangi manifest kızısın?',
+    options: ['Zoktay', 'Hilal', 'Sueda', 'Mina', 'Esin', 'Lidya'],
   },
   {
     id: 8,
-    text: 'Soru 8: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Hangi Fatih Terim\'sin?',
+    options: ['Meme\'ler'],
   },
   {
     id: 9,
-    text: 'Soru 9: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'İstanbul\'a misafirin geldi. Hangisine götürürsün',
+    options: ['Fakülte Teras', 'Moda Sahil', 'İTÜ Ayazağa', 'Noh Merdivenler', 'Karaköy Faruk Güllüoğlu'],
   },
   {
     id: 10,
-    text: 'Soru 10: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Ayazağada iki saat boşluğun var. Nerede takılırsın?',
+    options: ['MED', 'Kovan', 'SAL', 'Fanfan','Big Slice','Küçük Ev'],
   },
   {
     id: 11,
-    text: 'Soru 11: Tercihiniz nedir?',
-    options: ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+    text: 'Med\'deki Eslab kapanıyor. Yerine hangisi açılsın?',
+    options: ['McDonald\'s', 'Harman', 'Bol Soslu Hatay Dürümcü', 'Ocakbaşı', 'Sushico'],
   },
 ];
 
@@ -85,29 +85,51 @@ const sortCaseSensitiveAlphabetically = (options: string[]): string[] => {
   });
 };
 
-// Generate 20-character matchSignature
-// Format: [5 chars from multi-select] + [10 chars from single-choice] + [5 zeros filler]
+// Generate 15-character matchSignature (dynamic based on question/option counts)
+// Format: [multi-select chars] + [single-choice chars] + [zeros filler] = 15 total
 const generateMatchSignature = (
   multiSelectAnswers: string[],
   singleChoiceAnswers: number[]
 ): string => {
-  // First 5 chars: sorted multi-select answers
+  // Sort multi-select answers alphabetically (case-sensitive)
   const sortedMultiSelect = sortCaseSensitiveAlphabetically(multiSelectAnswers);
   const multiSelectPart = sortedMultiSelect.join('');
 
-  // Next 10 chars: single-choice answers (1-4)
+  // Convert single-choice answers to string
   const singleChoicePart = singleChoiceAnswers.map((a) => String(a)).join('');
 
-  // Last 5 chars: zeros (filler)
-  const suffix = '0'.repeat(5);
+  // Calculate filler length to ensure total is exactly 15 characters
+  const totalLength = multiSelectPart.length + singleChoicePart.length;
+  const fillerLength = 15 - totalLength;
 
-  const signature = multiSelectPart + singleChoicePart + suffix; // Total: 20 characters
+  if (fillerLength < 0) {
+    // This should never happen if validation is correct, but handle it gracefully
+    console.error('⚠️ Match signature exceeds 15 characters:', {
+      multiSelectPart,
+      singleChoicePart,
+      totalLength,
+    });
+    // Truncate if necessary (shouldn't happen in normal flow)
+    const truncated = (multiSelectPart + singleChoicePart).slice(0, 15);
+    return truncated;
+  }
+
+  // Fill remaining characters with zeros
+  const suffix = '0'.repeat(fillerLength);
+
+  const signature = multiSelectPart + singleChoicePart + suffix; // Total: 15 characters
 
   if (DEBUG_MATCH_SIGNATURE) {
     console.log('🎯 [DEBUG] matchSignature:', signature);
     console.log('🎯 [DEBUG] multiSelectAnswers:', multiSelectAnswers);
     console.log('🎯 [DEBUG] sortedMultiSelect:', sortedMultiSelect);
     console.log('🎯 [DEBUG] singleChoiceAnswers:', singleChoiceAnswers);
+    console.log('🎯 [DEBUG] Length breakdown:', {
+      multiSelectPart: multiSelectPart.length,
+      singleChoicePart: singleChoicePart.length,
+      fillerLength,
+      total: signature.length,
+    });
   }
 
   return signature;
@@ -296,9 +318,11 @@ const Register = () => {
     setError('');
     setErrorSubMessage('');
     const questionIndex = step - STEP_QUESTIONS_START;
+    const currentQuestion = QUESTIONS[questionIndex];
+    const maxOptions = currentQuestion?.options?.length || 0;
 
     // Validate current question is answered
-    if (questionAnswers[questionIndex] < 1 || questionAnswers[questionIndex] > 4) {
+    if (questionAnswers[questionIndex] < 1 || questionAnswers[questionIndex] > maxOptions) {
       setError('Lütfen bir seçenek seçin.');
       setErrorSubMessage('');
       return;

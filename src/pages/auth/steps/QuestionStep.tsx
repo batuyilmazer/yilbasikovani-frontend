@@ -52,20 +52,24 @@ const QuestionStep = ({
       <div className="question-card">
         <p className="question-text">{question.text}</p>
         <div className="question-options">
-          {question.options.map((option, optIndex) => {
-            const optionValue = optIndex + 1;
-            const isSelected = selectedOption === optionValue;
-            return (
-              <FramedOption
-                key={optIndex}
-                onClick={() => onSelect(optionValue)}
-                disabled={isSubmitting}
-                selected={isSelected}
-              >
-                {option}
-              </FramedOption>
-            );
-          })}
+          {question.options && question.options.length > 0 ? (
+            question.options.map((option, optIndex) => {
+              const optionValue = optIndex + 1;
+              const isSelected = selectedOption === optionValue;
+              return (
+                <FramedOption
+                  key={`${question.id}-option-${optIndex}`}
+                  onClick={() => onSelect(optionValue)}
+                  disabled={isSubmitting}
+                  selected={isSelected}
+                >
+                  {option}
+                </FramedOption>
+              );
+            })
+          ) : (
+            <p>Bu soru için seçenek bulunmamaktadır.</p>
+          )}
         </div>
       </div>
 

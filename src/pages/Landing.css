@@ -24,6 +24,14 @@
   object-fit: contain;
 }
 
+#landing-countdown-wrapper {
+  @apply w-full max-w-2xl mx-auto px-4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: clamp(1rem, 4vw, 2rem);
+}
+
 #landing-auth-buttons {
   @apply flex flex-col gap-1 w-full max-w-xs;
 }

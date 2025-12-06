@@ -48,12 +48,16 @@
   @apply text-5xl font-bold mb-4 font-blackhood;
   color: #C34044;
   letter-spacing: 0.05em;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .showcase-content h2 {
   @apply text-3xl font-semibold mb-2 mt-2 font-blackhood;
   color: #d8c4af;
   letter-spacing: 0.05em;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 /* Counter for "Nasıl Çalışır" section (second showcase-section) */
@@ -85,6 +89,8 @@
   font-weight: bold;
   color: #1d3520;
   line-height: 1;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
 .showcase-content p {

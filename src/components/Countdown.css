@@ -1,0 +1,176 @@
+/* Status Display */
+.countdown-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  width: 100%;
+  max-width: 20rem;
+}
+
+.countdown-status-label {
+  color: #9ca3af;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.countdown-status-value {
+  color: #f5e2cf;
+  font-size: 1.125rem;
+  font-weight: 600;
+  @apply text-4xl;
+  font-family: 'Blackhood', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+/* Status & Countdown Skeleton */
+.countdown-skeleton-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 20rem;
+  margin-top: 0;
+}
+
+.countdown-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.countdown-skeleton::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.08) 0%,
+    rgba(148, 163, 184, 0.32) 50%,
+    rgba(148, 163, 184, 0.08) 100%
+  );
+  transform: translateX(-100%);
+  animation: countdown-skeleton-shimmer 1.2s infinite;
+}
+
+@keyframes countdown-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Countdown */
+.countdown-countdown {
+  margin-top: 0.75rem;
+  margin-bottom: clamp(2rem, 6vw, 4rem);
+  padding: 0.75rem 1.25rem;
+  border-radius: 18px;
+  border: none;
+  background-color: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.countdown-countdown-label {
+  display: block;
+  text-align: center;
+  margin-bottom: -0.5rem;
+  margin-top: 2rem;
+  width: auto;
+  max-width: 60%;
+  height: auto;
+  object-fit: contain;
+}
+
+.countdown-countdown-value {
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.countdown-digit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2em;
+  height: 1.6em;
+  background-image: url('../assets/counterFrame.svg');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  position: relative;
+  color: #685039;
+  font-size: 3rem;
+  font-family: 'Blackhood', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.countdown-countdown-value .countdown-number {
+  font-size: 4rem;
+  font-weight: 700;
+  @apply text-5xl;
+}
+
+.countdown-time-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  margin-top: 0.75rem;
+}
+
+.countdown-digits-container {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  justify-content: center;
+}
+
+.countdown-unit-label {
+  color: #9bd0a0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* Responsive: Küçük ekranlar için countdown sayılarını küçült */
+@media (max-width: 768px) {
+  .countdown-digit {
+    font-size: 3rem;
+  }
+
+  .countdown-countdown-value {
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .countdown-digit {
+    font-size: 2rem;
+  }
+
+  .countdown-countdown-value {
+    gap: 1rem;
+  }
+
+  .countdown-unit-label {
+    font-size: 0.75rem;
+  }
+}
+
