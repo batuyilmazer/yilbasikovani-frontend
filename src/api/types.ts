@@ -39,6 +39,7 @@ export const GENDER_LABELS: Record<Gender, string> = {
 export type Department =
   | 'BILGISAYAR_MUHENDISLIGI'
   | 'YAPAY_ZEKA_VE_VERI_MUHENDISLIGI'
+  | 'SIBER_GUVENLIK_MUHENDISLIGI'
   | 'ELEKTRIK_MUHENDISLIGI'
   | 'ELEKTRONIK_VE_HABERLESME_MUHENDISLIGI'
   | 'KONTROL_VE_OTOMASYON_MUHENDISLIGI'
@@ -48,38 +49,46 @@ export type Department =
   | 'CEVRE_MUHENDISLIGI'
   | 'INSAAT_MUHENDISLIGI'
   | 'GEOMATIK_MUHENDISLIGI'
-  | 'ULAŞTIRMA_MUHENDISLIGI'
+  | 'ULASTIRMA_MUHENDISLIGI'
   | 'KIMYA_MUHENDISLIGI'
   | 'GIDA_MUHENDISLIGI'
   | 'METALURJI_VE_MALZEME_MUHENDISLIGI'
   | 'MADEN_MUHENDISLIGI'
   | 'CEVHER_HAZIRLAMA_MUHENDISLIGI'
   | 'PETROL_VE_DOGALGAZ_MUHENDISLIGI'
-  | 'JEOFİZİK_MUHENDISLIGI'
-  | 'JEOLOJİ_MUHENDISLIGI'
-  | 'MAKINE_MUHENDISLIGI'
+  | 'JEOFIZIK_MUHENDISLIGI'
+  | 'JEOLOJI_MUHENDISLIGI'
+  | 'MAKINA_MUHENDISLIGI'
   | 'IMLAT_MUHENDISLIGI'
   | 'MEKATRONIK_MUHENDISLIGI'
+  | 'UCAK_MUHENDISLIGI'
   | 'UZAY_MUHENDISLIGI'
-  | 'UCAR_UZAY_MUHENDISLIGI'
   | 'METEOROLOJI_MUHENDISLIGI'
-  | 'DENIZ_U_MUHENDISLIGI'
   | 'GEMI_INSAATI_VE_GEMI_MAKINELERI_MUHENDISLIGI'
+  | 'GEMI_VE_DENIZ_TEKNOLOJISI_MUHENDISLIGI'
   | 'DENIZCILIK_ISLETMELERI_YONETIMI'
   | 'GEMI_MAKINELERI_ISLETME_MUHENDISLIGI'
-  | 'DENIZ_TRANSPORTU_VE_YONETIMI'
+  | 'DENIZ_ULASTIRMA_ISLETME_MUHENDISLIGI'
   | 'MIMARLIK'
   | 'IC_MIMARLIK'
   | 'PEYZAJ_MIMARLIGI'
   | 'SEHIR_VE_BOLGE_PLANLAMA'
-  | 'ENDUSTRI_YAPIM_TASARIMI'
+  | 'ENDUSTRIYEL_TASARIM'
   | 'KIMYA'
   | 'MATEMATIK_MUHENDISLIGI'
   | 'FIZIK_MUHENDISLIGI'
+  | 'MOLEKULER_BIYOLOJI_VE_GENETIK'
+  | 'INSAN_VE_TOPLUM_BILIMLERI'
   | 'TEKSTIL_MUHENDISLIGI'
-  | 'MODA_TASARIMI'
-  | 'TURK_MUSIKISI'
+  | 'MODA_TASARIM'
+  | 'TEKSTIL_GELISTIRME_VE_PAZARLAMA'
+  | 'BESTECILIK'
+  | 'CALGI_EGITIMI'
+  | 'MUZIK_TEKNOLOJISI'
+  | 'MUZIK_TEORISI'
   | 'MUZIKOLOJI'
+  | 'SES_EGITIMI'
+  | 'TURK_HALK_OYUNLARI'
   | 'SES_MUHENDISLIGI'
   | 'CEVIRI_BILIMI'
   | 'INGILIZCE_OGRETMENLIGI'
@@ -89,6 +98,7 @@ export type Department =
 export const DEPARTMENT_LABELS: Record<Department, string> = {
   BILGISAYAR_MUHENDISLIGI: 'Bilgisayar Mühendisliği',
   YAPAY_ZEKA_VE_VERI_MUHENDISLIGI: 'Yapay Zeka ve Veri Mühendisliği',
+  SIBER_GUVENLIK_MUHENDISLIGI: 'Siber Güvenlik Mühendisliği',
   ELEKTRIK_MUHENDISLIGI: 'Elektrik Mühendisliği',
   ELEKTRONIK_VE_HABERLESME_MUHENDISLIGI: 'Elektronik ve Haberleşme Mühendisliği',
   KONTROL_VE_OTOMASYON_MUHENDISLIGI: 'Kontrol ve Otomasyon Mühendisliği',
@@ -98,38 +108,46 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   CEVRE_MUHENDISLIGI: 'Çevre Mühendisliği',
   INSAAT_MUHENDISLIGI: 'İnşaat Mühendisliği',
   GEOMATIK_MUHENDISLIGI: 'Geomatik Mühendisliği',
-  ULAŞTIRMA_MUHENDISLIGI: 'Ulaştırma Mühendisliği',
+  ULASTIRMA_MUHENDISLIGI: 'Ulaştırma Mühendisliği',
   KIMYA_MUHENDISLIGI: 'Kimya Mühendisliği',
   GIDA_MUHENDISLIGI: 'Gıda Mühendisliği',
   METALURJI_VE_MALZEME_MUHENDISLIGI: 'Metalurji ve Malzeme Mühendisliği',
   MADEN_MUHENDISLIGI: 'Maden Mühendisliği',
   CEVHER_HAZIRLAMA_MUHENDISLIGI: 'Cevher Hazırlama Mühendisliği',
   PETROL_VE_DOGALGAZ_MUHENDISLIGI: 'Petrol ve Doğalgaz Mühendisliği',
-  JEOFİZİK_MUHENDISLIGI: 'Jeofizik Mühendisliği',
-  JEOLOJİ_MUHENDISLIGI: 'Jeoloji Mühendisliği',
-  MAKINE_MUHENDISLIGI: 'Makine Mühendisliği',
+  JEOFIZIK_MUHENDISLIGI: 'Jeofizik Mühendisliği',
+  JEOLOJI_MUHENDISLIGI: 'Jeoloji Mühendisliği',
+  MAKINA_MUHENDISLIGI: 'Makine Mühendisliği',
   IMLAT_MUHENDISLIGI: 'İmalat Mühendisliği',
   MEKATRONIK_MUHENDISLIGI: 'Mekatronik Mühendisliği',
+  UCAK_MUHENDISLIGI: 'Uçak Mühendisliği',
   UZAY_MUHENDISLIGI: 'Uzay Mühendisliği',
-  UCAR_UZAY_MUHENDISLIGI: 'Uçak Uzay Mühendisliği',
   METEOROLOJI_MUHENDISLIGI: 'Meteoroloji Mühendisliği',
-  DENIZ_U_MUHENDISLIGI: 'Deniz Ulaştırma Mühendisliği',
   GEMI_INSAATI_VE_GEMI_MAKINELERI_MUHENDISLIGI: 'Gemi İnşaatı ve Gemi Makineleri Müh.',
+  GEMI_VE_DENIZ_TEKNOLOJISI_MUHENDISLIGI: 'Gemi ve Deniz Teknolojisi Mühendisliği',
   DENIZCILIK_ISLETMELERI_YONETIMI: 'Denizcilik İşletmeleri Yönetimi',
   GEMI_MAKINELERI_ISLETME_MUHENDISLIGI: 'Gemi Makineleri İşletme Mühendisliği',
-  DENIZ_TRANSPORTU_VE_YONETIMI: 'Deniz Transportu ve Yönetimi',
+  DENIZ_ULASTIRMA_ISLETME_MUHENDISLIGI: 'Deniz Ulaştırma İşletme Mühendisliği',
   MIMARLIK: 'Mimarlık',
   IC_MIMARLIK: 'İç Mimarlık',
   PEYZAJ_MIMARLIGI: 'Peyzaj Mimarlığı',
   SEHIR_VE_BOLGE_PLANLAMA: 'Şehir ve Bölge Planlama',
-  ENDUSTRI_YAPIM_TASARIMI: 'Endüstri Yapım Tasarımı',
+  ENDUSTRIYEL_TASARIM: 'Endüstriyel Tasarım',
   KIMYA: 'Kimya',
   MATEMATIK_MUHENDISLIGI: 'Matematik Mühendisliği',
   FIZIK_MUHENDISLIGI: 'Fizik Mühendisliği',
+  MOLEKULER_BIYOLOJI_VE_GENETIK: 'Moleküler Biyoloji ve Genetik',
+  INSAN_VE_TOPLUM_BILIMLERI: 'İnsan ve Toplum Bilimleri',
   TEKSTIL_MUHENDISLIGI: 'Tekstil Mühendisliği',
-  MODA_TASARIMI: 'Moda Tasarımı',
-  TURK_MUSIKISI: 'Türk Musikisi',
+  MODA_TASARIM: 'Moda Tasarım',
+  TEKSTIL_GELISTIRME_VE_PAZARLAMA: 'Tekstil Geliştirme ve Pazarlama',
+  BESTECILIK: 'Bestecilik',
+  CALGI_EGITIMI: 'Çalgı Eğitimi',
+  MUZIK_TEKNOLOJISI: 'Müzik Teknolojisi',
+  MUZIK_TEORISI: 'Müzik Teorisi',
   MUZIKOLOJI: 'Müzikoloji',
+  SES_EGITIMI: 'Ses Eğitimi',
+  TURK_HALK_OYUNLARI: 'Türk Halk Oyunları',
   SES_MUHENDISLIGI: 'Ses Mühendisliği',
   CEVIRI_BILIMI: 'Çeviri Bilimi',
   INGILIZCE_OGRETMENLIGI: 'İngilizce Öğretmenliği',

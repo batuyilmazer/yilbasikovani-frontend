@@ -147,6 +147,7 @@ const Register = () => {
   // Credentials state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [kvkkAccepted, setKvkkAccepted] = useState(false);
 
   // Parse fullName into firstName and lastName
   const parseFullName = (name: string): { firstName: string; lastName: string } => {
@@ -216,6 +217,11 @@ const Register = () => {
     }
     if (!validatePassword(password)) {
       setError('Şifre en az 8 karakter olmalıdır.');
+      setErrorSubMessage('');
+      return false;
+    }
+    if (!kvkkAccepted) {
+      setError('KVKK metnini kabul etmelisiniz.');
       setErrorSubMessage('');
       return false;
     }
@@ -413,6 +419,8 @@ const Register = () => {
           setEmail={setEmail}
           password={password}
           setPassword={setPassword}
+          kvkkAccepted={kvkkAccepted}
+          setKvkkAccepted={setKvkkAccepted}
           error={error}
           isSubmitting={isSubmitting}
           onNext={handleCredentialsNext}

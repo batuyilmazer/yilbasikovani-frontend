@@ -1,0 +1,120 @@
+.modal-backdrop {
+  @apply fixed inset-0 z-50;
+  @apply flex items-center justify-center;
+  background-color: rgba(0, 0, 0, 0.7);
+  padding: 1rem;
+}
+
+.modal-content {
+  @apply relative bg-[#1e351f] rounded-lg;
+  @apply max-w-2xl w-full max-h-[90vh];
+  @apply overflow-y-auto;
+  border: 2px solid #C34044;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  animation: modalFadeIn 0.2s ease-out;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modal-title {
+  @apply font-blackhood text-center;
+  font-size: 2rem;
+  color: #F5E2CF;
+  padding: 1.5rem 1.5rem 1rem;
+  margin: 0;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.modal-close {
+  @apply absolute top-4 right-4;
+  @apply bg-transparent border-none cursor-pointer;
+  @apply text-4xl leading-none;
+  color: #ADBAAE;
+  width: 2rem;
+  height: 2rem;
+  @apply flex items-center justify-center;
+  transition: color 0.2s ease;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.modal-close:hover {
+  color: #F5E2CF;
+}
+
+.modal-body {
+  @apply p-6;
+  color: #ADBAAE;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.modal-body h1 {
+  @apply font-blackhood;
+  font-size: 1.75rem;
+  color: #F5E2CF;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.modal-body h1:first-child {
+  margin-top: 0;
+}
+
+.modal-body h2 {
+  @apply font-blackhood;
+  font-size: 1.5rem;
+  color: #F5E2CF;
+  margin-top: 1.25rem;
+  margin-bottom: 0.75rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.modal-body h3 {
+  @apply font-blackhood;
+  font-size: 1.25rem;
+  color: #F5E2CF;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.modal-body p {
+  margin-bottom: 1rem;
+}
+
+.modal-body ul,
+.modal-body ol {
+  margin-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.modal-body li {
+  margin-bottom: 0.5rem;
+}
+
+.modal-body strong {
+  color: #F5E2CF;
+  font-weight: 600;
+}
+
+.modal-body hr {
+  border: none;
+  border-top: 1px solid #608D64;
+  margin: 1.5rem 0;
+}
+

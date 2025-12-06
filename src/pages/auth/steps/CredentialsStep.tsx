@@ -1,11 +1,18 @@
+import { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import FramedInput from '../../../components/ui/FramedInput/FramedInput';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
+import FramedCheckbox from '../../../components/ui/FramedCheckbox/FramedCheckbox';
+import Modal from '../../../components/ui/Modal/Modal';
+import kvkkContent from '../../../contents/kvkk.md?raw';
 
 interface CredentialsStepProps {
   email: string;
   setEmail: (value: string) => void;
   password: string;
   setPassword: (value: string) => void;
+  kvkkAccepted: boolean;
+  setKvkkAccepted: (value: boolean) => void;
   error: string;
   isSubmitting: boolean;
   onNext: () => void;
@@ -16,13 +23,22 @@ const CredentialsStep = ({
   setEmail,
   password,
   setPassword,
+  kvkkAccepted,
+  setKvkkAccepted,
   error,
   isSubmitting,
   onNext,
 }: CredentialsStepProps) => {
+  const [isKvkkModalOpen, setIsKvkkModalOpen] = useState(false);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onNext();
+  };
+
+  const handleKvkkLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    setIsKvkkModalOpen(true);
   };
 
   return (
@@ -59,10 +75,26 @@ const CredentialsStep = ({
             disabled={isSubmitting}
           />
         </div>
+        <div className="register-kvkk-checkbox">
+          <FramedCheckbox
+            checked={kvkkAccepted}
+            onChange={setKvkkAccepted}
+            disabled={isSubmitting}
+          />
+          <span className="register-kvkk-text">
+            <a href="/kvkk" onClick={handleKvkkLinkClick} className="register-kvkk-link">
+              KVKK Aydınlatma Metni
+            </a>
+            'ni okudum ve kabul ediyorum.
+          </span>
+        </div>
         <FramedButton type="submit" disabled={isSubmitting} className="register-submit-btn">
           İlerle
         </FramedButton>
       </form>
+      <Modal isOpen={isKvkkModalOpen} onClose={() => setIsKvkkModalOpen(false)} title="KVKK Aydınlatma Metni">
+        <ReactMarkdown>{kvkkContent}</ReactMarkdown>
+      </Modal>
     </>
   );
 };

@@ -60,6 +60,29 @@
   font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
+.register-kvkk-checkbox {
+  @apply flex items-center gap-3 mt-2 mb-2;
+}
+
+.register-kvkk-text {
+  @apply font-blackhood;
+  font-size: 1.25rem;
+  color: #ADBAAE;
+  line-height: 1.5;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.register-kvkk-link {
+  @apply underline transition-colors;
+  color: #C34044;
+  text-decoration: underline;
+}
+
+.register-kvkk-link:hover {
+  color: #a33538;
+}
+
 .register-submit-btn {
   margin-top: 16px;
 }

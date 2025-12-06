@@ -1,0 +1,37 @@
+.framed-checkbox {
+  @apply relative inline-flex items-center justify-center;
+  @apply cursor-pointer transition-transform duration-150;
+  @apply hover:scale-105 active:scale-95;
+  background: transparent;
+  border: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+}
+
+.framed-checkbox__bg {
+  @apply w-full h-full;
+  display: block;
+  object-fit: contain;
+}
+
+.framed-checkbox__checkmark {
+  @apply absolute;
+  @apply pointer-events-none;
+  width: 50%;
+  height: 50%;
+  color: #C34044;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.framed-checkbox--checked {
+  /* Checked state styling if needed */
+}
+
+.framed-checkbox--disabled {
+  @apply opacity-50 cursor-not-allowed;
+  @apply hover:scale-100 active:scale-100;
+}
+

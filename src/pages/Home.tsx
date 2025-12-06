@@ -98,7 +98,7 @@ function Home() {
                 </div>
                 {emailSent ? (
                   <span className="email-verify-success">
-                    ✅ Doğrulama e-postası gönderildi! Gelen kutunu kontrol et.
+                    ✅ Doğrulama e-postası gönderildi! E-postanın ulaşması birkaç dakika sürebilir. Gelen kutunu kontrol et.
                   </span>
                 ) : (
                   <button
@@ -165,7 +165,7 @@ function Home() {
       {/* Footer */}
       <footer id="home-footer">
         <img src="/images/imageItuacm.png" alt="İTÜ ACM" />
-        <p>Coded by İTÜ ACM, with <em>la passion</em></p>
+        <p>Coded by ITU ACM Student Chapter, with <em>la passion</em></p>
       </footer>
     </>
   );
