@@ -1,6 +1,7 @@
 import { useAuth } from '../contexts/AuthContext';
 import { DEPARTMENT_LABELS } from '../api/types';
 import { Link } from 'react-router-dom';
+import { FramedButton } from '../components/ui/FramedButton';
 import './Profile.css';
 
 function Profile() {
@@ -20,48 +21,37 @@ function Profile() {
 
   return (
     <div className="profile-container">
-      {/* Logo */}
-      <div className="profile-logo">
-        <img src="/images/Logo.png" alt="ITU Tree Logo" />
-      </div>
-      <div className="profile-body">
-        <Link to="/home" className="profile-back-link">
-          ← Geri
-        </Link>
+      {/* Top-left back button */}
+      <Link to="/home" className="profile-back-link">
+        &lt; Geri
+      </Link>
 
-        {user && (
-          <div className="profile-content">
-            <h2>Profil Bilgilerin</h2>
-            <div className="profile-card">
-              <p><strong>E-posta:</strong> {user.email}</p>
-              <p>
-                <strong>E-posta Doğrulandı:</strong>{' '}
-                {user.emailVerified ? '✅ Evet' : '❌ Hayır'}
-              </p>
-              {user.participant && (
-                <>
-                  <p>
-                    <strong>İsim:</strong> {user.participant.firstName} {user.participant.lastName}
-                  </p>
-                  <p>
-                    <strong>Bölüm:</strong>{' '}
-                    {DEPARTMENT_LABELS[user.participant.department] || user.participant.department}
-                  </p>
-                </>
-              )}
-            </div>
+      {user && (
+        <div className="profile-body">
+          <img className="profile-title" src="/images/text_Profil.png" alt="Profil Bilgilerin" />
+          <div className="profile-card">
+            {user.participant && (
+              <>
+                <p>{user.participant.firstName} {user.participant.lastName}</p>
+                <p className="profile-secondary">
+                  {DEPARTMENT_LABELS[user.participant.department] || user.participant.department}
+                </p>
+              </>
+            )}
+            <p>{user.email}</p>
+            <p className="profile-secondary">
+              {user.emailVerified ? 'Eposta doğrulandı ✅' : 'Eposta doğrulanmadı ❌'}
+            </p>
           </div>
-        )}
-
-        <div className="profile-actions">
-          <button onClick={handleLogout} className="profile-logout-btn">
-            Çıkış Yap
-          </button>
+          <div className="profile-actions">
+            <FramedButton onClick={handleLogout}>
+              Çıkış Yap
+            </FramedButton>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 export default Profile;
-
