@@ -58,13 +58,13 @@ function Countdown() {
 
       setCountdownValues({ days, hours, minutes, seconds });
 
-      // Eğer kalan süre 1 saatten azsa (3600 saniye), dakika ve saniye göster
-      if (totalSeconds <= 3600) {
-        const text = `${String(minutes).padStart(2, '0')}dk ${String(seconds).padStart(2, '0')}sn`;
+      // Gün 0'dan büyükse gün, saat ve dakika göster
+      if (days > 0) {
+        const text = `${String(days).padStart(2, '0')}gün ${String(hours).padStart(2, '0')}saat ${String(minutes).padStart(2, '0')}dk`;
         setCountdownText(text);
       } else {
-        // 1 saatten fazlaysa sadece gün ve saat göster
-        const text = `${String(days).padStart(2, '0')}gün ${String(hours).padStart(2, '0')}saat`;
+        // Gün 0 olduğunda saat, dakika ve saniye göster
+        const text = `${String(hours).padStart(2, '0')}saat ${String(minutes).padStart(2, '0')}dk ${String(seconds).padStart(2, '0')}sn`;
         setCountdownText(text);
       }
     };
@@ -74,20 +74,19 @@ function Countdown() {
     return () => window.clearInterval(timer);
   }, [targetDate]);
 
-  const getNextPhaseLabel = (phase: AppState | null): string => {
-    if (!phase) return '';
+  const getNextPhaseImage = (phase: AppState | null): string | null => {
+    if (!phase) return null;
     
     switch (phase) {
       case 'REGISTRATION_CLOSED':
-        return 'Kayıtların kapanmasına:';
       case 'MATCHED_PHASE':
-        return 'Eşleştirmelerin yapılmasına:';
+        return '/images/text_eslesmeyeKalan.png';
       case 'DELIVERY_AND_CHAT_PHASE':
-        return 'Hediyeleşme aşamasına:';
+        return '/images/text_hediyelesmeyeKalan.png';
       case 'OVER':
-        return 'Etkinliğin bitmesine:';
+        return '/images/text_etkinliginBitimine.png';
       default:
-        return 'Sonraki Aşama:';
+        return null;
     }
   };
 
@@ -118,28 +117,9 @@ function Countdown() {
     if (!countdownValues) return null;
 
     const { days, hours, minutes, seconds } = countdownValues;
-    const totalSeconds = days * 86400 + hours * 3600 + minutes * 60 + seconds;
 
-    // Eğer kalan süre 1 saatten azsa, dakika ve saniye göster
-    if (totalSeconds <= 3600) {
-      return (
-        <>
-          <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(minutes)}
-            </div>
-            <span className="countdown-unit-label">dk</span>
-          </div>
-          <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(seconds)}
-            </div>
-            <span className="countdown-unit-label">sn</span>
-          </div>
-        </>
-      );
-    } else {
-      // 1 saatten fazlaysa sadece gün ve saat göster
+    // Gün 0'dan büyükse gün, saat ve dakika göster
+    if (days > 0) {
       return (
         <>
           <div className="countdown-time-unit">
@@ -154,16 +134,52 @@ function Countdown() {
             </div>
             <span className="countdown-unit-label">saat</span>
           </div>
+          <div className="countdown-time-unit">
+            <div className="countdown-digits-container">
+              {renderDigits(minutes)}
+            </div>
+            <span className="countdown-unit-label">dk</span>
+          </div>
+        </>
+      );
+    } else {
+      // Gün 0 olduğunda saat, dakika ve saniye göster
+      return (
+        <>
+          <div className="countdown-time-unit">
+            <div className="countdown-digits-container">
+              {renderDigits(hours)}
+            </div>
+            <span className="countdown-unit-label">saat</span>
+          </div>
+          <div className="countdown-time-unit">
+            <div className="countdown-digits-container">
+              {renderDigits(minutes)}
+            </div>
+            <span className="countdown-unit-label">dk</span>
+          </div>
+          <div className="countdown-time-unit">
+            <div className="countdown-digits-container">
+              {renderDigits(seconds)}
+            </div>
+            <span className="countdown-unit-label">sn</span>
+          </div>
         </>
       );
     }
   };
 
+  const phaseImage = getNextPhaseImage(nextPhase);
+
   return (
     <>
-      <span className="countdown-countdown-label">
-        {getNextPhaseLabel(nextPhase)}
-      </span>
+      {phaseImage && (
+        <img 
+          src={phaseImage} 
+          alt="" 
+          className="countdown-countdown-label"
+        />
+      )}
       <div className="countdown-countdown">
         <div className="countdown-countdown-value">
           {renderCountdownValue()}
