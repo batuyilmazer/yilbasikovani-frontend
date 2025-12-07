@@ -94,6 +94,7 @@ function Home() {
                   <div className="email-verify-text">
                     <strong>E-posta adresin doğrulanmadı</strong>
                     <p>Eşleşebilmek için epostanı doğrula. Epostan doğrulanmadığı takdirde sisteme katılamazsın.</p>
+                    <p>Epostası doğrulanmayan hesaplar 30 dakika sonra otomatik olarak silinir.</p>
                   </div>
                 </div>
                 {emailSent ? (
