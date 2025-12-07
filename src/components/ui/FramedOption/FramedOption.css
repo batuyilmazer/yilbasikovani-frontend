@@ -5,6 +5,7 @@
   background: transparent;
   border: none;
   min-height: fit-content;
+  overflow: hidden;
 }
 
 .framed-option__bg {
@@ -12,6 +13,12 @@
   display: block;
   min-height: 100%;
   object-fit: contain;
+  position: relative;
+  z-index: 1;
+}
+
+.framed-option--with-image .framed-option__bg {
+  z-index: 0;
 }
 
 .framed-option__text {
@@ -31,6 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 3;
 }
 
 .framed-option--selected .framed-option__bg {
@@ -44,5 +52,46 @@
 .framed-option--disabled {
   @apply opacity-50 cursor-not-allowed;
   @apply hover:scale-100 active:scale-100;
+}
+
+.framed-option__image {
+  @apply absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.framed-option--with-image .framed-option__image {
+  top: 12%;
+  left: 8%;
+  width: 84%;
+  height: 76%;
+  z-index: 2;
+  object-fit: contain;
+  object-position: center;
+}
+
+.framed-option--with-image .framed-option__bg {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.framed-option--with-image .framed-option__text {
+  z-index: 3;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+  border-radius: inherit;
+}
+
+.framed-option--with-image.framed-option--selected .framed-option__image {
+  filter: brightness(0.7) saturate(1.2);
+}
+
+.framed-option--with-image.framed-option--selected .framed-option__text {
+  background: rgba(0, 0, 0, 0.6);
 }
 

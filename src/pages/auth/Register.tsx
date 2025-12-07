@@ -10,6 +10,10 @@ import MultiSelectStep from './steps/MultiSelectStep';
 import './Register.css';
 
 // 10 single-choice questions (questions 2-11)
+// Options can be:
+// - A string: ['Option 1', 'Option 2'] (text only)
+// - An object: [{ text: 'Option 1', image: '/images/option1.jpg' }] (text + image)
+// - An object: [{ image: '/images/option1.jpg' }] (image only, no text)
 const QUESTIONS = [
   {
     id: 2,
@@ -33,7 +37,7 @@ const QUESTIONS = [
   },
   {
     id: 6,
-    text: 'Okul\'dasın ve açsın.',
+    text: 'Okuldasın ve açsın.',
     options: ['Med Makarna', 'Küçük Ev Izgara Köfte', 'Big Slice Pizza', 'Med Börek','Yemekhane'],
   },
   {
@@ -43,8 +47,15 @@ const QUESTIONS = [
   },
   {
     id: 8,
-    text: 'Hangi Fatih Terim\'sin?',
-    options: ['Meme\'ler'],
+    text: 'Favori fatih terimin?',
+    options: [
+      { image: '/images/fatihTerim/1.png' },
+      { image: '/images/fatihTerim/2.png' },
+      { image: '/images/fatihTerim/3.png' },
+      { image: '/images/fatihTerim/4.png' },
+      { image: '/images/fatihTerim/5.png' },
+      { image: '/images/fatihTerim/6.png' },
+    ],
   },
   {
     id: 9,

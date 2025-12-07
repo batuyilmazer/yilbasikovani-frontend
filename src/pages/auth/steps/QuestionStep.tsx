@@ -1,10 +1,16 @@
 import FramedOption from '../../../components/ui/FramedOption/FramedOption';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 
+// Option can be a string (text only) or an object with text and/or image
+export type QuestionOption = string | {
+  text?: string;
+  image: string;
+};
+
 interface Question {
   id: number;
   text: string;
-  options: string[];
+  options: QuestionOption[];
 }
 
 interface QuestionStepProps {
@@ -56,14 +62,20 @@ const QuestionStep = ({
             question.options.map((option, optIndex) => {
               const optionValue = optIndex + 1;
               const isSelected = selectedOption === optionValue;
+              
+              // Handle both string and object options
+              const optionText = typeof option === 'string' ? option : option.text || '';
+              const optionImage = typeof option === 'string' ? undefined : option.image;
+              
               return (
                 <FramedOption
                   key={`${question.id}-option-${optIndex}`}
                   onClick={() => onSelect(optionValue)}
                   disabled={isSubmitting}
                   selected={isSelected}
+                  image={optionImage}
                 >
-                  {option}
+                  {optionText}
                 </FramedOption>
               );
             })
