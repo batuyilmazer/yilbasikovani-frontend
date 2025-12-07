@@ -1,7 +1,9 @@
 /* Showcase Container */
 #home-showcase,
 #landing-showcase {
-  @apply w-full max-w-2xl mx-auto px-4 py-8 space-y-12;
+  @apply w-full max-w-2xl mx-auto px-4 space-y-12;
+  padding-top: clamp(0.25rem, 1vw, 0.5rem);
+  padding-bottom: 2rem;
   background-color: transparent;
 }
 

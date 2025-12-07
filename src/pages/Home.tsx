@@ -164,7 +164,7 @@ function Home() {
 
       {/* Footer */}
       <footer id="home-footer">
-        <img src="/images/imageItuacm.png" alt="İTÜ ACM" />
+        <img src="/images/imageItuacm.png" alt="ITU ACM" />
         <p>Coded by ITU ACM Student Chapter, with <em>la passion</em></p>
       </footer>
     </>

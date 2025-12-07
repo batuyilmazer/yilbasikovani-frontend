@@ -78,8 +78,8 @@ const Landing = () => {
 
       {/* Footer */}
       <footer id="landing-footer">
-        <img src="/images/imageItuacm.png" alt="İTÜ ACM" />
-        <p>Coded by İTÜ ACM, with <em>la passion</em></p>
+        <img src="/images/imageItuacm.png" alt="ITU ACM" />
+        <p>Coded by ITU ACM, with <em>la passion</em></p>
       </footer>
     </>
   );
