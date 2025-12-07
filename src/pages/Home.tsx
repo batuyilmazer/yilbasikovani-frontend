@@ -56,7 +56,7 @@ function Home() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || statusLoading) {
     return (
       <div style={{ textAlign: 'center', padding: '2rem' }}>
         Yükleniyor...
