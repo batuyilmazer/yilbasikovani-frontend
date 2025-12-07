@@ -138,9 +138,9 @@ Kişisel verileriniz, hizmetlerin sağlanması amacıyla aşağıdaki üçüncü
 
 - **Amazon Web Services (AWS) SES:** E-posta gönderimi için (ABD merkezli, uygun güvenlik önlemleri alınmıştır)
 
-- **PostgreSQL Veritabanı:** Veri saklama için (sunucu konumu: [belirtilmeli])
+- **PostgreSQL Veritabanı:** Veri saklama için
 
-- **Redis:** Kuyruk yönetimi ve cache için (sunucu konumu: [belirtilmeli])
+- **Redis:** Kuyruk yönetimi ve cache için
 
 
 
@@ -226,7 +226,7 @@ Kişisel verilerinizin güvenliği için aşağıdaki teknik ve idari önlemler 
 
 
 
-Haklarınızı kullanmak için [e-posta adresi] adresine yazılı başvuruda bulunabilirsiniz. Başvurunuz en geç 30 gün içinde sonuçlandırılacaktır.
+Haklarınızı kullanmak için ituacm@gmail.com adresine yazılı başvuruda bulunabilirsiniz. Başvurunuz en geç 30 gün içinde sonuçlandırılacaktır.
 
 
 
@@ -274,9 +274,9 @@ Kişisel verilerinizin korunması ile ilgili sorularınız, talepleriniz ve şik
 
 
 
-**E-posta:** [e-posta adresi]  
+**E-posta:** ituacm@gmail.com  
 
-**Adres:** [Adres bilgisi]
+**Adres:** İstanbul Teknik Üniversitesi Ayazağa EEF 5300A
 
 
 
@@ -290,7 +290,7 @@ Ayrıca, Kişisel Verileri Koruma Kurulu'na (KVKK) şikayette bulunabilirsiniz:
 
 
 
-**Son Güncelleme Tarihi:** [Tarih]  
+**Son Güncelleme Tarihi:** 7 Aralık 2025  
 
 **Versiyon:** 1.0
 
