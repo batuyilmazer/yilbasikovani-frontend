@@ -10,11 +10,11 @@ Bu uygulama, İstanbul Teknik Üniversitesi (İTÜ) öğrencileri için gelişti
 
 
 
-**Veri Sorumlusu:** [Kurum/Şirket Adı]  
+**Veri Sorumlusu:** ITU ACM Student Chapter
 
-**İletişim:** [E-posta adresi]  
+**İletişim:** ituacm@gmail.com
 
-**Adres:** [Adres bilgisi]
+**Adres:** İstanbul Teknik Üniversitesi Ayazağa EEF 5300A
 
 
 

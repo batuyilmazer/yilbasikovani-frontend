@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyEmailWithToken } from '../../api/auth';
 import { useAuth } from '../../contexts/AuthContext';
@@ -14,6 +14,7 @@ const VerifyEmail = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const navigate = useNavigate();
   const { refreshUser, isAuthenticated } = useAuth();
+  const hasVerified = useRef(false); // React Strict Mode için: doğrulamanın sadece bir kez yapılmasını sağlar
 
   const token = searchParams.get('token');
 
@@ -24,14 +25,25 @@ const VerifyEmail = () => {
         return;
       }
 
+      // Eğer zaten doğrulama yapıldıysa tekrar yapma (React Strict Mode için)
+      if (hasVerified.current) {
+        return;
+      }
+
       try {
         await verifyEmailWithToken(token);
+        hasVerified.current = true; // Başarılı olduğunda işaretle
         setStatus('success');
         // Refresh user data to update emailVerified status
         if (isAuthenticated) {
           await refreshUser();
         }
       } catch (err) {
+        // Eğer zaten başarılı doğrulama yapıldıysa, hata gösterme (React Strict Mode için)
+        if (hasVerified.current) {
+          return;
+        }
+
         setStatus('error');
         if (err instanceof ApiException) {
           if (err.message.includes('Token used')) {
@@ -50,7 +62,7 @@ const VerifyEmail = () => {
     };
 
     verifyEmail();
-  }, [token, isAuthenticated, refreshUser]);
+  }, [token]); // isAuthenticated ve refreshUser'ı dependency'den çıkardık
 
   const handleGoHome = () => {
     navigate(isAuthenticated ? '/home' : '/');
