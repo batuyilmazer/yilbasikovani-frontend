@@ -12,6 +12,7 @@ import {
   getMe,
   logoutApi,
   refreshAccess,
+  deleteAccountApi,
 } from '../api/auth';
 import { getAccessToken, clearAccessToken } from '../api/apiFetch';
 import type { User, LoginRequest, RegisterRequest } from '../api/types';
@@ -27,6 +28,7 @@ interface AuthContextType extends AuthState {
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -99,12 +101,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    await deleteAccountApi();
+    clearAccessToken();
+    setState({ user: null, isAuthenticated: false, isLoading: false });
+  }, []);
+
   const value: AuthContextType = {
     ...state,
     login,
     register,
     logout,
     refreshUser,
+    deleteAccount,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -217,3 +217,30 @@ export interface RegisterRequest {
   matchSignature: string;
 }
 
+// Statistics types
+export interface InterestAreaStatistic {
+  area: string;
+  count: number;
+  percentage: number;
+}
+
+export interface TestAnswerStatistic {
+  answer: string;
+  count: number;
+  percentage: number;
+}
+
+export interface TestQuestionStatistic {
+  questionOrder: string;
+  answers: TestAnswerStatistic[];
+}
+
+export interface Statistics {
+  interestAreas: InterestAreaStatistic[];
+  testAnswerStatistics: TestQuestionStatistic[];
+}
+
+export interface StatisticsResponse {
+  statistics: Statistics;
+}
+

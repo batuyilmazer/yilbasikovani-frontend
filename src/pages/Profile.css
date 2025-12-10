@@ -116,3 +116,148 @@
 .profile-actions {
   @apply w-full flex justify-center mt-5;
 }
+
+/* Delete Account Section */
+.profile-delete-section {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid rgba(245, 226, 207, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+}
+
+.profile-delete-text {
+  color: rgba(245, 226, 207, 0.6);
+  font-size: 0.875rem;
+  text-align: center;
+  max-width: 280px;
+  line-height: 1.5;
+}
+
+.profile-delete-link {
+  color: #c75050;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.profile-delete-link:hover {
+  color: #e05555;
+}
+
+/* Delete Modal Content */
+.profile-delete-modal-content {
+  text-align: center;
+}
+
+.profile-delete-modal-content > p {
+  color: #f5e2cf;
+  margin-bottom: 0.75rem;
+}
+
+.profile-delete-warning {
+  color: #c75050 !important;
+  font-size: 0.875rem;
+  margin-bottom: 1.5rem !important;
+}
+
+.profile-delete-confirm-input {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.profile-delete-confirm-input label {
+  color: rgba(245, 226, 207, 0.8);
+  font-size: 0.875rem;
+}
+
+.profile-delete-confirm-input label strong {
+  color: #f5e2cf;
+}
+
+.profile-delete-confirm-input input {
+  background: #1e351f;
+  border: 1px solid #4a7c4e;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  color: #f5e2cf;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.profile-delete-confirm-input input::placeholder {
+  color: rgba(245, 226, 207, 0.3);
+}
+
+.profile-delete-confirm-input input:focus {
+  border-color: #6a9c6e;
+}
+
+.profile-delete-confirm-input input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.profile-delete-error {
+  color: #e05555 !important;
+  font-size: 0.875rem;
+  margin-bottom: 1rem !important;
+  padding: 0.5rem;
+  background: rgba(199, 80, 80, 0.1);
+  border-radius: 4px;
+}
+
+.profile-delete-modal-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.profile-delete-cancel {
+  background: #2e4a31;
+  border: 1px solid #4a7c4e;
+  color: #f5e2cf;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.profile-delete-cancel:hover:not(:disabled) {
+  background: #3a5e3e;
+  border-color: #5a9c5e;
+}
+
+.profile-delete-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.profile-delete-confirm {
+  background: #c75050;
+  border: none;
+  color: white;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.profile-delete-confirm:hover:not(:disabled) {
+  background: #e05555;
+}
+
+.profile-delete-confirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -1,5 +1,5 @@
 import { apiFetch } from './apiFetch';
-import type { AppStatus, AppState } from './types';
+import type { AppStatus, AppState, Statistics, StatisticsResponse } from './types';
 
 export interface StatusResponse {
   status: AppStatus;
@@ -54,4 +54,9 @@ export function getNextPhaseInfo(status: AppStatus): NextPhaseInfo {
   }
 }
 
-
+export async function getStatistics(): Promise<Statistics> {
+  const response = await apiFetch<StatisticsResponse>('/status/statistics', {
+    skipAuth: true,
+  });
+  return response.statistics;
+}

@@ -123,3 +123,17 @@ export async function verifyEmailWithToken(token: string): Promise<{ msg: string
   });
 }
 
+/**
+ * Delete account
+ * Only available during REGISTRATION_OPEN phase
+ */
+export async function deleteAccountApi(): Promise<{ msg: string }> {
+  const response = await apiFetch<{ msg: string }>('/auth/delete-account', {
+    method: 'POST',
+  });
+  
+  clearAccessToken();
+  
+  return response;
+}
+
