@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { requestVerificationEmail } from '../api/auth';
 import { getStatus } from '../api/status';
@@ -86,6 +87,18 @@ function Home() {
               </div>
             )}
 
+            {/* Matched Phase Success Message */}
+            {user && user.emailVerified && status && status.currentState === 'MATCHED_PHASE' && (
+              <div className="home-matched-section">
+                <div className="home-matched-emoji">🎁</div>
+                <img 
+                  src="/images/text_biriyleEslestin.png" 
+                  alt="Biriyle Eşleştin!" 
+                  className="home-matched-image"
+                />
+              </div>
+            )}
+
             {/* Email Verification Banner */}
             {user && !user.emailVerified && (
               <div className="email-verify-banner">
@@ -117,9 +130,15 @@ function Home() {
 
           <div className="home-body-bottom">
             <div className="home-nav-buttons">
-              <FramedButton to="/profile">
-                Profilin
-              </FramedButton>
+              {/* Match Profile Button - Only in MATCHED_PHASE */}
+              {user && user.emailVerified && status && status.currentState === 'MATCHED_PHASE' && (
+                <FramedButton to="/match-profile">
+                  Arkadaşının Profili
+                </FramedButton>
+              )}
+              <p className="home-profile-text">
+                <Link to="/profile">Kendi Profilin</Link>
+              </p>
             </div>
 
             {/* Scroll Indicator */}

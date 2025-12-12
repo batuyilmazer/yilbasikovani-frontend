@@ -5,11 +5,15 @@
   background: transparent;
   border: none;
   text-decoration: none;
+  width: 307px;
+  height: 85px;
 }
 
 .framed-button__bg {
   @apply w-full h-full;
   display: block;
+  width: 307px;
+  height: 85px;
 }
 
 .framed-button__text {

@@ -244,3 +244,16 @@ export interface StatisticsResponse {
   statistics: Statistics;
 }
 
+// Match types
+export interface MatchedParticipant {
+  firstName: string;
+  lastName: string;
+  gender: Gender;
+  department: Department;
+  matchSignature: string;
+}
+
+export interface MatchInfoResponse {
+  matchedParticipant: MatchedParticipant;
+}
+

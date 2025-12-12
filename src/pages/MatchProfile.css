@@ -1,0 +1,55 @@
+.match-profile-container {
+  @apply min-h-screen flex flex-col items-center justify-center p-6;
+  background-color: #1e351f;
+  position: relative;
+}
+
+.match-profile-loading {
+  color: #f5e2cf;
+  font-size: 1.25rem;
+}
+
+.match-profile-error {
+  color: #ef4444;
+  font-size: 1rem;
+  text-align: center;
+  padding: 1rem;
+  background-color: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 12px;
+  max-width: 20rem;
+}
+
+.match-profile-body {
+  @apply flex flex-col items-center w-full max-w-sm;
+}
+
+/* Back Link */
+.match-profile-back-link {
+  @apply font-blackhood bg-transparent border-none cursor-pointer;
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  color: #ADBAAE;
+  font-size: 1.5rem;
+  text-decoration: none;
+  transition: color 0.2s ease;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.match-profile-back-link:hover {
+  color: #F5E2CF;
+}
+
+.match-profile-name {
+  @apply font-blackhood;
+  color: #F5E2CF;
+  margin: 0;
+  font-size: 2.5rem;
+  letter-spacing: 0.05em;
+  text-align: center;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
