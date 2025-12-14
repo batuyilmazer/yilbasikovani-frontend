@@ -55,6 +55,9 @@
 
 #login-submit-btn {
   @apply mt-6;
+  margin-left: auto;
+  margin-right: auto;
+  display: block;
 }
 
 #login-footer {
