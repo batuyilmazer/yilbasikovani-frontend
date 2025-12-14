@@ -53,3 +53,65 @@
   font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
 }
 
+.match-profile-discovery-btn {
+  @apply font-blackhood;
+  display: inline-block;
+  margin-top: 2rem;
+  padding: 0.875rem 2rem;
+  background: #4a7c4e;
+  color: #f5e2cf;
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 1.125rem;
+  transition: all 0.2s ease;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+
+.match-profile-discovery-btn:hover {
+  background: #5a9c5e;
+  transform: translateY(-2px);
+}
+
+/* Blend Score */
+.match-profile-blend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  width: 100%;
+  max-width: 16rem;
+}
+
+.match-profile-blend-label {
+  color: #9bd0a0;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.match-profile-blend-bar {
+  width: 100%;
+  height: 12px;
+  background: #2e4a31;
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+
+.match-profile-blend-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4a7c4e, #9bd0a0);
+  border-radius: 6px;
+  transition: width 0.5s ease-out;
+}
+
+.match-profile-blend-value {
+  @apply font-blackhood;
+  color: #f5e2cf;
+  font-size: 1.5rem;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+}
+

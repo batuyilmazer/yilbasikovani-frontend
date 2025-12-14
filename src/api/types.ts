@@ -255,5 +255,26 @@ export interface MatchedParticipant {
 
 export interface MatchInfoResponse {
   matchedParticipant: MatchedParticipant;
+  blend: number;
+}
+
+// Discovery Questions types
+export interface DiscoveryQuestion {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface QuestionAnswer {
+  id: string;
+  participantId: string;
+  questionId: string;
+  answerText: string | null;
+  createdAt: string;
+  question: {
+    id: string;
+    text: string;
+    createdAt: string;
+  };
 }
 

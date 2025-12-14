@@ -84,9 +84,6 @@ const STEP_MULTI_SELECT = 2; // Hobbies (multi-select)
 const STEP_QUESTIONS_START = 3; // Single-choice questions start here
 const STEP_QUESTIONS_END = STEP_QUESTIONS_START + QUESTIONS.length - 1;
 
-// DEBUG: Set to true to log matchSignature to console
-const DEBUG_MATCH_SIGNATURE = false;
-
 // Sort selected options alphabetically (case-sensitive: uppercase before lowercase)
 const sortCaseSensitiveAlphabetically = (options: string[]): string[] => {
   return [...options].sort((a, b) => {
@@ -129,19 +126,6 @@ const generateMatchSignature = (
   const suffix = '0'.repeat(fillerLength);
 
   const signature = multiSelectPart + singleChoicePart + suffix; // Total: 15 characters
-
-  if (DEBUG_MATCH_SIGNATURE) {
-    console.log('🎯 [DEBUG] matchSignature:', signature);
-    console.log('🎯 [DEBUG] multiSelectAnswers:', multiSelectAnswers);
-    console.log('🎯 [DEBUG] sortedMultiSelect:', sortedMultiSelect);
-    console.log('🎯 [DEBUG] singleChoiceAnswers:', singleChoiceAnswers);
-    console.log('🎯 [DEBUG] Length breakdown:', {
-      multiSelectPart: multiSelectPart.length,
-      singleChoicePart: singleChoicePart.length,
-      fillerLength,
-      total: signature.length,
-    });
-  }
 
   return signature;
 };

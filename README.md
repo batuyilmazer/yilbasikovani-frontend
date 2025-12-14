@@ -353,29 +353,38 @@ src/
 │   ├── apiFetch.ts         # HTTP client wrapper (token yönetimi, retry logic)
 │   ├── auth.ts             # Auth API fonksiyonları (login, register, logout, email verification)
 │   ├── config.ts           # API yapılandırması ve sabitler
+│   ├── match.ts            # Eşleşme API'leri (getMatchInfo)
+│   ├── questions.ts        # Keşif soruları API'leri (getQuestions, answerQuestion, vb.)
 │   ├── status.ts           # Uygulama durumu ve faz bilgisi API'leri
-│   └── types.ts            # TypeScript tip tanımları (User, Department, AppState, vb.)
+│   └── types.ts            # TypeScript tip tanımları (User, Department, AppState, Match, Question, vb.)
 │
 ├── components/             # Paylaşılan bileşenler
+│   ├── Countdown.tsx       # Geri sayım bileşeni (faz geçişleri için)
 │   ├── ProtectedRoute.tsx  # Auth gerektiren route wrapper'ı
+│   ├── ScrollToTop.tsx     # Sayfa geçişlerinde scroll sıfırlama
 │   └── ui/                 # Özel UI bileşenleri
 │       ├── FramedButton/   # Çerçeveli buton bileşeni
+│       ├── FramedCheckbox/ # Çerçeveli checkbox bileşeni
 │       ├── FramedInput/    # Çerçeveli input bileşeni
 │       ├── FramedOption/   # Çerçeveli seçenek bileşeni
-│       └── FramedSelect/   # Çerçeveli select bileşeni
+│       ├── FramedSelect/   # Çerçeveli select bileşeni
+│       └── Modal/          # Yeniden kullanılabilir modal bileşeni
 │
 ├── contents/               # Markdown içerik dosyaları
-│   ├── showcase_What.md    # "Nedir?" bölümü içeriği
-│   ├── showcase_How.md     # "Nasıl Çalışır?" bölümü içeriği
-│   └── showcase_Extras.md  # "Öne Çıkan Özellikler" içeriği
+│   ├── kvkk.md             # KVKK metni
+│   ├── showcase_What.md    # "Nedir?" bölümü içeriği (Home ve Landing sayfalarında kullanılır)
+│   ├── showcase_How.md     # "Nasıl Çalışır?" bölümü içeriği (Home ve Landing sayfalarında kullanılır)
+│   └── showcase_Extras.md  # "Öne Çıkan Özellikler" içeriği (Home ve Landing sayfalarında kullanılır)
 │
 ├── contexts/               # React Context'ler
-│   └── AuthContext.tsx     # Merkezi auth state yönetimi
+│   └── AuthContext.tsx     # Merkezi auth state yönetimi (login, register, logout, deleteAccount)
 │
 ├── pages/                  # Sayfa bileşenleri
-│   ├── Home.tsx            # Ana sayfa (korumalı, faz durumu, geri sayım)
-│   ├── Landing.tsx          # Landing sayfası (public, showcase içeriği)
-│   ├── Profile.tsx         # Profil sayfası (korumalı)
+│   ├── Home.tsx            # Ana sayfa (korumalı, faz durumu, geri sayım, email doğrulama banner, showcase, scroll indicator, footer)
+│   ├── Landing.tsx         # Landing sayfası (public, showcase içeriği, scroll indicator)
+│   ├── Profile.tsx         # Profil sayfası (korumalı, hesap silme özelliği)
+│   ├── MatchProfile.tsx    # Eşleşme profili sayfası (partner bilgisi, uyumluluk yüzdesi)
+│   ├── DiscoveryQuestions.tsx  # Keşif soruları sayfası (soru-cevap etkileşimi)
 │   └── auth/               # Auth sayfaları
 │       ├── Login.tsx       # Giriş formu
 │       ├── Register.tsx    # Kayıt formu (4 adımlı)
@@ -484,7 +493,16 @@ Uygulama JWT tabanlı authentication kullanır:
 | `/auth/2fa` | POST | E-posta doğrulama isteği |
 | `/auth/verify-email` | POST | E-posta doğrulama (token ile) |
 | `/me` | GET | Mevcut kullanıcı bilgisi |
+| `/me` | DELETE | Hesap silme (sadece REGISTRATION_OPEN fazında) |
 | `/status` | GET | Uygulama durumu ve faz bilgisi |
+| `/match` | GET | Eşleşme bilgisi (partner + uyumluluk) |
+| `/match/report` | POST | Şikayet oluşturma |
+| `/questions` | GET | Keşif sorularını listele |
+| `/questions/answer` | POST | Soruya cevap ver |
+| `/questions/my-answers` | GET | Kendi cevaplarını getir |
+| `/questions/partner-answers` | GET | Partner'ın cevaplarını getir |
+| `/status/statistics` | GET | Uygulama istatistikleri (henüz UI'da kullanılmıyor) |
+| `/chat/messages` | GET | Chat geçmişi (henüz frontend'de yok) |
 
 ### Automatic Token Refresh
 
@@ -528,6 +546,8 @@ Tam liste için `src/api/types.ts` dosyasına bakınız.
 | `/` | 🌐 Public | Landing sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
 | `/home` | 🔒 Korumalı | Ana sayfa, giriş gerektirir |
 | `/profile` | 🔒 Korumalı | Profil sayfası, giriş gerektirir |
+| `/match-profile` | 🔒 Korumalı | Eşleşme profili sayfası, giriş gerektirir |
+| `/discovery-questions` | 🔒 Korumalı | Keşif soruları sayfası, giriş gerektirir |
 | `/auth/login` | 🌐 Public | Giriş sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
 | `/auth/register` | 🌐 Public | Kayıt sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
 | `/auth/verify-email` | 🌐 Public | E-posta doğrulama sayfası, token ile erişilir |
@@ -552,6 +572,22 @@ Proje özel tasarımlı UI bileşenleri kullanır:
 ### FramedSelect
 Çerçeveli select bileşeni. Dropdown seçimler için kullanılır.
 
+### FramedCheckbox
+Çerçeveli checkbox bileşeni. Çoklu seçimler için kullanılır.
+
+### Modal
+Yeniden kullanılabilir modal/dialog bileşeni. Özellikler:
+- Backdrop tıklama ile kapatma
+- Body scroll kilitleme
+- Başlık ve kapatma butonu
+- Esnek içerik alanı
+
+### Countdown
+Faz geçişleri için geri sayım bileşeni:
+- Dinamik format (gün varsa gün/saat/dk, yoksa saat/dk/sn)
+- Faza göre farklı başlık resimleri
+- Skeleton loading durumu
+
 ---
 
 ## 📝 Geliştirme Notları
@@ -564,6 +600,307 @@ Proje özel tasarımlı UI bileşenleri kullanır:
 - **Auto-Login**: Kayıt formunda mevcut hesap bilgileri girilirse otomatik giriş yapılır
 - **Infinite Scroll**: Multi-select hobi seçiminde sonsuz kaydırma özelliği vardır
 - **Responsive Design**: Tüm sayfalar mobil uyumludur
+
+---
+
+## 🆕 Son Geliştirmeler
+
+### ✅ Tamamlanan Özellikler
+
+#### 1. Eşleşme Profili Sayfası (`/match-profile`)
+
+Eşleşilen katılımcının profilini gösteren sayfa:
+- Partner'ın adı ve soyadı görüntülenir
+- **Uyumluluk (Blend) Gösterimi**: Eşleşme algoritmasına göre hesaplanan uyumluluk yüzdesi progress bar ile gösterilir
+- Keşif Sorularına yönlendirme butonu
+
+```
+┌─────────────────────────────────────┐
+│            < Geri                   │
+│                                     │
+│        Ahmet Yılmaz                 │
+│                                     │
+│    Uyumluluk: ████████░░ %75        │
+│                                     │
+│      [ Keşif Soruları ]             │
+│                                     │
+└─────────────────────────────────────┘
+```
+
+#### 2. Keşif Soruları Sayfası (`/discovery-questions`)
+
+Eşleşilen katılımcılarla soru-cevap etkileşimi:
+
+```
+┌─────────────────────────────────────────────────────┐
+│  Keşif Soruları UI                                  │
+├─────────────────────────────────────────────────────┤
+│                                                     │
+│  📤 Senin Soruların                                 │
+│  ├── Sorduğun ve cevapladığın sorular              │
+│  ├── Partner cevapladıysa her iki cevap gösterilir │
+│  └── Partner henüz cevaplamamışsa "Bekleniyor..."  │
+│                                                     │
+│  📥 Karşı Tarafın Soruları                         │
+│  ├── Partner'ın sorduğu ama senin cevaplamadığın   │
+│  │   sorular "Cevapla" butonuyla gösterilir        │
+│  └── Her iki taraf cevapladıysa cevaplar gösterilir│
+│                                                     │
+│  + Yeni Soru Sor (Modal açılır)                    │
+│                                                     │
+└─────────────────────────────────────────────────────┘
+```
+
+**Özellikler:**
+- Karşılıklılık prensibi: Bir sorunun cevabını görmek için sen de o soruya cevap vermelisin
+- Modal ile soru seçme ve cevaplama
+- Hangi soruların cevaplanıp cevaplanmadığı takibi
+- Kim soruyu önce sorduysa onun sorusu olarak kategorize edilir
+
+#### 3. Hesap Silme Özelliği
+
+`REGISTRATION_OPEN` fazında kullanıcılar hesaplarını silebilir:
+- Profil sayfasında hesap silme linki
+- Modal ile onay sistemi
+- "Hesabımı Silmek İstiyorum" yazarak onay (Türkçe karakter normalizasyonu destekli)
+- Geri alınamaz işlem uyarısı
+
+#### 4. Geri Sayım Bileşeni (Countdown)
+
+Ana sayfada sonraki faz için geri sayım:
+- Gün > 0 ise: `GG gün HH saat MM dk` formatı
+- Gün = 0 ise: `HH saat MM dk SS sn` formatı (saniye dahil)
+- Faza göre dinamik başlık resmi
+- Süre dolduysa "Süre doldu" mesajı
+
+#### 5. Modal Bileşeni
+
+Yeniden kullanılabilir modal component:
+- Backdrop tıklama ile kapatma
+- Scroll kilitleme (body overflow hidden)
+- Başlık ve kapatma butonu
+- Esnek içerik alanı
+
+#### 6. API Layer Güncellemeleri
+
+**match.ts:**
+- `getMatchInfo()`: Eşleşme bilgisi ve uyumluluk yüzdesi
+
+**questions.ts:**
+- `getQuestions()`: Tüm keşif sorularını listele
+- `getMyAnswers()`: Kullanıcının cevaplarını getir
+- `getPartnerAnswers()`: Partner'ın cevaplarını getir (karşılıklılık prensibi)
+- `answerQuestion()`: Soruya cevap ver
+
+**types.ts güncellemeleri:**
+- `MatchedParticipant` interface
+- `MatchInfoResponse` (blend dahil)
+- `DiscoveryQuestion` interface
+- `QuestionAnswer` interface
+
+#### 7. AuthContext Güncellemeleri
+
+- `deleteAccount()` fonksiyonu eklendi
+- Hesap silme sonrası otomatik çıkış
+
+#### 8. Ana Sayfa (Home) Geliştirmeleri
+
+**Showcase Bölümü:**
+- Ana sayfada markdown içerikli showcase bölümü eklendi
+- Üç ana bölüm: "Nedir?", "Nasıl Çalışır?", "Öne Çıkan Özellikler"
+- İçerikler `contents/` klasöründen Markdown formatında yüklenir
+- ReactMarkdown ile render edilir
+- Responsive tasarım ve özel stil düzenlemeleri
+
+**Scroll Indicator:**
+- Ana sayfada aşağı kaydırma göstergesi
+- Tıklanabilir, showcase bölümüne smooth scroll yapar
+- Kullanıcı deneyimini iyileştirmek için eklenmiştir
+
+**Faz Bazlı Başarı Mesajları:**
+- **REGISTRATION_OPEN fazı**: E-posta doğrulanmış kullanıcılar için tebrik mesajı
+- **MATCHED_PHASE fazı**: Eşleşme başarı mesajı ve görsel
+- Faz durumuna göre dinamik içerik gösterimi
+
+**E-posta Doğrulama Banner'ı:**
+- E-posta doğrulanmamış kullanıcılar için uyarı banner'ı
+- Doğrulama e-postası tekrar gönderme özelliği
+- 30 dakika sonra otomatik silinme uyarısı
+- Başarı/hata mesajları ile kullanıcı geri bildirimi
+
+**Footer:**
+- ITU ACM branding ile footer bölümü
+- Tüm sayfalarda tutarlı görünüm
+
+#### 9. Landing Sayfası
+
+Public landing sayfası (`/`) özellikleri:
+- Showcase içeriği (Home sayfası ile aynı)
+- Scroll indicator
+- Giriş yapmış kullanıcılar otomatik olarak `/home`'a yönlendirilir
+- Giriş yapmamış kullanıcılar için uygulama tanıtımı
+
+#### 10. Status API Geliştirmeleri
+
+**status.ts:**
+- `getStatus()`: Uygulama durumu ve faz bilgisi
+- `getNextPhaseInfo()`: Sonraki faz ve hedef tarih hesaplama
+- `getStatistics()`: İstatistik verileri (henüz UI'da kullanılmıyor)
+
+**Faz Geçiş Mantığı:**
+- `REGISTRATION_OPEN` → `REGISTRATION_CLOSED` (registrationDeadline)
+- `REGISTRATION_CLOSED` → `MATCHED_PHASE` (matchingDate)
+- `MATCHED_PHASE` → `DELIVERY_AND_CHAT_PHASE` (revealDate)
+- `DELIVERY_AND_CHAT_PHASE` → `OVER`
+
+#### 11. UI/UX İyileştirmeleri
+
+**Ana Sayfa Navigasyon:**
+- Faz durumuna göre dinamik buton gösterimi
+- `MATCHED_PHASE` fazında "Arkadaşının Profili" butonu
+- Her zaman "Kendi Profilin" linki
+
+**Loading States:**
+- Tüm sayfalarda tutarlı loading göstergeleri
+- Skeleton loading (Countdown bileşeninde)
+- Error state yönetimi
+
+**Responsive Design:**
+- Tüm sayfalar mobil uyumlu
+- Showcase içeriği responsive
+- Modal bileşenleri mobilde optimize edilmiş
+
+---
+
+## 🚧 Eksik / Geliştirme Bekleyen Özellikler
+
+### 1. 💬 Chat Sistemi (Yüksek Öncelik)
+
+**Durum:** Backend hazır, frontend implementasyonu yok
+
+`DELIVERY_AND_CHAT_PHASE` fazında eşleşilen katılımcılarla gerçek zamanlı mesajlaşma.
+
+**Gereksinimler:**
+- Socket.IO client kurulumu (`socket.io-client` paketi)
+- Chat sayfası/komponenti oluşturulması
+- WebSocket bağlantı yönetimi
+- Mesaj gönderme/alma event handler'ları
+- Mesaj geçmişi REST API entegrasyonu (`GET /chat/messages`)
+- Bağlantı durumu gösterimi (online/offline)
+
+**Backend Hazır Eventler:**
+```typescript
+// Bağlantı
+const socket = io("http://localhost:3000", {
+  auth: { accessToken: "jwt_token" }
+});
+
+// Mesaj gönderme
+socket.emit("sendMessage", { content: "Merhaba!" });
+
+// Mesaj alma
+socket.on("newMessage", (message) => { ... });
+
+// Hata yakalama
+socket.on("error", (error) => { ... });
+```
+
+### 2. 🔑 Şifre Sıfırlama
+
+**Durum:** Backend hazır, frontend sayfası yok
+
+**Gereksinimler:**
+- Şifre sıfırlama isteği sayfası (email girişi)
+- Yeni şifre belirleme sayfası (token ile erişim)
+- `POST /auth/2fa` (scope: reset-password)
+- `POST /auth/reset-password?token=xxx`
+
+### 3. 📊 İstatistik Görüntüleme
+
+**Durum:** API hazır (`getStatistics()` fonksiyonu mevcut), UI yok
+
+**Mevcut API:**
+- `GET /status/statistics` endpoint'i hazır
+- `getStatistics()` fonksiyonu `src/api/status.ts` içinde tanımlı
+- Types tanımlı: `InterestAreaStatistic`, `TestAnswerStatistic`, `TestQuestionStatistic`, `Statistics`, `StatisticsResponse`
+
+**Potansiyel Kullanım:**
+- Admin paneli için istatistik sayfası
+- Kullanıcılara gösterilecek genel istatistikler
+- Dashboard görünümü
+
+### 4. 🚨 Şikayet/Report Sistemi
+
+**Durum:** Backend hazır, frontend implementasyonu yok
+
+Eşleşilen partner hakkında şikayet oluşturma:
+
+```typescript
+POST /match/report
+{
+  scope: "CHAT" | "QUESTIONS",
+  description: "Şikayet açıklaması (opsiyonel)"
+}
+```
+
+**Gereksinimler:**
+- MatchProfile veya Chat sayfasında şikayet butonu
+- Şikayet formu (scope seçimi + açıklama)
+- Şikayet onay mesajı
+
+### 5. 📧 Email Değişikliği
+
+**Durum:** Backend template'i var, frontend yok
+
+Backend'de `email-change.hbs` template'i mevcut, ancak:
+- Email değişikliği için API endpoint'i
+- Profil sayfasında email değişikliği formu
+- Email doğrulama akışı
+
+### 6. 🔒 Tüm Cihazlardan Çıkış
+
+**Durum:** API mevcut, UI yok
+
+```typescript
+POST /auth/logout-all
+```
+
+Profil sayfasında veya güvenlik ayarlarında "Tüm Cihazlardan Çıkış Yap" butonu eklenebilir.
+
+### 7. 📱 Session Yönetimi UI
+
+**Durum:** API mevcut (`/me` endpoint'i sessions döndürüyor), UI yok
+
+```typescript
+sessions: [
+  {
+    userAgent: "Mozilla/5.0...",
+    ip: "192.168.1.1",
+    deviceId: "device-uuid",
+    createdAt: "...",
+    expiresAt: "..."
+  }
+]
+```
+
+**Potansiyel Özellikler:**
+- Aktif oturumları görüntüleme
+- Belirli bir oturumu sonlandırma
+- Son giriş bilgileri
+
+---
+
+## 📋 Öncelik Sıralaması
+
+| Öncelik | Özellik | Zorluk | Bağımlılık |
+|---------|---------|--------|------------|
+| 🔴 Yüksek | Chat Sistemi | Orta-Yüksek | Socket.IO client |
+| 🟠 Orta | Şikayet Sistemi | Düşük | - |
+| 🟠 Orta | Şifre Sıfırlama | Düşük | - |
+| 🟡 Düşük | Tüm Cihazlardan Çıkış | Düşük | - |
+| 🟡 Düşük | Session Yönetimi | Düşük | - |
+| ⚪ Gelecek | Email Değişikliği | Orta | Backend endpoint |
+| ⚪ Gelecek | İstatistik Görüntüleme | Orta | Backend endpoint |
 
 ---
 

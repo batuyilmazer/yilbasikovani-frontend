@@ -98,7 +98,8 @@ function Countdown() {
     );
   }
 
-  if (!status || !nextPhase || !countdownText || !countdownValues) {
+  // Don't render if no status or nextPhase, but allow rendering even if countdownValues is null (for "Süre doldu" case)
+  if (!status || !nextPhase || !countdownText) {
     return null;
   }
 
@@ -114,7 +115,14 @@ function Countdown() {
 
   // Countdown değerlerini render et
   const renderCountdownValue = () => {
-    if (!countdownValues) return null;
+    // Süre dolduysa mesaj göster
+    if (!countdownValues) {
+      return (
+        <div className="countdown-expired">
+          {countdownText}
+        </div>
+      );
+    }
 
     const { days, hours, minutes, seconds } = countdownValues;
 
