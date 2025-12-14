@@ -35,6 +35,18 @@ export const GENDER_LABELS: Record<Gender, string> = {
   OTHER: 'Diğer',
 };
 
+// Campus enum - mirrors backend
+export type Campus = 'AYAZAGA' | 'TASKSILA' | 'MACKA' | 'TUZLA' | 'GUMUSSUYU';
+
+// Campus display names for UI
+export const CAMPUS_LABELS: Record<Campus, string> = {
+  AYAZAGA: 'Ayazağa',
+  TASKSILA: 'Taşkışla',
+  MACKA: 'Maçka',
+  TUZLA: 'Tuzla',
+  GUMUSSUYU: 'Gümüşsuyu',
+};
+
 // Department enum - mirrors backend
 export type Department =
   | 'BILGISAYAR_MUHENDISLIGI'
@@ -251,6 +263,7 @@ export interface MatchedParticipant {
   gender: Gender;
   department: Department;
   matchSignature: string;
+  campus: Campus;
 }
 
 export interface MatchInfoResponse {

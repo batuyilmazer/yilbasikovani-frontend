@@ -1,8 +1,20 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getMatchInfo } from '../api/match';
-import { type MatchedParticipant } from '../api/types';
+import { type MatchedParticipant, type Campus } from '../api/types';
+import { FramedButton } from '../components/ui/FramedButton';
 import './MatchProfile.css';
+
+const getCampusImage = (campus: Campus): string => {
+  const campusImageMap: Record<Campus, string> = {
+    AYAZAGA: '/images/text_ayazaga.png',
+    TASKSILA: '/images/text_taskisla.png',
+    MACKA: '/images/text_macka.png',
+    TUZLA: '/images/text_tuzla.png',
+    GUMUSSUYU: '/images/text_gumussuyu.png',
+  };
+  return campusImageMap[campus] || '/images/text_ayazaga.png';
+};
 
 function MatchProfile() {
   const [matchedParticipant, setMatchedParticipant] = useState<MatchedParticipant | null>(null);
@@ -54,24 +66,43 @@ function MatchProfile() {
 
       {matchedParticipant && (
         <div className="match-profile-body">
-          <p className="match-profile-name">
-            {matchedParticipant.firstName} {matchedParticipant.lastName}
-          </p>
-          
-          <div className="match-profile-blend">
-            <span className="match-profile-blend-label">Uyumluluk</span>
-            <div className="match-profile-blend-bar">
-              <div 
-                className="match-profile-blend-fill" 
-                style={{ width: `${Math.round(blend * 100)}%` }}
+          <div className="match-profile-content">
+            <img 
+              src="/images/text_matchininIsmi.png" 
+              alt="İsim" 
+              className="match-profile-label"
+            />
+            <p className="match-profile-name">
+              {matchedParticipant.firstName} {matchedParticipant.lastName}
+            </p>
+            
+            <img 
+              src="/images/text_matchininKampusu.png" 
+              alt="Kampüs" 
+              className="match-profile-label"
+            />
+            <img 
+              src={getCampusImage(matchedParticipant.campus)} 
+              alt={matchedParticipant.campus} 
+              className="match-profile-campus"
+            />
+            
+            <div className="match-profile-blend">
+              <img 
+                src="/images/text_blendSkorunuz.png" 
+                alt="Blend Skorunuz" 
+                className="match-profile-blend-label"
               />
+              <span className="match-profile-blend-value">
+                {Math.round(blend * 100)}
+                <span className="match-profile-blend-percent">%</span>
+              </span>
             </div>
-            <span className="match-profile-blend-value">%{Math.round(blend * 100)}</span>
           </div>
           
-          <Link to="/discovery-questions" className="match-profile-discovery-btn">
+          <FramedButton to="/discovery-questions" variant="primary">
             Keşif Soruları
-          </Link>
+          </FramedButton>
         </div>
       )}
     </div>
