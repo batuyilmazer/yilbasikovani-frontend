@@ -55,14 +55,11 @@
 }
 
 .discovery-section-title {
-  @apply font-blackhood;
-  color: #9bd0a0;
-  font-size: 1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  margin-bottom: 1rem;
-  font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  display: block;
+  width: 14rem;
+  height: auto;
+  margin: 0 auto 1rem auto;
+  object-fit: contain;
 }
 
 /* Divider */
@@ -124,37 +121,20 @@
   padding: 1rem;
 }
 
-/* Ask question button */
-.discovery-ask-btn {
-  @apply font-blackhood;
-  background: #4a7c4e;
-  border: none;
-  color: #f5e2cf;
-  padding: 0.75rem 1.5rem;
-  border-radius: 12px;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
+/* FramedButton spacing */
+.discovery-section .framed-button {
   width: 100%;
-  margin-top: 1rem;
-  font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
-}
-
-.discovery-ask-btn:hover:not(:disabled) {
-  background: #5a9c5e;
-  transform: translateY(-1px);
-}
-
-.discovery-ask-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  max-width: 307px;
+  margin: 1rem auto 0 auto;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: block;
 }
 
 /* Answer question button (smaller, inline) */
 .discovery-answer-btn {
-  background: #3a5e3e;
-  border: 1px solid #4a7c4e;
+  background: #cc3c3c;
+  border: 1px solid #c75050;
   color: #f5e2cf;
   padding: 0.5rem 1rem;
   border-radius: 8px;
@@ -165,8 +145,8 @@
 }
 
 .discovery-answer-btn:hover:not(:disabled) {
-  background: #4a7c4e;
-  border-color: #5a9c5e;
+  background: #e05555;
+  border-color: #e05555;
 }
 
 .discovery-answer-btn:disabled {

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { getQuestions, getMyAnswers, getPartnerAnswers, answerQuestion } from '../api/questions';
 import type { DiscoveryQuestion, QuestionAnswer } from '../api/types';
+import { FramedButton } from '../components/ui/FramedButton';
 import './DiscoveryQuestions.css';
 
 function DiscoveryQuestions() {
@@ -145,7 +146,11 @@ function DiscoveryQuestions() {
       <div className="discovery-content">
         {/* My Questions Section */}
         <div className="discovery-section">
-          <h2 className="discovery-section-title">Senin Soruların</h2>
+          <img 
+            src="/images/text_seninSorularin.png" 
+            alt="Senin Soruların" 
+            className="discovery-section-title"
+          />
 
           {myQuestionsToShow.length === 0 ? (
             <p className="discovery-empty">Henüz soru sormadın</p>
@@ -181,9 +186,9 @@ function DiscoveryQuestions() {
           )}
 
           {unansweredQuestions.length > 0 && (
-            <button className="discovery-ask-btn" onClick={handleOpenAskModal}>
+            <FramedButton onClick={handleOpenAskModal} variant="secondary">
               + Yeni Soru Sor
-            </button>
+            </FramedButton>
           )}
         </div>
 
@@ -191,7 +196,11 @@ function DiscoveryQuestions() {
 
         {/* Partner's Questions Section */}
         <div className="discovery-section">
-          <h2 className="discovery-section-title">Karşı Tarafın Soruları</h2>
+          <img 
+            src="/images/text_matchininSorulari.png" 
+            alt="Karşı Tarafın Soruları" 
+            className="discovery-section-title"
+          />
 
           {partnerAskedQuestions.length === 0 && bothAnsweredByPartner.length === 0 ? (
             <p className="discovery-empty">Henüz soru gelmedi</p>

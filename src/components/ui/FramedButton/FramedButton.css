@@ -7,6 +7,8 @@
   text-decoration: none;
   width: 307px;
   height: 85px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .framed-button__bg {
