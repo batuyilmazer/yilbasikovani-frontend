@@ -124,6 +124,35 @@ export async function verifyEmailWithToken(token: string): Promise<{ msg: string
 }
 
 /**
+ * Request password reset email
+ * Sends a password reset email to the user's email address
+ * @param email - The user's email address
+ */
+export async function requestPasswordReset(email: string): Promise<{ msg: string }> {
+  return apiFetch<{ msg: string }>('/auth/reset-password-2fa', {
+    method: 'POST',
+    body: { email },
+    skipAuth: true,
+  });
+}
+
+/**
+ * Reset password with token from email link
+ * @param token - The 2FA token from the password reset email link
+ * @param newPassword - The new password (min 8 characters)
+ */
+export async function resetPasswordWithToken(
+  token: string,
+  newPassword: string
+): Promise<{ msg: string }> {
+  return apiFetch<{ msg: string }>(`/auth/reset-password?token=${encodeURIComponent(token)}`, {
+    method: 'POST',
+    body: { newPassword },
+    skipAuth: true,
+  });
+}
+
+/**
  * Delete account
  * Only available during REGISTRATION_OPEN phase
  */

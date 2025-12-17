@@ -7,6 +7,8 @@ import Landing from "./pages/Landing";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import VerifyEmail from "./pages/auth/VerifyEmail";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { useAuth } from "./contexts/AuthContext";
@@ -106,10 +108,19 @@ function App() {
           </PublicOnlyRoute>
         }
       />
+      <Route
+        path="/auth/forgot-password"
+        element={
+          <PublicOnlyRoute>
+            <ForgotPassword />
+          </PublicOnlyRoute>
+        }
+      />
       <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
 
-      {/* Email verification - accessible by both authenticated and unauthenticated users */}
+      {/* Email verification and password reset - accessible by both authenticated and unauthenticated users */}
       <Route path="/auth/verify-email" element={<VerifyEmail />} />
+      <Route path="/auth/reset-password" element={<ResetPassword />} />
 
       {/* Catch all - redirect to landing */}
       <Route path="*" element={<Navigate to="/" replace />} />

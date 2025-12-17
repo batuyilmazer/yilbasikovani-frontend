@@ -53,6 +53,31 @@
 }
 
 
+.login-forgot-password {
+  @apply text-center -mt-1;
+}
+
+.login-forgot-password-link {
+  @apply font-blackhood bg-transparent border-none cursor-pointer;
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  color: #608D64;
+  transition: color 0.2s ease;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  text-decoration: none;
+  padding: 0;
+}
+
+.login-forgot-password-link:hover:not(:disabled) {
+  color: #ADBAAE;
+}
+
+.login-forgot-password-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 #login-submit-btn {
   @apply mt-6;
   margin-left: auto;

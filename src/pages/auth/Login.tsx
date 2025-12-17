@@ -109,6 +109,16 @@ const Login = () => {
         <FramedButton type="submit" disabled={isSubmitting} id="login-submit-btn">
           {isSubmitting ? 'Giriş yapılıyor...' : 'Giriş Yap'}
         </FramedButton>
+        <div className="login-forgot-password">
+          <button
+            type="button"
+            className="login-forgot-password-link"
+            onClick={() => navigate('/auth/forgot-password')}
+            disabled={isSubmitting}
+          >
+            Şifremi Unuttum
+          </button>
+        </div>
       </form>
     </div>
   );
