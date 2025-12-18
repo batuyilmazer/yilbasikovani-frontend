@@ -13,6 +13,7 @@ interface FramedInputProps {
   maxLength?: number;
   className?: string;
   name?: string;
+  autoFocus?: boolean;
 }
 
 export const FramedInput = ({
@@ -27,6 +28,7 @@ export const FramedInput = ({
   maxLength,
   className = '',
   name,
+  autoFocus,
 }: FramedInputProps) => {
   return (
     <div className={`framed-input ${className}`.trim()}>
@@ -40,6 +42,7 @@ export const FramedInput = ({
         placeholder={placeholder}
         required={required}
         disabled={disabled}
+        autoFocus={autoFocus}
         minLength={minLength}
         maxLength={maxLength}
         className="framed-input__field"
