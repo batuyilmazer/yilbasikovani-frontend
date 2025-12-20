@@ -291,3 +291,40 @@ export interface QuestionAnswer {
   };
 }
 
+// Chat types
+export interface ChatMessage {
+  id: string;
+  content: string;
+  senderId: string; // Backendden çekip frontendde participantId ile karşılaştır
+  createdAt: string;
+}
+
+export interface ChatMessagesResponse {
+  messages: ChatMessage[];
+  pagination: {
+    total: number;
+    limit: number;
+    offset: number;
+    hasMore: boolean;
+  };
+}
+
+// Socket.IO event types
+export interface JoinedRoomEvent {
+  matchId: string;
+}
+
+export interface ChatErrorEvent {
+  code: string;
+  message: string;
+}
+
+// Socket.IO send message request
+export interface SendMessageRequest {
+  content: string; // 1-5000 karakter arası, trim edilmiş
+}
+
+// Socket.IO new message event (server'dan gelen yeni mesaj)
+// Backend'den ChatMessage formatında gelir
+export type NewMessageEvent = ChatMessage;
+

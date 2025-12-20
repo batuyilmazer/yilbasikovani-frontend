@@ -3,6 +3,7 @@ import Home from "./pages/Home";
 import Profile from "./pages/Profile";
 import MatchProfile from "./pages/MatchProfile";
 import DiscoveryQuestions from "./pages/DiscoveryQuestions";
+import Chat from "./pages/Chat";
 import Landing from "./pages/Landing";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
@@ -11,6 +12,7 @@ import ForgotPassword from "./pages/auth/ForgotPassword";
 import ResetPassword from "./pages/auth/ResetPassword";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
+import { AnnouncementModal } from "./components/AnnouncementModal";
 import { useAuth } from "./contexts/AuthContext";
 import "./App.css";
 
@@ -46,6 +48,14 @@ function App() {
   return (
     <>
       <ScrollToTop />
+      <AnnouncementModal 
+        title="test"
+        content={
+          <div className="announcement-content">
+            <p>test</p>
+          </div>
+        }
+      />
       <Routes>
       {/* Landing page - public, redirects to /home if authenticated */}
       <Route
@@ -87,6 +97,14 @@ function App() {
         element={
           <ProtectedRoute>
             <DiscoveryQuestions />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/chat"
+        element={
+          <ProtectedRoute>
+            <Chat />
           </ProtectedRoute>
         }
       />

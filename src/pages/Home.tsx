@@ -88,7 +88,7 @@ function Home() {
             )}
 
             {/* Matched Phase Success Message */}
-            {user && user.emailVerified && status && status.currentState === 'MATCHED_PHASE' && (
+            {user && user.emailVerified && status && (status.currentState === 'MATCHED_PHASE' || status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
               <div className="home-matched-section">
                 <div className="home-matched-emoji">🎁</div>
                 <img 
@@ -130,8 +130,8 @@ function Home() {
 
           <div className="home-body-bottom">
             <div className="home-nav-buttons">
-              {/* Match Profile Button - Only in MATCHED_PHASE */}
-              {user && user.emailVerified && status && status.currentState === 'MATCHED_PHASE' && (
+              {/* Match Profile Button - Only in MATCHED_PHASE and DELIVERY_AND_CHAT_PHASE */}
+              {user && user.emailVerified && status && (status.currentState === 'MATCHED_PHASE' || status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
                 <FramedButton to="/match-profile">
                   Arkadaşının Profili
                 </FramedButton>

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getMatchInfo } from '../api/match';
-import { type MatchedParticipant, type Campus } from '../api/types';
+import { getStatus } from '../api/status';
+import { type MatchedParticipant, type Campus, type AppStatus } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import './MatchProfile.css';
 
@@ -21,13 +22,18 @@ function MatchProfile() {
   const [blend, setBlend] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState<AppStatus | null>(null);
 
   useEffect(() => {
-    const fetchMatchInfo = async () => {
+    const fetchData = async () => {
       try {
-        const { matchedParticipant, blend } = await getMatchInfo();
-        setMatchedParticipant(matchedParticipant);
-        setBlend(blend);
+        const [matchInfo, appStatus] = await Promise.all([
+          getMatchInfo(),
+          getStatus(),
+        ]);
+        setMatchedParticipant(matchInfo.matchedParticipant);
+        setBlend(matchInfo.blend);
+        setStatus(appStatus);
       } catch (err) {
         console.error('Eşleşme bilgisi alınamadı:', err);
         setError('Eşleşme bilgisi alınamadı. Lütfen tekrar deneyin.');
@@ -35,7 +41,7 @@ function MatchProfile() {
         setLoading(false);
       }
     };
-    fetchMatchInfo();
+    fetchData();
   }, []);
 
   if (loading) {
@@ -100,9 +106,27 @@ function MatchProfile() {
             </div>
           </div>
           
-          <FramedButton to="/discovery-questions" variant="primary">
-            Keşif Soruları
-          </FramedButton>
+          <div className="match-profile-buttons">
+            {/* Chat Button - Only in DELIVERY_AND_CHAT_PHASE, primary variant, shown first */}
+            {status && status.currentState === 'DELIVERY_AND_CHAT_PHASE' && (
+              <FramedButton to="/chat" variant="primary" className="match-profile-chat-button">
+                Mesajlaş
+              </FramedButton>
+            )}
+            
+            {/* Discovery Questions Button */}
+            {status && status.currentState === 'DELIVERY_AND_CHAT_PHASE' ? (
+              // In DELIVERY_AND_CHAT_PHASE: Discovery Questions is secondary
+              <FramedButton to="/discovery-questions" variant="secondary">
+                Keşif Soruları
+              </FramedButton>
+            ) : (
+              // In MATCHED_PHASE: Discovery Questions is primary (only button visible)
+              <FramedButton to="/discovery-questions" variant="primary">
+                Keşif Soruları
+              </FramedButton>
+            )}
+          </div>
         </div>
       )}
     </div>

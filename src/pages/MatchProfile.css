@@ -86,10 +86,20 @@
   justify-content: center;
 }
 
-/* FramedButton spacing - positioned at bottom */
-.match-profile-body .framed-button {
+/* Buttons container - positioned at bottom */
+.match-profile-buttons {
+  @apply flex flex-col items-center gap-3;
   margin-top: auto;
   margin-bottom: 2rem;
+  width: 100%;
+}
+
+.match-profile-buttons .framed-button {
+  margin: 0;
+}
+
+.match-profile-chat-button {
+  margin-top: 0.5rem;
 }
 
 /* Blend Score */
