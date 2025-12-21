@@ -48,14 +48,7 @@ function App() {
   return (
     <>
       <ScrollToTop />
-      <AnnouncementModal 
-        title="test"
-        content={
-          <div className="announcement-content">
-            <p>test</p>
-          </div>
-        }
-      />
+      <AnnouncementModal />
       <Routes>
       {/* Landing page - public, redirects to /home if authenticated */}
       <Route

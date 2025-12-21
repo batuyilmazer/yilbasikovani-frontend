@@ -1,11 +1,17 @@
 .chat-container {
-  @apply flex flex-col;
+  @apply flex flex-col items-center;
   background-color: #1e351f;
   position: relative;
   padding: 1rem;
   padding-top: 4rem;
   height: 100vh;
   overflow: hidden;
+}
+
+.chat-container-inner {
+  @apply flex flex-col w-full;
+  max-width: 32rem; /* max-w-xl (512px) - Chat için daha geniş */
+  height: 100%;
 }
 
 .chat-loading,
@@ -91,6 +97,23 @@
   gap: 1rem;
   scroll-behavior: smooth;
   min-height: 0; /* Flexbox'ta scroll için gerekli */
+  /* Scrollbar varsayılan olarak gizli */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.chat-messages::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+.chat-messages.show-scrollbar {
+  scrollbar-width: thin; /* Firefox */
+  -ms-overflow-style: auto; /* IE and Edge */
+}
+
+.chat-messages.show-scrollbar::-webkit-scrollbar {
+  display: block; /* Chrome, Safari, Opera */
+  width: 8px;
 }
 
 .chat-empty {
@@ -167,7 +190,7 @@
 
 .chat-input {
   @apply w-full bg-transparent border-none outline-none;
-  @apply text-[#F5E2CF] font-blackhood;
+  @apply text-[#F5E2CF];
   @apply resize-none;
   width: 100%;
   min-height: 2.5rem; /* Buton ile aynı yükseklik (box-sizing: border-box ile padding dahil) */
@@ -244,22 +267,18 @@
 }
 
 
-/* Scrollbar styling */
-.chat-messages::-webkit-scrollbar {
-  width: 8px;
-}
-
-.chat-messages::-webkit-scrollbar-track {
+/* Scrollbar styling - only when show-scrollbar class is present */
+.chat-messages.show-scrollbar::-webkit-scrollbar-track {
   background: rgba(173, 186, 174, 0.1);
   border-radius: 4px;
 }
 
-.chat-messages::-webkit-scrollbar-thumb {
+.chat-messages.show-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(173, 186, 174, 0.3);
   border-radius: 4px;
 }
 
-.chat-messages::-webkit-scrollbar-thumb:hover {
+.chat-messages.show-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(173, 186, 174, 0.5);
 }
 

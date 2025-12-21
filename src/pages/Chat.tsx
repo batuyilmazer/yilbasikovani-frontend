@@ -4,8 +4,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { createChatSocket, getChatMessages } from '../api/chat';
 import { getMe } from '../api/auth';
 import { getStatus } from '../api/status';
+import { ChatAnnouncementModal } from '../components/ChatAnnouncementModal';
 import type { Socket } from 'socket.io-client';
-import type { ChatMessage, NewMessageEvent, SendMessageRequest, ChatErrorEvent, JoinedRoomEvent, AppStatus } from '../api/types';
+import type { ChatMessage, NewMessageEvent, SendMessageRequest, ChatErrorEvent, AppStatus } from '../api/types';
 import './Chat.css';
 
 const MAX_MESSAGE_LENGTH = 5000;
@@ -54,11 +55,10 @@ function Chat() {
             setLoading(false);
           }
         }
-      } catch (err) {
-        console.error('Veri alınamadı:', err);
-        setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
-        setLoading(false);
-      }
+        } catch (err) {
+          setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
+          setLoading(false);
+        }
     };
 
     fetchData();
@@ -97,19 +97,16 @@ function Chat() {
       socketRef.current = socket;
 
       socket.on('connect', () => {
-        console.log('Socket connected');
         setConnected(true);
         setError(''); // Clear any previous errors
       });
 
-      socket.on('connect_error', (err) => {
-        console.error('Socket connection error:', err);
+      socket.on('connect_error', () => {
         setError('Bağlantı hatası. Lütfen tekrar deneyin.');
         setConnected(false);
       });
 
-      socket.on('joinedRoom', (data: JoinedRoomEvent) => {
-        console.log('Joined room:', data.matchId);
+      socket.on('joinedRoom', () => {
         setConnected(true);
         setError(''); // Clear any previous errors
       });
@@ -119,13 +116,11 @@ function Chat() {
       });
 
       socket.on('error', (error: ChatErrorEvent) => {
-        console.error('Socket error:', error);
         setError(error.message || 'Bir hata oluştu.');
         setConnected(false);
       });
 
       socket.on('disconnect', (reason) => {
-        console.log('Socket disconnected:', reason);
         setConnected(false);
         // If disconnected due to server error, show error message
         if (reason === 'io server disconnect' || reason === 'transport close') {
@@ -139,19 +134,49 @@ function Chat() {
         }
         socketRef.current = null;
       };
-    } catch (err) {
-      console.error('Socket bağlantısı kurulamadı:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Chat bağlantısı kurulamadı. Lütfen tekrar deneyin.';
-      setError(errorMessage);
-      setLoading(false);
-    }
+        } catch (err) {
+          const errorMessage = err instanceof Error ? err.message : 'Chat bağlantısı kurulamadı. Lütfen tekrar deneyin.';
+          setError(errorMessage);
+          setLoading(false);
+        }
   }, [participantId]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    if (messagesEndRef.current) {
+    const messagesContainer = messagesContainerRef.current;
+    if (messagesEndRef.current && messagesContainer) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      // Scrollbar'ı gizle (en alta scroll yapıldığı için)
+      setTimeout(() => {
+        messagesContainer.classList.remove('show-scrollbar');
+      }, 300); // Smooth scroll tamamlanana kadar bekle
     }
+  }, [messages]);
+
+  // Control scrollbar visibility based on scroll position
+  useEffect(() => {
+    const messagesContainer = messagesContainerRef.current;
+    if (!messagesContainer) return;
+
+    const handleScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = messagesContainer;
+      const isAtBottom = Math.abs(scrollHeight - scrollTop - clientHeight) < 5; // 5px tolerance
+      
+      if (isAtBottom) {
+        messagesContainer.classList.remove('show-scrollbar');
+      } else {
+        messagesContainer.classList.add('show-scrollbar');
+      }
+    };
+
+    messagesContainer.addEventListener('scroll', handleScroll);
+    
+    // Check initial state
+    handleScroll();
+
+    return () => {
+      messagesContainer.removeEventListener('scroll', handleScroll);
+    };
   }, [messages]);
 
   // Initial button sync - runs when component is ready (not loading, not error, refs available)
@@ -287,10 +312,9 @@ function Chat() {
 
       socketRef.current.emit('sendMessage', messageData);
       setNewMessage('');
-    } catch (err) {
-      console.error('Mesaj gönderilemedi:', err);
-      setError('Mesaj gönderilemedi. Lütfen tekrar deneyin.');
-    } finally {
+        } catch (err) {
+          setError('Mesaj gönderilemedi. Lütfen tekrar deneyin.');
+        } finally {
       setSending(false);
     }
   };
@@ -309,7 +333,9 @@ function Chat() {
   if (loading) {
     return (
       <div className="chat-container">
-        <div className="chat-loading">Yükleniyor...</div>
+        <div className="chat-container-inner">
+          <div className="chat-loading">Yükleniyor...</div>
+        </div>
       </div>
     );
   }
@@ -318,11 +344,13 @@ function Chat() {
   if (status && status.currentState !== 'DELIVERY_AND_CHAT_PHASE') {
     return (
       <div className="chat-container">
-        <Link to="/match-profile" className="chat-back-link">
-          &lt; Geri
-        </Link>
-        <div className="chat-error">
-          Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.
+        <div className="chat-container-inner">
+          <Link to="/match-profile" className="chat-back-link">
+            &lt; Geri
+          </Link>
+          <div className="chat-error">
+            Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.
+          </div>
         </div>
       </div>
     );
@@ -331,101 +359,117 @@ function Chat() {
   if (error && !connected && !participantId) {
     return (
       <div className="chat-container">
-        <Link to="/match-profile" className="chat-back-link">
-          &lt; Geri
-        </Link>
-        <div className="chat-error">{error}</div>
+        <div className="chat-container-inner">
+          <Link to="/match-profile" className="chat-back-link">
+            &lt; Geri
+          </Link>
+          <div className="chat-error">{error}</div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="chat-container">
-      <Link to="/match-profile" className="chat-back-link">
-        &lt; Geri
-      </Link>
-
-      <div className="chat-header">
-        <h1 className="chat-title">Mesajlaşma</h1>
-        {!connected && (
-          <div className="chat-status chat-status--disconnected">
-            ○ Bağlantı yok
+    <>
+      <ChatAnnouncementModal 
+        title="Önemli Uyarı"
+        content={
+          <div className="chat-announcement-content">
+            <p>Chat fonksiyonu buluşmanızı kolay bir şekilde ayarlamanız için eklenmiştir.</p>
+            <p>Özel ve hassas bilgilerinizi buradan paylaşmayın.</p>
+            <p>Buluşmanızı kampüsün kalabalık noktalarında gerçekleştirmenizi şiddetle tavsiye ederiz.</p>
+            <p>Eğer match'iniz inaktifse, nerede buluşacağınıza karar veremiyorsanız ya da eğlenceli bir hediyeleşme deneyimi yaşamak istiyorsanız 26 Aralık 17:00'da İTÜ Ayazağa MekanSAL'da düzenleyeceğimiz etkinliğimize davetlisiniz.</p>
+            <p>Match'iniz inaktifse veHediyenizi hazırlamış olsanız bile bu etkinlikte rastgele bir hediyeleşme deneyimi yaşayabileceksiniz.</p>
           </div>
-        )}
-      </div>
+        }
+      />
+      <div className="chat-container">
+        <div className="chat-container-inner">
+        <Link to="/match-profile" className="chat-back-link">
+          &lt; Geri
+        </Link>
 
-      <div className="chat-body">
-        <div className="chat-messages" ref={messagesContainerRef}>
-          {messages.length === 0 ? (
-            <div className="chat-empty">Henüz mesaj yok. İlk mesajı sen gönder!</div>
-          ) : (
-            messages.map((message) => {
-              const own = isOwnMessage(message);
-              return (
-                <div key={message.id} className={`chat-message ${own ? 'chat-message--own' : 'chat-message--other'}`}>
-                  <div className="chat-message-header">
-                    <span className="chat-message-sender">
-                      {own ? 'Sen' : 'Eşleştiğin Kişi'}
-                    </span>
-                    <span className="chat-message-time">{formatTime(message.createdAt)}</span>
-                  </div>
-                  <div className="chat-message-content">{message.content}</div>
-                </div>
-              );
-            })
+        <div className="chat-header">
+          <h1 className="chat-title">Mesajlaşma</h1>
+          {!connected && (
+            <div className="chat-status chat-status--disconnected">
+              ○ Bağlantı yok
+            </div>
           )}
-          <div ref={messagesEndRef} />
         </div>
 
-        <form className="chat-input-form" onSubmit={handleSendMessage}>
-          <div className="chat-input-wrapper">
-            <textarea
-              ref={textareaRef}
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage(e);
-                }
-              }}
-              placeholder="Mesajını yaz..."
-              maxLength={MAX_MESSAGE_LENGTH}
-              disabled={!connected || sending}
-              className="chat-input"
-              rows={1}
-            />
+        <div className="chat-body">
+          <div className="chat-messages" ref={messagesContainerRef}>
+            {messages.length === 0 ? (
+              <div className="chat-empty">Henüz mesaj yok. İlk mesajı sen gönder!</div>
+            ) : (
+              messages.map((message) => {
+                const own = isOwnMessage(message);
+                return (
+                  <div key={message.id} className={`chat-message ${own ? 'chat-message--own' : 'chat-message--other'}`}>
+                    <div className="chat-message-header">
+                      <span className="chat-message-sender">
+                        {own ? 'Sen' : 'Eşleştiğin Kişi'}
+                      </span>
+                      <span className="chat-message-time">{formatTime(message.createdAt)}</span>
+                    </div>
+                    <div className="chat-message-content">{message.content}</div>
+                  </div>
+                );
+              })
+            )}
+            <div ref={messagesEndRef} />
           </div>
-          <button
-            ref={sendButtonRef}
-            type="submit"
-            onClick={handleSendMessage}
-            disabled={!newMessage.trim() || sending || !connected}
-            className="chat-send-button"
-            aria-label="Mesaj gönder"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M3.33334 10L16.6667 10M16.6667 10L11.6667 5M16.6667 10L11.6667 15"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+
+          <form className="chat-input-form" onSubmit={handleSendMessage}>
+            <div className="chat-input-wrapper">
+              <textarea
+                ref={textareaRef}
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage(e);
+                  }
+                }}
+                placeholder="Mesajını yaz..."
+                maxLength={MAX_MESSAGE_LENGTH}
+                disabled={!connected || sending}
+                className="chat-input"
+                rows={1}
               />
-            </svg>
-          </button>
-        </form>
+            </div>
+            <button
+              ref={sendButtonRef}
+              type="submit"
+              onClick={handleSendMessage}
+              disabled={!newMessage.trim() || sending || !connected}
+              className="chat-send-button"
+              aria-label="Mesaj gönder"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M3.33334 10L16.6667 10M16.6667 10L11.6667 5M16.6667 10L11.6667 15"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </form>
+        </div>
       </div>
     </div>
+    </>
   );
 }
 
 export default Chat;
-
-
