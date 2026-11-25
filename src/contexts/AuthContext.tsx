@@ -1,12 +1,5 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
-import {
-  loginApi,
-  registerApi,
-  getMe,
-  logoutApi,
-  refreshAccess,
-  deleteAccountApi,
-} from '../api/auth';
+import { loginApi, registerApi, getMe, logoutApi, refreshAccess, deleteAccountApi } from '../api/auth';
 import {
   getAccessToken,
   clearAccessToken,
@@ -26,7 +19,12 @@ interface AuthProviderProps {
 /** How often read-only mode retries the server while the device reports being online. */
 export const OFFLINE_SESSION_RETRY_MS = 30_000;
 
-const SIGNED_OUT: AuthState = { user: null, isAuthenticated: false, isLoading: false, isOfflineSession: false };
+const SIGNED_OUT: AuthState = {
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+  isOfflineSession: false,
+};
 
 const signedIn = (user: User): AuthState => {
   saveUserSnapshot(user);
@@ -61,7 +59,8 @@ async function resolveSession(): Promise<AuthState> {
   } catch (error) {
     if (isNetworkError(error)) {
       const snapshot = loadUserSnapshot();
-      if (snapshot) return { user: snapshot, isAuthenticated: true, isLoading: false, isOfflineSession: true };
+      if (snapshot)
+        return { user: snapshot, isAuthenticated: true, isLoading: false, isOfflineSession: true };
       clearAccessToken();
     } else if (isSessionRejection(error)) {
       await clearLocalSession();

@@ -2,7 +2,10 @@ import type { InputHTMLAttributes } from 'react';
 import './FramedInput.css';
 import inputFrame from '../../../assets/inputFrame.svg';
 
-interface FramedInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
+interface FramedInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'value' | 'onChange'
+> {
   type?: 'text' | 'email' | 'password';
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;

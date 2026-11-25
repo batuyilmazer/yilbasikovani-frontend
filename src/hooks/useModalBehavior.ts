@@ -9,7 +9,11 @@ const FOCUSABLE =
  * the page behind does not scroll, and focus returns to the opener on close.
  * The dialog element should carry role="dialog", aria-modal and tabIndex={-1}.
  */
-export function useModalBehavior(open: boolean, onClose: () => void, dialogRef: RefObject<HTMLElement | null>) {
+export function useModalBehavior(
+  open: boolean,
+  onClose: () => void,
+  dialogRef: RefObject<HTMLElement | null>
+) {
   // Keep the latest onClose without re-running the effect (and re-grabbing focus) on every render.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -60,8 +64,6 @@ export function useModalBehavior(open: boolean, onClose: () => void, dialogRef: 
 }
 
 /** Backdrop click handler that ignores clicks which started inside the dialog. */
-export const closeOnBackdropClick =
-  (onClose: () => void) =>
-  (event: React.MouseEvent<HTMLElement>) => {
-    if (event.target === event.currentTarget) onClose();
-  };
+export const closeOnBackdropClick = (onClose: () => void) => (event: React.MouseEvent<HTMLElement>) => {
+  if (event.target === event.currentTarget) onClose();
+};

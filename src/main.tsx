@@ -17,7 +17,7 @@ if ('scrollRestoration' in window.history) {
 // Handle initial page load scroll (address bar issue on mobile)
 const handleInitialScroll = () => {
   if (!isInitialLoad) return;
-  
+
   const scrollToTop = () => {
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
@@ -29,7 +29,7 @@ const handleInitialScroll = () => {
   setTimeout(scrollToTop, 0);
   setTimeout(scrollToTop, 100);
   setTimeout(scrollToTop, 300);
-  
+
   // Re-enable scroll restoration after initial load
   setTimeout(() => {
     if ('scrollRestoration' in window.history) {

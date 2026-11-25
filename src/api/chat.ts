@@ -8,13 +8,8 @@ import type { ChatMessagesResponse } from './types';
  * @param limit Sayfa başına mesaj sayısı (1-100, def: 50)
  * @param offset Atlanacak mesaj sayısı (def: 0)
  */
-export async function getChatMessages(
-  limit: number = 50,
-  offset: number = 0
-): Promise<ChatMessagesResponse> {
-  return apiFetch<ChatMessagesResponse>(
-    `/chat/messages?limit=${limit}&offset=${offset}`
-  );
+export async function getChatMessages(limit: number = 50, offset: number = 0): Promise<ChatMessagesResponse> {
+  return apiFetch<ChatMessagesResponse>(`/chat/messages?limit=${limit}&offset=${offset}`);
 }
 
 /**

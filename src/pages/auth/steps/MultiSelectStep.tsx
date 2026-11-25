@@ -4,7 +4,6 @@ import { onActivationKey } from '../../../utils/a11y';
 import { MULTI_SELECT_COUNT, MULTI_SELECT_OPTIONS } from '../registrationQuestions';
 import './MultiSelectStep.css';
 
-
 // Each row is repeated so it can scroll "infinitely"; scrolling starts at the middle copy.
 const DUPLICATE_COUNT = 27;
 const START_COPY_INDEX = 13;
@@ -38,7 +37,6 @@ const MultiSelectStep = ({
   const selectionCount = selectedOptions.length;
   const isMaxSelected = selectionCount >= MULTI_SELECT_COUNT;
   const scrollRef = useRef<HTMLDivElement>(null);
-
 
   // Initialize scroll position to the middle
   useEffect(() => {
@@ -138,7 +136,10 @@ const MultiSelectStep = ({
 
       <div className="multi-select-card">
         <img
-          src="/images/text_hobilerin.webp" width={1312} height={941} decoding="async"
+          src="/images/text_hobilerin.webp"
+          width={1312}
+          height={941}
+          decoding="async"
           alt="Hobilerin"
           className="register-title-image"
         />
@@ -146,11 +147,7 @@ const MultiSelectStep = ({
           Seçilen: {selectionCount} / {MULTI_SELECT_COUNT}
         </p>
 
-        <div
-          ref={scrollRef}
-          className="multi-select-scroll-wrapper"
-          onScroll={handleScroll}
-        >
+        <div ref={scrollRef} className="multi-select-scroll-wrapper" onScroll={handleScroll}>
           <div className="multi-select-scroll-content">
             {ROWS.map((row, rowIndex) => renderRow(row, rowIndex))}
           </div>
@@ -158,12 +155,7 @@ const MultiSelectStep = ({
       </div>
 
       <div className="register-navigation">
-        <button
-          type="button"
-          className="register-back-btn"
-          onClick={onBack}
-          disabled={isSubmitting}
-        >
+        <button type="button" className="register-back-btn" onClick={onBack} disabled={isSubmitting}>
           &lt; Geri
         </button>
         <FramedButton

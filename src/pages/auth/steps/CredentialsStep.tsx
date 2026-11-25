@@ -43,7 +43,10 @@ const CredentialsStep = ({
   return (
     <>
       <img
-        src="/images/text_hesapolustur.webp" width={1373} height={972} decoding="async"
+        src="/images/text_hesapolustur.webp"
+        width={1373}
+        height={972}
+        decoding="async"
         alt="Hesap Oluştur"
         className="register-title-image"
       />
@@ -77,11 +80,7 @@ const CredentialsStep = ({
           />
         </div>
         <div className="register-kvkk-checkbox">
-          <FramedCheckbox
-            checked={kvkkAccepted}
-            onChange={setKvkkAccepted}
-            disabled={isSubmitting}
-          />
+          <FramedCheckbox checked={kvkkAccepted} onChange={setKvkkAccepted} disabled={isSubmitting} />
           <span className="register-kvkk-text">
             <a href="/kvkk" onClick={handleKvkkLinkClick} className="register-kvkk-link">
               KVKK Aydınlatma Metni
@@ -102,4 +101,3 @@ const CredentialsStep = ({
 };
 
 export default CredentialsStep;
-

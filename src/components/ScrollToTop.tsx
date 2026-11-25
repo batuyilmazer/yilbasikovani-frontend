@@ -11,7 +11,7 @@ export function ScrollToTop() {
   useEffect(() => {
     // For mobile browsers, we need to handle address bar visibility
     // Strategy: Wait a bit for viewport to stabilize, then scroll
-    
+
     const scrollToTop = () => {
       // Immediate scroll
       window.scrollTo(0, 0);
@@ -42,4 +42,3 @@ export function ScrollToTop() {
 
   return null;
 }
-

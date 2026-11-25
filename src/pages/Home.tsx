@@ -57,11 +57,7 @@ function Home() {
   };
 
   if (isLoading || statusLoading) {
-    return (
-      <div style={{ textAlign: 'center', padding: '2rem' }}>
-        Yükleniyor...
-      </div>
-    );
+    return <div style={{ textAlign: 'center', padding: '2rem' }}>Yükleniyor...</div>;
   }
 
   return (
@@ -80,23 +76,33 @@ function Home() {
                 <div className="email-verify-content">
                   <span className="email-verify-icon">🎉</span>
                   <div className="email-verify-text">
-                    <p>Tebrikler! Hediye arkadaşınla eşleşmen için her şey hazır, eşleşmelerden sonra uğramayı unutma!</p>
+                    <p>
+                      Tebrikler! Hediye arkadaşınla eşleşmen için her şey hazır, eşleşmelerden sonra uğramayı
+                      unutma!
+                    </p>
                   </div>
                 </div>
               </div>
             )}
 
             {/* Matched Phase Success Message */}
-            {user && user.emailVerified && status && (status.currentState === 'MATCHED_PHASE' || status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
-              <div className="home-matched-section">
-                <div className="home-matched-emoji">🎁</div>
-                <img 
-                  src="/images/text_biriyleEslestin.webp" width={1104} height={696} decoding="async" 
-                  alt="Biriyle Eşleştin!" 
-                  className="home-matched-image"
-                />
-              </div>
-            )}
+            {user &&
+              user.emailVerified &&
+              status &&
+              (status.currentState === 'MATCHED_PHASE' ||
+                status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
+                <div className="home-matched-section">
+                  <div className="home-matched-emoji">🎁</div>
+                  <img
+                    src="/images/text_biriyleEslestin.webp"
+                    width={1104}
+                    height={696}
+                    decoding="async"
+                    alt="Biriyle Eşleştin!"
+                    className="home-matched-image"
+                  />
+                </div>
+              )}
 
             {/* Email Verification Banner */}
             {user && !user.emailVerified && (
@@ -105,13 +111,17 @@ function Home() {
                   <span className="email-verify-icon">⚠️</span>
                   <div className="email-verify-text">
                     <strong>E-posta adresin doğrulanmadı</strong>
-                    <p>Eşleşebilmek için epostanı doğrula. Epostan doğrulanmadığı takdirde sisteme katılamazsın.</p>
+                    <p>
+                      Eşleşebilmek için epostanı doğrula. Epostan doğrulanmadığı takdirde sisteme
+                      katılamazsın.
+                    </p>
                     <p>Epostası doğrulanmayan hesaplar 30 dakika sonra otomatik olarak silinir.</p>
                   </div>
                 </div>
                 {emailSent ? (
                   <span className="email-verify-success">
-                    ✅ Doğrulama e-postası gönderildi! E-postanın ulaşması birkaç dakika sürebilir. Gelen kutunu kontrol et.
+                    ✅ Doğrulama e-postası gönderildi! E-postanın ulaşması birkaç dakika sürebilir. Gelen
+                    kutunu kontrol et.
                   </span>
                 ) : (
                   <button
@@ -130,11 +140,13 @@ function Home() {
           <div className="home-body-bottom">
             <div className="home-nav-buttons">
               {/* Match Profile Button - Only in MATCHED_PHASE and DELIVERY_AND_CHAT_PHASE */}
-              {user && user.emailVerified && status && (status.currentState === 'MATCHED_PHASE' || status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
-                <FramedButton to="/match-profile">
-                  Arkadaşının Profili
-                </FramedButton>
-              )}
+              {user &&
+                user.emailVerified &&
+                status &&
+                (status.currentState === 'MATCHED_PHASE' ||
+                  status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
+                  <FramedButton to="/match-profile">Arkadaşının Profili</FramedButton>
+                )}
               <p className="home-profile-text">
                 <Link to="/profile">Kendi Profilin</Link>
               </p>
@@ -142,7 +154,12 @@ function Home() {
 
             {/* Scroll Indicator */}
             <button type="button" className="home-scroll-indicator" onClick={scrollToShowcase}>
-              <span>Aşağı Kaydır <span className="scroll-arrow" aria-hidden="true">↓</span></span>
+              <span>
+                Aşağı Kaydır{' '}
+                <span className="scroll-arrow" aria-hidden="true">
+                  ↓
+                </span>
+              </span>
             </button>
           </div>
         </div>
@@ -163,8 +180,17 @@ function Home() {
 
       {/* Footer */}
       <footer id="home-footer">
-        <img src="/images/imageItuacm.webp" width={1069} height={593} loading="lazy" decoding="async" alt="ITU ACM" />
-        <p>Coded by ITU ACM Student Chapter, with <em>la passion</em></p>
+        <img
+          src="/images/imageItuacm.webp"
+          width={1069}
+          height={593}
+          loading="lazy"
+          decoding="async"
+          alt="ITU ACM"
+        />
+        <p>
+          Coded by ITU ACM Student Chapter, with <em>la passion</em>
+        </p>
       </footer>
     </>
   );

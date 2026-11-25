@@ -79,6 +79,7 @@ Kayıt süreci 4 adımdan oluşur:
 ```
 
 **matchSignature Yapısı:**
+
 - İlk 5 karakter: Multi-select hobi cevapları (alfabetik sıralı, A-Z ve a-z)
 - Sonraki 10 karakter: Single-choice soru cevapları (1-4 arası)
 - Son 5 karakter: Rezerve (şu an '0' ile dolu)
@@ -115,9 +116,10 @@ Tüm Katılımcılar
 ```
 
 **Skor Hesaplama:**
+
 ```typescript
 // Ağırlıklar: İlk 3 soru daha önemli (3 puan), diğerleri 1 puan
-WEIGHTS = [3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1]
+WEIGHTS = [3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1];
 
 // İki signature karşılaştırılır
 // Farklı karakterler için ağırlık eklenir
@@ -206,13 +208,13 @@ Bağlantı Akışı:
 
 **Backend hata kodları (frontend'de karşılananlar):**
 
-| Kod | Status | Kullanıcıya gösterilen mesaj |
-|-----|--------|------------------------------|
-| `INVALID_CREDENTIALS` | 401 | E-posta veya şifre hatalı |
-| `EMAIL_IN_USE` | 409 | Bu e-posta zaten kullanılıyor |
-| `VALIDATION_ERROR` | 400 | Zod'dan gelen alan bazlı mesajlar |
-| `FORBIDDEN` | 403 | Kayıtlar şu anda kapalı |
-| `UNAUTHORIZED` | 401 | Oturum süreniz doldu / token geçersiz |
+| Kod                   | Status | Kullanıcıya gösterilen mesaj          |
+| --------------------- | ------ | ------------------------------------- |
+| `INVALID_CREDENTIALS` | 401    | E-posta veya şifre hatalı             |
+| `EMAIL_IN_USE`        | 409    | Bu e-posta zaten kullanılıyor         |
+| `VALIDATION_ERROR`    | 400    | Zod'dan gelen alan bazlı mesajlar     |
+| `FORBIDDEN`           | 403    | Kayıtlar şu anda kapalı               |
+| `UNAUTHORIZED`        | 401    | Oturum süreniz doldu / token geçersiz |
 
 ### 📧 E-posta Doğrulama
 
@@ -280,17 +282,18 @@ Ana sayfada e-posta doğrulanmamış kullanıcılar için uyarı banner'ı göst
 
 ### ⚙️ Faz Kısıtlamaları
 
-| Özellik | REGISTRATION_OPEN | REGISTRATION_CLOSED | MATCHED_PHASE | DELIVERY_AND_CHAT |
-|---------|:-----------------:|:-------------------:|:-------------:|:-----------------:|
-| Kayıt | ✅ | ❌ | ❌ | ❌ |
-| Giriş | ✅ | ✅ | ✅ | ✅ |
-| Eşleşme Görme | ❌ | ❌ | ✅ | ✅ |
-| Keşif Soruları | ❌ | ❌ | ✅ | ✅ |
-| Chat | ❌ | ❌ | ❌ | ✅ |
+| Özellik        | REGISTRATION_OPEN | REGISTRATION_CLOSED | MATCHED_PHASE | DELIVERY_AND_CHAT |
+| -------------- | :---------------: | :-----------------: | :-----------: | :---------------: |
+| Kayıt          |        ✅         |         ❌          |      ❌       |        ❌         |
+| Giriş          |        ✅         |         ✅          |      ✅       |        ✅         |
+| Eşleşme Görme  |        ❌         |         ❌          |      ✅       |        ✅         |
+| Keşif Soruları |        ❌         |         ❌          |      ✅       |        ✅         |
+| Chat           |        ❌         |         ❌          |      ❌       |        ✅         |
 
 ### 📊 Durum ve Geri Sayım Sistemi
 
 Ana sayfada kullanıcılar:
+
 - Mevcut uygulama fazını görebilir
 - Sonraki faz için geri sayım görebilir (gün, saat, dakika, saniye)
 - Faz geçişlerini takip edebilir
@@ -310,19 +313,19 @@ Uygulama `vite-plugin-pwa` (Workbox) ile kurulabilir bir PWA'dır. Yapılandırm
 
 ## 🛠 Teknolojiler
 
-| Kategori | Teknoloji | Versiyon |
-|----------|-----------|----------|
-| Build Tool | [Vite](https://vitejs.dev/) | 7.2.4 |
-| Framework | [React](https://react.dev/) | 19.2.0 |
-| Dil | TypeScript | 5.9.x |
-| Routing | React Router DOM | 7.9.6 |
-| Stil | Tailwind CSS | 3.4.x |
-| Markdown | react-markdown | 10.1.0 |
-| Optimizasyon | React Compiler | 1.0.0 |
-| Linting | ESLint | 9.x |
-| Paket Yönetimi | npm | - |
-| Konteyner | Docker | - |
-| Web Server | Nginx | - |
+| Kategori       | Teknoloji                   | Versiyon |
+| -------------- | --------------------------- | -------- |
+| Build Tool     | [Vite](https://vitejs.dev/) | 7.2.4    |
+| Framework      | [React](https://react.dev/) | 19.2.0   |
+| Dil            | TypeScript                  | 5.9.x    |
+| Routing        | React Router DOM            | 7.9.6    |
+| Stil           | Tailwind CSS                | 3.4.x    |
+| Markdown       | react-markdown              | 10.1.0   |
+| Optimizasyon   | React Compiler              | 1.0.0    |
+| Linting        | ESLint                      | 9.x      |
+| Paket Yönetimi | npm                         | -        |
+| Konteyner      | Docker                      | -        |
+| Web Server     | Nginx                       | -        |
 
 ---
 
@@ -428,9 +431,9 @@ src/
 
 ### Environment Değişkenleri
 
-| Değişken | Varsayılan | Açıklama |
-|----------|------------|----------|
-| `VITE_API_BASE_URL` | `/api` | Backend API base URL |
+| Değişken            | Varsayılan | Açıklama             |
+| ------------------- | ---------- | -------------------- |
+| `VITE_API_BASE_URL` | `/api`     | Backend API base URL |
 
 ### Vite Proxy Yapılandırması
 
@@ -451,21 +454,21 @@ proxy: {
 
 ## 📜 NPM Script'leri
 
-| Script | Açıklama |
-|--------|----------|
-| `npm run dev` | Development sunucusunu başlatır (HMR aktif) |
-| `npm run build` | Production build oluşturur |
-| `npm run preview` | Production build'i önizler |
-| `npm run assets` | `design/` altındaki orijinal görsel/fontlardan `public/` için WebP/WOFF2 ve PWA maskable ikonunu üretir (çıktılar commit'lenir) |
-| `npm run lint` | ESLint ile kod kalitesi kontrolü (type-aware + jsx-a11y) |
-| `npm test` | Vitest unit testlerini bir kez çalıştırır |
-| `npm run test:watch` | Vitest'i izleme modunda çalıştırır |
-| `npm run test:coverage` | Testleri coverage raporu ile çalıştırır (`coverage/`) |
-| `npm run clean` | Build çıktılarını temizler |
-| `npm run clean:all` | Tüm bağımlılıkları ve build çıktılarını temizler |
-| `npm run clean:docker` | Docker container ve image'ları temizler |
-| `npm run clean:docker:all` | Docker volume'lar dahil tüm Docker kaynaklarını temizler |
-| `npm run clean:full` | Build ve Docker temizliği birlikte |
+| Script                     | Açıklama                                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`              | Development sunucusunu başlatır (HMR aktif)                                                                                     |
+| `npm run build`            | Production build oluşturur                                                                                                      |
+| `npm run preview`          | Production build'i önizler                                                                                                      |
+| `npm run assets`           | `design/` altındaki orijinal görsel/fontlardan `public/` için WebP/WOFF2 ve PWA maskable ikonunu üretir (çıktılar commit'lenir) |
+| `npm run lint`             | ESLint ile kod kalitesi kontrolü (type-aware + jsx-a11y)                                                                        |
+| `npm test`                 | Vitest unit testlerini bir kez çalıştırır                                                                                       |
+| `npm run test:watch`       | Vitest'i izleme modunda çalıştırır                                                                                              |
+| `npm run test:coverage`    | Testleri coverage raporu ile çalıştırır (`coverage/`)                                                                           |
+| `npm run clean`            | Build çıktılarını temizler                                                                                                      |
+| `npm run clean:all`        | Tüm bağımlılıkları ve build çıktılarını temizler                                                                                |
+| `npm run clean:docker`     | Docker container ve image'ları temizler                                                                                         |
+| `npm run clean:docker:all` | Docker volume'lar dahil tüm Docker kaynaklarını temizler                                                                        |
+| `npm run clean:full`       | Build ve Docker temizliği birlikte                                                                                              |
 
 ---
 
@@ -508,26 +511,26 @@ Uygulama JWT tabanlı authentication kullanır:
 
 ### API Endpoints
 
-| Endpoint | Method | Açıklama |
-|----------|--------|----------|
-| `/auth/login` | POST | Kullanıcı girişi |
-| `/auth/register` | POST | Yeni kullanıcı kaydı |
-| `/auth/refresh` | POST | Access token yenileme |
-| `/auth/logout` | POST | Oturum kapatma |
-| `/auth/logout-all` | POST | Tüm cihazlardan çıkış |
-| `/auth/2fa` | POST | E-posta doğrulama isteği |
-| `/auth/verify-email` | POST | E-posta doğrulama (token ile) |
-| `/me` | GET | Mevcut kullanıcı bilgisi |
-| `/me` | DELETE | Hesap silme (sadece REGISTRATION_OPEN fazında) |
-| `/status` | GET | Uygulama durumu ve faz bilgisi |
-| `/match` | GET | Eşleşme bilgisi (partner + uyumluluk) |
-| `/match/report` | POST | Şikayet oluşturma |
-| `/questions` | GET | Keşif sorularını listele |
-| `/questions/answer` | POST | Soruya cevap ver |
-| `/questions/my-answers` | GET | Kendi cevaplarını getir |
-| `/questions/partner-answers` | GET | Partner'ın cevaplarını getir |
-| `/status/statistics` | GET | Uygulama istatistikleri (henüz UI'da kullanılmıyor) |
-| `/chat/messages` | GET | Chat geçmişi (henüz frontend'de yok) |
+| Endpoint                     | Method | Açıklama                                            |
+| ---------------------------- | ------ | --------------------------------------------------- |
+| `/auth/login`                | POST   | Kullanıcı girişi                                    |
+| `/auth/register`             | POST   | Yeni kullanıcı kaydı                                |
+| `/auth/refresh`              | POST   | Access token yenileme                               |
+| `/auth/logout`               | POST   | Oturum kapatma                                      |
+| `/auth/logout-all`           | POST   | Tüm cihazlardan çıkış                               |
+| `/auth/2fa`                  | POST   | E-posta doğrulama isteği                            |
+| `/auth/verify-email`         | POST   | E-posta doğrulama (token ile)                       |
+| `/me`                        | GET    | Mevcut kullanıcı bilgisi                            |
+| `/me`                        | DELETE | Hesap silme (sadece REGISTRATION_OPEN fazında)      |
+| `/status`                    | GET    | Uygulama durumu ve faz bilgisi                      |
+| `/match`                     | GET    | Eşleşme bilgisi (partner + uyumluluk)               |
+| `/match/report`              | POST   | Şikayet oluşturma                                   |
+| `/questions`                 | GET    | Keşif sorularını listele                            |
+| `/questions/answer`          | POST   | Soruya cevap ver                                    |
+| `/questions/my-answers`      | GET    | Kendi cevaplarını getir                             |
+| `/questions/partner-answers` | GET    | Partner'ın cevaplarını getir                        |
+| `/status/statistics`         | GET    | Uygulama istatistikleri (henüz UI'da kullanılmıyor) |
+| `/chat/messages`             | GET    | Chat geçmişi (henüz frontend'de yok)                |
 
 ### Automatic Token Refresh
 
@@ -566,16 +569,16 @@ Tam liste için `src/api/types.ts` dosyasına bakınız.
 
 ## 🛡️ Route Koruması
 
-| Route | Erişim | Açıklama |
-|-------|--------|----------|
-| `/` | 🌐 Public | Landing sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
-| `/home` | 🔒 Korumalı | Ana sayfa, giriş gerektirir |
-| `/profile` | 🔒 Korumalı | Profil sayfası, giriş gerektirir |
-| `/match-profile` | 🔒 Korumalı | Eşleşme profili sayfası, giriş gerektirir |
-| `/discovery-questions` | 🔒 Korumalı | Keşif soruları sayfası, giriş gerektirir |
-| `/auth/login` | 🌐 Public | Giriş sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
-| `/auth/register` | 🌐 Public | Kayıt sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
-| `/auth/verify-email` | 🌐 Public | E-posta doğrulama sayfası, token ile erişilir |
+| Route                  | Erişim      | Açıklama                                                           |
+| ---------------------- | ----------- | ------------------------------------------------------------------ |
+| `/`                    | 🌐 Public   | Landing sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir |
+| `/home`                | 🔒 Korumalı | Ana sayfa, giriş gerektirir                                        |
+| `/profile`             | 🔒 Korumalı | Profil sayfası, giriş gerektirir                                   |
+| `/match-profile`       | 🔒 Korumalı | Eşleşme profili sayfası, giriş gerektirir                          |
+| `/discovery-questions` | 🔒 Korumalı | Keşif soruları sayfası, giriş gerektirir                           |
+| `/auth/login`          | 🌐 Public   | Giriş sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir   |
+| `/auth/register`       | 🌐 Public   | Kayıt sayfası, giriş yapmış kullanıcılar `/home`'a yönlendirilir   |
+| `/auth/verify-email`   | 🌐 Public   | E-posta doğrulama sayfası, token ile erişilir                      |
 
 Giriş yapmış kullanıcılar auth sayfalarına yönlendirilmez, otomatik olarak ana sayfaya gider.
 
@@ -586,29 +589,38 @@ Giriş yapmış kullanıcılar auth sayfalarına yönlendirilmez, otomatik olara
 Proje özel tasarımlı UI bileşenleri kullanır:
 
 ### FramedButton
+
 Çerçeveli buton bileşeni. Link veya buton olarak kullanılabilir.
 
 ### FramedInput
+
 Çerçeveli input bileşeni. Form input'ları için kullanılır.
 
 ### FramedOption
+
 Çerçeveli seçenek bileşeni. Tek seçim soruları için kullanılır.
 
 ### FramedSelect
+
 Çerçeveli select bileşeni. Dropdown seçimler için kullanılır.
 
 ### FramedCheckbox
+
 Çerçeveli checkbox bileşeni. Çoklu seçimler için kullanılır.
 
 ### Modal
+
 Yeniden kullanılabilir modal/dialog bileşeni. Özellikler:
+
 - Backdrop tıklama ile kapatma
 - Body scroll kilitleme
 - Başlık ve kapatma butonu
 - Esnek içerik alanı
 
 ### Countdown
+
 Faz geçişleri için geri sayım bileşeni:
+
 - Dinamik format (gün varsa gün/saat/dk, yoksa saat/dk/sn)
 - Faza göre farklı başlık resimleri
 - Skeleton loading durumu
@@ -635,6 +647,7 @@ Faz geçişleri için geri sayım bileşeni:
 #### 1. Eşleşme Profili Sayfası (`/match-profile`)
 
 Eşleşilen katılımcının profilini gösteren sayfa:
+
 - Partner'ın adı ve soyadı görüntülenir
 - **Uyumluluk (Blend) Gösterimi**: Eşleşme algoritmasına göre hesaplanan uyumluluk yüzdesi progress bar ile gösterilir
 - Keşif Sorularına yönlendirme butonu
@@ -677,6 +690,7 @@ Eşleşilen katılımcılarla soru-cevap etkileşimi:
 ```
 
 **Özellikler:**
+
 - Karşılıklılık prensibi: Bir sorunun cevabını görmek için sen de o soruya cevap vermelisin
 - Modal ile soru seçme ve cevaplama
 - Hangi soruların cevaplanıp cevaplanmadığı takibi
@@ -685,6 +699,7 @@ Eşleşilen katılımcılarla soru-cevap etkileşimi:
 #### 3. Hesap Silme Özelliği
 
 `REGISTRATION_OPEN` fazında kullanıcılar hesaplarını silebilir:
+
 - Profil sayfasında hesap silme linki
 - Modal ile onay sistemi
 - "Hesabımı Silmek İstiyorum" yazarak onay (Türkçe karakter normalizasyonu destekli)
@@ -693,6 +708,7 @@ Eşleşilen katılımcılarla soru-cevap etkileşimi:
 #### 4. Geri Sayım Bileşeni (Countdown)
 
 Ana sayfada sonraki faz için geri sayım:
+
 - Gün > 0 ise: `GG gün HH saat MM dk` formatı
 - Gün = 0 ise: `HH saat MM dk SS sn` formatı (saniye dahil)
 - Faza göre dinamik başlık resmi
@@ -701,6 +717,7 @@ Ana sayfada sonraki faz için geri sayım:
 #### 5. Modal Bileşeni
 
 Yeniden kullanılabilir modal component:
+
 - Backdrop tıklama ile kapatma
 - Scroll kilitleme (body overflow hidden)
 - Başlık ve kapatma butonu
@@ -709,15 +726,18 @@ Yeniden kullanılabilir modal component:
 #### 6. API Layer Güncellemeleri
 
 **match.ts:**
+
 - `getMatchInfo()`: Eşleşme bilgisi ve uyumluluk yüzdesi
 
 **questions.ts:**
+
 - `getQuestions()`: Tüm keşif sorularını listele
 - `getMyAnswers()`: Kullanıcının cevaplarını getir
 - `getPartnerAnswers()`: Partner'ın cevaplarını getir (karşılıklılık prensibi)
 - `answerQuestion()`: Soruya cevap ver
 
 **types.ts güncellemeleri:**
+
 - `MatchedParticipant` interface
 - `MatchInfoResponse` (blend dahil)
 - `DiscoveryQuestion` interface
@@ -731,6 +751,7 @@ Yeniden kullanılabilir modal component:
 #### 8. Ana Sayfa (Home) Geliştirmeleri
 
 **Showcase Bölümü:**
+
 - Ana sayfada markdown içerikli showcase bölümü eklendi
 - Üç ana bölüm: "Nedir?", "Nasıl Çalışır?", "Öne Çıkan Özellikler"
 - İçerikler `contents/` klasöründen Markdown formatında yüklenir
@@ -738,28 +759,33 @@ Yeniden kullanılabilir modal component:
 - Responsive tasarım ve özel stil düzenlemeleri
 
 **Scroll Indicator:**
+
 - Ana sayfada aşağı kaydırma göstergesi
 - Tıklanabilir, showcase bölümüne smooth scroll yapar
 - Kullanıcı deneyimini iyileştirmek için eklenmiştir
 
 **Faz Bazlı Başarı Mesajları:**
+
 - **REGISTRATION_OPEN fazı**: E-posta doğrulanmış kullanıcılar için tebrik mesajı
 - **MATCHED_PHASE fazı**: Eşleşme başarı mesajı ve görsel
 - Faz durumuna göre dinamik içerik gösterimi
 
 **E-posta Doğrulama Banner'ı:**
+
 - E-posta doğrulanmamış kullanıcılar için uyarı banner'ı
 - Doğrulama e-postası tekrar gönderme özelliği
 - 30 dakika sonra otomatik silinme uyarısı
 - Başarı/hata mesajları ile kullanıcı geri bildirimi
 
 **Footer:**
+
 - ITU ACM branding ile footer bölümü
 - Tüm sayfalarda tutarlı görünüm
 
 #### 9. Landing Sayfası
 
 Public landing sayfası (`/`) özellikleri:
+
 - Showcase içeriği (Home sayfası ile aynı)
 - Scroll indicator
 - Giriş yapmış kullanıcılar otomatik olarak `/home`'a yönlendirilir
@@ -768,10 +794,12 @@ Public landing sayfası (`/`) özellikleri:
 #### 10. Status API Geliştirmeleri
 
 **status.ts:**
+
 - `getStatus()`: Uygulama durumu ve faz bilgisi
 - `getNextPhaseInfo()`: Sonraki faz ve hedef tarih hesaplama
 
 **Faz Geçiş Mantığı:**
+
 - `REGISTRATION_OPEN` → `REGISTRATION_CLOSED` (registrationDeadline)
 - `REGISTRATION_CLOSED` → `MATCHED_PHASE` (matchingDate)
 - `MATCHED_PHASE` → `DELIVERY_AND_CHAT_PHASE` (revealDate)
@@ -780,16 +808,19 @@ Public landing sayfası (`/`) özellikleri:
 #### 11. UI/UX İyileştirmeleri
 
 **Ana Sayfa Navigasyon:**
+
 - Faz durumuna göre dinamik buton gösterimi
 - `MATCHED_PHASE` fazında "Arkadaşının Profili" butonu
 - Her zaman "Kendi Profilin" linki
 
 **Loading States:**
+
 - Tüm sayfalarda tutarlı loading göstergeleri
 - Skeleton loading (Countdown bileşeninde)
 - Error state yönetimi
 
 **Responsive Design:**
+
 - Tüm sayfalar mobil uyumlu
 - Showcase içeriği responsive
 - Modal bileşenleri mobilde optimize edilmiş
@@ -805,6 +836,7 @@ Public landing sayfası (`/`) özellikleri:
 `DELIVERY_AND_CHAT_PHASE` fazında eşleşilen katılımcılarla gerçek zamanlı mesajlaşma.
 
 **Gereksinimler:**
+
 - Socket.IO client kurulumu (`socket.io-client` paketi)
 - Chat sayfası/komponenti oluşturulması
 - WebSocket bağlantı yönetimi
@@ -813,6 +845,7 @@ Public landing sayfası (`/`) özellikleri:
 - Bağlantı durumu gösterimi (online/offline)
 
 **Backend Hazır Eventler:**
+
 ```typescript
 // Bağlantı
 const socket = io("http://localhost:3000", {
@@ -834,6 +867,7 @@ socket.on("error", (error) => { ... });
 **Durum:** Backend hazır, frontend sayfası yok
 
 **Gereksinimler:**
+
 - Şifre sıfırlama isteği sayfası (email girişi)
 - Yeni şifre belirleme sayfası (token ile erişim)
 - `POST /auth/2fa` (scope: reset-password)
@@ -844,6 +878,7 @@ socket.on("error", (error) => { ... });
 **Durum:** Backend endpoint'i hazır (`GET /status/statistics`), frontend'de istemci fonksiyonu ve UI yok. (Kullanılmayan `getStatistics()` ve tipleri refactor2601 Faz 0'da kaldırıldı; gerektiğinde git geçmişinden geri alınabilir.)
 
 **Potansiyel Kullanım:**
+
 - Admin paneli için istatistik sayfası
 - Kullanıcılara gösterilecek genel istatistikler
 - Dashboard görünümü
@@ -863,6 +898,7 @@ POST /match/report
 ```
 
 **Gereksinimler:**
+
 - MatchProfile veya Chat sayfasında şikayet butonu
 - Şikayet formu (scope seçimi + açıklama)
 - Şikayet onay mesajı
@@ -872,6 +908,7 @@ POST /match/report
 **Durum:** Backend template'i var, frontend yok
 
 Backend'de `email-change.hbs` template'i mevcut, ancak:
+
 - Email değişikliği için API endpoint'i
 - Profil sayfasında email değişikliği formu
 - Email doğrulama akışı
@@ -881,7 +918,7 @@ Backend'de `email-change.hbs` template'i mevcut, ancak:
 **Durum:** API mevcut, UI yok
 
 ```typescript
-POST /auth/logout-all
+POST / auth / logout - all;
 ```
 
 Profil sayfasında veya güvenlik ayarlarında "Tüm Cihazlardan Çıkış Yap" butonu eklenebilir.
@@ -893,16 +930,17 @@ Profil sayfasında veya güvenlik ayarlarında "Tüm Cihazlardan Çıkış Yap" 
 ```typescript
 sessions: [
   {
-    userAgent: "Mozilla/5.0...",
-    ip: "192.168.1.1",
-    deviceId: "device-uuid",
-    createdAt: "...",
-    expiresAt: "..."
-  }
-]
+    userAgent: 'Mozilla/5.0...',
+    ip: '192.168.1.1',
+    deviceId: 'device-uuid',
+    createdAt: '...',
+    expiresAt: '...',
+  },
+];
 ```
 
 **Potansiyel Özellikler:**
+
 - Aktif oturumları görüntüleme
 - Belirli bir oturumu sonlandırma
 - Son giriş bilgileri
@@ -911,15 +949,15 @@ sessions: [
 
 ## 📋 Öncelik Sıralaması
 
-| Öncelik | Özellik | Zorluk | Bağımlılık |
-|---------|---------|--------|------------|
-| 🔴 Yüksek | Chat Sistemi | Orta-Yüksek | Socket.IO client |
-| 🟠 Orta | Şikayet Sistemi | Düşük | - |
-| 🟠 Orta | Şifre Sıfırlama | Düşük | - |
-| 🟡 Düşük | Tüm Cihazlardan Çıkış | Düşük | - |
-| 🟡 Düşük | Session Yönetimi | Düşük | - |
-| ⚪ Gelecek | Email Değişikliği | Orta | Backend endpoint |
-| ⚪ Gelecek | İstatistik Görüntüleme | Orta | Backend endpoint |
+| Öncelik    | Özellik                | Zorluk      | Bağımlılık       |
+| ---------- | ---------------------- | ----------- | ---------------- |
+| 🔴 Yüksek  | Chat Sistemi           | Orta-Yüksek | Socket.IO client |
+| 🟠 Orta    | Şikayet Sistemi        | Düşük       | -                |
+| 🟠 Orta    | Şifre Sıfırlama        | Düşük       | -                |
+| 🟡 Düşük   | Tüm Cihazlardan Çıkış  | Düşük       | -                |
+| 🟡 Düşük   | Session Yönetimi       | Düşük       | -                |
+| ⚪ Gelecek | Email Değişikliği      | Orta        | Backend endpoint |
+| ⚪ Gelecek | İstatistik Görüntüleme | Orta        | Backend endpoint |
 
 ---
 

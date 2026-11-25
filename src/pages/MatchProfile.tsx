@@ -26,10 +26,7 @@ function MatchProfile() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [matchInfo, appStatus] = await Promise.all([
-          getMatchInfo(),
-          getStatus(),
-        ]);
+        const [matchInfo, appStatus] = await Promise.all([getMatchInfo(), getStatus()]);
         setMatchedParticipant(matchInfo.matchedParticipant);
         setBlend(matchInfo.blend);
         setStatus(appStatus);
@@ -72,31 +69,40 @@ function MatchProfile() {
       {matchedParticipant && (
         <div className="match-profile-body">
           <div className="match-profile-content">
-            <img 
-              src="/images/text_matchininIsmi.webp" width={2796} height={480} decoding="async" 
-              alt="İsim" 
+            <img
+              src="/images/text_matchininIsmi.webp"
+              width={2796}
+              height={480}
+              decoding="async"
+              alt="İsim"
               className="match-profile-label"
             />
             <p className="match-profile-name">
               {matchedParticipant.firstName} {matchedParticipant.lastName}
             </p>
-            
-            <img 
-              src="/images/text_matchininKampusu.webp" width={2796} height={525} decoding="async" 
-              alt="Kampüs" 
+
+            <img
+              src="/images/text_matchininKampusu.webp"
+              width={2796}
+              height={525}
+              decoding="async"
+              alt="Kampüs"
               className="match-profile-label"
             />
-            <img 
+            <img
               {...getCampusImage(matchedParticipant.campus)}
-              decoding="async" 
-              alt={matchedParticipant.campus} 
+              decoding="async"
+              alt={matchedParticipant.campus}
               className="match-profile-campus"
             />
-            
+
             <div className="match-profile-blend">
-              <img 
-                src="/images/text_blendSkorunuz.webp" width={2796} height={443} decoding="async" 
-                alt="Blend Skorunuz" 
+              <img
+                src="/images/text_blendSkorunuz.webp"
+                width={2796}
+                height={443}
+                decoding="async"
+                alt="Blend Skorunuz"
                 className="match-profile-blend-label"
               />
               <span className="match-profile-blend-value">
@@ -105,7 +111,7 @@ function MatchProfile() {
               </span>
             </div>
           </div>
-          
+
           <div className="match-profile-buttons">
             {/* Chat Button - Only in DELIVERY_AND_CHAT_PHASE, primary variant, shown first */}
             {status && status.currentState === 'DELIVERY_AND_CHAT_PHASE' && (
@@ -113,7 +119,7 @@ function MatchProfile() {
                 Mesajlaş
               </FramedButton>
             )}
-            
+
             {/* Discovery Questions Button */}
             {status && status.currentState === 'DELIVERY_AND_CHAT_PHASE' ? (
               // In DELIVERY_AND_CHAT_PHASE: Discovery Questions is secondary
@@ -134,4 +140,3 @@ function MatchProfile() {
 }
 
 export default MatchProfile;
-

@@ -96,8 +96,8 @@ const ResetPassword = () => {
           <div className="reset-password-icon error">?</div>
           <h1 className="reset-password-title error">Geçersiz Link</h1>
           <p className="reset-password-message">
-            Şifre sıfırlama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak
-            kopyaladığınızdan emin olun.
+            Şifre sıfırlama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak kopyaladığınızdan
+            emin olun.
           </p>
           <div className="reset-password-actions">
             <FramedButton onClick={handleGoForgotPassword} className="reset-password-btn">
@@ -117,7 +117,14 @@ const ResetPassword = () => {
       <div className="reset-password-card">
         {status === 'form' && (
           <>
-            <img id="reset-password-title" src="/images/text_yeniSifreBelirle.webp" width={1440} height={791} decoding="async" alt="Yeni Şifre Belirle" />
+            <img
+              id="reset-password-title"
+              src="/images/text_yeniSifreBelirle.webp"
+              width={1440}
+              height={791}
+              decoding="async"
+              alt="Yeni Şifre Belirle"
+            />
             <p className="reset-password-description">
               Yeni şifreni belirle. Şifren en az 8 karakter olmalıdır.
             </p>
@@ -178,9 +185,7 @@ const ResetPassword = () => {
             <p className="reset-password-message">
               Şifren başarıyla güncellendi. Yeni şifrenle giriş yapabilirsin.
             </p>
-            <p className="reset-password-note">
-              Giriş sayfasına yönlendiriliyorsun...
-            </p>
+            <p className="reset-password-note">Giriş sayfasına yönlendiriliyorsun...</p>
             <FramedButton onClick={handleGoLogin} className="reset-password-btn">
               Giriş Sayfasına Git
             </FramedButton>
@@ -211,4 +216,3 @@ const ResetPassword = () => {
 };
 
 export default ResetPassword;
-

@@ -27,14 +27,17 @@ const Landing = () => {
 
         {/* Auth Buttons */}
         <div id="landing-auth-buttons">
-          <FramedButton to="/auth/register">
-            Hediyeleşmeye Katıl!
-          </FramedButton>
+          <FramedButton to="/auth/register">Hediyeleşmeye Katıl!</FramedButton>
           <p id="login-text">
             Zaten daha önce hesap açtın mı? <Link to="/auth/login">Giriş Yap</Link>
           </p>
           <button type="button" id="scroll-indicator" onClick={scrollToShowcase}>
-            <span>Aşağı Kaydır <span className="scroll-arrow" aria-hidden="true">↓</span></span>
+            <span>
+              Aşağı Kaydır{' '}
+              <span className="scroll-arrow" aria-hidden="true">
+                ↓
+              </span>
+            </span>
           </button>
         </div>
       </div>
@@ -51,12 +54,20 @@ const Landing = () => {
 
       {/* Footer */}
       <footer id="landing-footer">
-        <img src="/images/imageItuacm.webp" width={1069} height={593} loading="lazy" decoding="async" alt="ITU ACM" />
-        <p>Coded by ITU ACM, with <em>la passion</em></p>
+        <img
+          src="/images/imageItuacm.webp"
+          width={1069}
+          height={593}
+          loading="lazy"
+          decoding="async"
+          alt="ITU ACM"
+        />
+        <p>
+          Coded by ITU ACM, with <em>la passion</em>
+        </p>
       </footer>
     </>
   );
 };
 
 export default Landing;
-

@@ -35,7 +35,7 @@ const pwa = VitePWA({
     id: '/',
     name: 'Yılbaşı Kovanı - İTÜ Gizli Hediyeleşme',
     short_name: 'Yılbaşı Kovanı',
-    description: 'ITU ACM tarafından İTÜ\'lülere özel gizli hediyeleşme platformu.',
+    description: "ITU ACM tarafından İTÜ'lülere özel gizli hediyeleşme platformu.",
     lang: 'tr',
     dir: 'ltr',
     start_url: '/',
@@ -80,7 +80,9 @@ const pwa = VitePWA({
         urlPattern: ({ request, url }) =>
           request.method === 'GET' &&
           request.mode !== 'navigate' &&
-          /\/(match|questions|questions\/my-answers|questions\/partner-answers|chat\/messages)$/.test(url.pathname),
+          /\/(match|questions|questions\/my-answers|questions\/partner-answers|chat\/messages)$/.test(
+            url.pathname
+          ),
         handler: 'NetworkFirst',
         options: {
           cacheName: API_PERSONAL_CACHE,

@@ -116,8 +116,8 @@ const VerifyEmail = () => {
             <div className="verify-email-icon error">?</div>
             <h1 className="verify-email-title error">Geçersiz Link</h1>
             <p className="verify-email-message">
-              Doğrulama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak
-              kopyaladığınızdan emin olun.
+              Doğrulama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak kopyaladığınızdan emin
+              olun.
             </p>
             <FramedButton onClick={handleGoHome} className="verify-email-btn">
               Ana Sayfaya Git
@@ -130,4 +130,3 @@ const VerifyEmail = () => {
 };
 
 export default VerifyEmail;
-

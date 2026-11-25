@@ -77,7 +77,7 @@ export function InstallPrompt() {
     <div className="pwa-toast" role="dialog" aria-label="Uygulamayı yükle">
       <p className="pwa-toast__text">
         {installEvent
-          ? 'Yılbaşı Kovanı\'nı ana ekranına ekle, eşleşmene tek dokunuşla ulaş.'
+          ? "Yılbaşı Kovanı'nı ana ekranına ekle, eşleşmene tek dokunuşla ulaş."
           : 'Ana ekrana eklemek için Paylaş menüsünden "Ana Ekrana Ekle"yi seç.'}
       </p>
       <div className="pwa-toast__actions">

@@ -80,7 +80,11 @@ async function requestNewAccessToken(): Promise<boolean> {
 
   if (!response.ok) {
     clearAccessToken();
-    const error = new ApiException(response.status, 'REFRESH_FAILED', getDefaultErrorMessage(response.status));
+    const error = new ApiException(
+      response.status,
+      'REFRESH_FAILED',
+      getDefaultErrorMessage(response.status)
+    );
     if (!isSessionRejection(error)) throw error;
     // The server ended the session: remove everything stored for this user.
     clearUserSnapshot();
@@ -113,10 +117,7 @@ interface FetchOptions extends Omit<RequestInit, 'body'> {
   skipRefresh?: boolean;
 }
 
-export async function apiFetch<T>(
-  endpoint: string,
-  options: FetchOptions = {}
-): Promise<T> {
+export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { body, skipAuth = false, skipRefresh = false, ...init } = options;
 
   const headers: HeadersInit = {
@@ -201,4 +202,3 @@ function getDefaultErrorMessage(status: number): string {
       return 'Bir hata oluştu.';
   }
 }
-

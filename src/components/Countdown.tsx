@@ -76,7 +76,7 @@ function Countdown() {
 
   const getNextPhaseImage = (phase: AppState | null) => {
     if (!phase) return null;
-    
+
     switch (phase) {
       case 'REGISTRATION_CLOSED':
       case 'MATCHED_PHASE':
@@ -117,11 +117,7 @@ function Countdown() {
   const renderCountdownValue = () => {
     // Süre dolduysa mesaj göster
     if (!countdownValues) {
-      return (
-        <div className="countdown-expired">
-          {countdownText}
-        </div>
-      );
+      return <div className="countdown-expired">{countdownText}</div>;
     }
 
     const { days, hours, minutes, seconds } = countdownValues;
@@ -131,21 +127,15 @@ function Countdown() {
       return (
         <>
           <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(days)}
-            </div>
+            <div className="countdown-digits-container">{renderDigits(days)}</div>
             <span className="countdown-unit-label">gün</span>
           </div>
           <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(hours)}
-            </div>
+            <div className="countdown-digits-container">{renderDigits(hours)}</div>
             <span className="countdown-unit-label">saat</span>
           </div>
           <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(minutes)}
-            </div>
+            <div className="countdown-digits-container">{renderDigits(minutes)}</div>
             <span className="countdown-unit-label">dk</span>
           </div>
         </>
@@ -155,21 +145,15 @@ function Countdown() {
       return (
         <>
           <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(hours)}
-            </div>
+            <div className="countdown-digits-container">{renderDigits(hours)}</div>
             <span className="countdown-unit-label">saat</span>
           </div>
           <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(minutes)}
-            </div>
+            <div className="countdown-digits-container">{renderDigits(minutes)}</div>
             <span className="countdown-unit-label">dk</span>
           </div>
           <div className="countdown-time-unit">
-            <div className="countdown-digits-container">
-              {renderDigits(seconds)}
-            </div>
+            <div className="countdown-digits-container">{renderDigits(seconds)}</div>
             <span className="countdown-unit-label">sn</span>
           </div>
         </>
@@ -182,23 +166,20 @@ function Countdown() {
   return (
     <>
       {phaseImage && (
-        <img 
+        <img
           src={phaseImage.src}
           width={phaseImage.width}
           height={phaseImage.height}
           decoding="async"
-          alt="" 
+          alt=""
           className="countdown-countdown-label"
         />
       )}
       <div className="countdown-countdown">
-        <div className="countdown-countdown-value">
-          {renderCountdownValue()}
-        </div>
+        <div className="countdown-countdown-value">{renderCountdownValue()}</div>
       </div>
     </>
   );
 }
 
 export default Countdown;
-

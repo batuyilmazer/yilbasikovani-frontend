@@ -71,11 +71,7 @@ function Profile() {
   };
 
   if (isLoading || statusLoading) {
-    return (
-      <div style={{ textAlign: 'center', padding: '2rem' }}>
-        Yükleniyor...
-      </div>
-    );
+    return <div style={{ textAlign: 'center', padding: '2rem' }}>Yükleniyor...</div>;
   }
 
   const isRegistrationOpen = status?.currentState === 'REGISTRATION_OPEN';
@@ -89,11 +85,20 @@ function Profile() {
 
       {user && (
         <div className="profile-body">
-          <img className="profile-title" src="/images/text_Profil.webp" width={820} height={376} decoding="async" alt="Profil Bilgilerin" />
+          <img
+            className="profile-title"
+            src="/images/text_Profil.webp"
+            width={820}
+            height={376}
+            decoding="async"
+            alt="Profil Bilgilerin"
+          />
           <div className="profile-card">
             {user.participant && (
               <>
-                <p>{user.participant.firstName} {user.participant.lastName}</p>
+                <p>
+                  {user.participant.firstName} {user.participant.lastName}
+                </p>
                 <p className="profile-secondary">
                   {DEPARTMENT_LABELS[user.participant.department] || user.participant.department}
                 </p>
@@ -108,9 +113,7 @@ function Profile() {
             </div>
           </div>
           <div className="profile-actions">
-            <FramedButton onClick={handleLogout}>
-              Çıkış Yap
-            </FramedButton>
+            <FramedButton onClick={handleLogout}>Çıkış Yap</FramedButton>
           </div>
 
           {/* Delete Account Section - Only visible during registration phase */}

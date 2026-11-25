@@ -40,7 +40,9 @@ const Register = () => {
   const [multiSelectAnswers, setMultiSelectAnswers] = useState<string[]>([]);
 
   // Single-choice question answers state (questions 2-11)
-  const [questionAnswers, setQuestionAnswers] = useState<number[]>(() => Array<number>(QUESTIONS.length).fill(0));
+  const [questionAnswers, setQuestionAnswers] = useState<number[]>(() =>
+    Array<number>(QUESTIONS.length).fill(0)
+  );
 
   // UI state
   const [error, setError] = useState('');
@@ -246,9 +248,14 @@ const Register = () => {
       });
       void navigate('/', { replace: true });
     } catch (err) {
-      if (err instanceof ApiException && (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE'))) {
+      if (
+        err instanceof ApiException &&
+        (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE'))
+      ) {
         setError('Bu eposta zaten kullanılıyor');
-        setErrorSubMessage('Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.');
+        setErrorSubMessage(
+          'Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.'
+        );
       } else {
         setError(describeApiError(err, { FORBIDDEN: 'Kayıtlar şu anda kapalı.' }));
         setErrorSubMessage('');
@@ -262,11 +269,7 @@ const Register = () => {
     <div id="register-container">
       {/* Top-left back button - only show on first step */}
       {step === STEP_CREDENTIALS && (
-        <button
-          type="button"
-          className="register-top-back-btn"
-          onClick={() => navigate('/')}
-        >
+        <button type="button" className="register-top-back-btn" onClick={() => navigate('/')}>
           &lt; Geri
         </button>
       )}

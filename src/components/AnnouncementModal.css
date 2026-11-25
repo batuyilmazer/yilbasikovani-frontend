@@ -61,10 +61,13 @@
 .announcement-modal-title {
   @apply font-blackhood text-center;
   font-size: 2rem;
-  color: #F5E2CF;
+  color: #f5e2cf;
   margin: 0 0 1.5rem 0;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .announcement-modal-close {
@@ -95,7 +98,10 @@
   font-size: 2rem;
   line-height: 1;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
   transition: color 0.2s ease;
   pointer-events: none;
 }
@@ -106,7 +112,7 @@
 
 .announcement-modal-body {
   @apply flex-1;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1.125rem;
   line-height: 1.6;
   margin-bottom: 1.5rem;
@@ -119,9 +125,11 @@
 .announcement-content p {
   margin: 0;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
-
 
 /* Scrollbar styling */
 .announcement-modal-content::-webkit-scrollbar {
@@ -141,7 +149,6 @@
 .announcement-modal-content::-webkit-scrollbar-thumb:hover {
   background: rgba(173, 186, 174, 0.5);
 }
-
 
 /* Link wrapper around the poster image (replaces the old image click handler). */
 .announcement-modal-link {

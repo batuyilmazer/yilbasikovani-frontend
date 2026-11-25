@@ -32,16 +32,19 @@
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1.5rem;
   text-decoration: none;
   transition: color 0.2s ease;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .match-profile-back-link:hover {
-  color: #F5E2CF;
+  color: #f5e2cf;
 }
 
 .match-profile-label {
@@ -65,7 +68,10 @@
   letter-spacing: 0.05em;
   text-align: center;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .match-profile-campus {
@@ -125,7 +131,10 @@
   color: #e4bf9a;
   font-size: 5rem;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
   margin-top: -1rem;
 }
 
@@ -133,4 +142,3 @@
   font-size: 2rem;
   vertical-align: super;
 }
-

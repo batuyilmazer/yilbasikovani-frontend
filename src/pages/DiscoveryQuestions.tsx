@@ -156,9 +156,12 @@ function DiscoveryQuestions() {
       <div className="discovery-content">
         {/* My Questions Section */}
         <div className="discovery-section">
-          <img 
-            src="/images/text_seninSorularin.webp" width={2636} height={508} decoding="async" 
-            alt="Senin Soruların" 
+          <img
+            src="/images/text_seninSorularin.webp"
+            width={2636}
+            height={508}
+            decoding="async"
+            alt="Senin Soruların"
             className="discovery-section-title"
           />
 
@@ -167,12 +170,13 @@ function DiscoveryQuestions() {
           ) : (
             myQuestionsToShow.map((answer) => {
               const partnerAnswer = partnerAnswers.find((pa) => pa.questionId === answer.questionId);
-              const partnerAnswered = partnerAnswer?.answerText !== null && partnerAnswer?.answerText !== undefined;
-              
+              const partnerAnswered =
+                partnerAnswer?.answerText !== null && partnerAnswer?.answerText !== undefined;
+
               return (
                 <div key={answer.id} className="discovery-question-item">
                   <p className="discovery-question-text">{answer.question.text}</p>
-                  
+
                   {partnerAnswered ? (
                     <div className="discovery-both-answers">
                       <div className="discovery-your-answer">
@@ -206,9 +210,12 @@ function DiscoveryQuestions() {
 
         {/* Partner's Questions Section */}
         <div className="discovery-section">
-          <img 
-            src="/images/text_matchininSorulari.webp" width={2638} height={532} decoding="async" 
-            alt="Karşı Tarafın Soruları" 
+          <img
+            src="/images/text_matchininSorulari.webp"
+            width={2638}
+            height={532}
+            decoding="async"
+            alt="Karşı Tarafın Soruları"
             className="discovery-section-title"
           />
 
@@ -224,9 +231,7 @@ function DiscoveryQuestions() {
                   <button
                     className="discovery-answer-btn"
                     disabled={!canWrite}
-                    onClick={() =>
-                      handleOpenAnswerModal(questions.find((q) => q.id === pa.questionId)!)
-                    }
+                    onClick={() => handleOpenAnswerModal(questions.find((q) => q.id === pa.questionId)!)}
                   >
                     Cevapla
                   </button>
@@ -244,9 +249,7 @@ function DiscoveryQuestions() {
                     </div>
                     <div className="discovery-your-answer">
                       <span className="discovery-answer-label">Senin Cevabın:</span>
-                      <p className="discovery-answer-value">
-                        {getMyAnswerForQuestion(pa.questionId)}
-                      </p>
+                      <p className="discovery-answer-value">{getMyAnswerForQuestion(pa.questionId)}</p>
                     </div>
                   </div>
                 </div>
@@ -277,9 +280,7 @@ function DiscoveryQuestions() {
 
             {modalMode === 'ask' && (
               <>
-                <p className="discovery-modal-subtitle">
-                  Sormak istediğin soruyu seç ve kendi cevabını yaz
-                </p>
+                <p className="discovery-modal-subtitle">Sormak istediğin soruyu seç ve kendi cevabını yaz</p>
 
                 {unansweredQuestions.map((q) => (
                   <button
@@ -315,11 +316,7 @@ function DiscoveryQuestions() {
             )}
 
             <div className="discovery-modal-actions">
-              <button
-                className="discovery-modal-cancel"
-                onClick={handleCloseModal}
-                disabled={submitting}
-              >
+              <button className="discovery-modal-cancel" onClick={handleCloseModal} disabled={submitting}>
                 İptal
               </button>
               <button
@@ -338,4 +335,3 @@ function DiscoveryQuestions() {
 }
 
 export default DiscoveryQuestions;
-

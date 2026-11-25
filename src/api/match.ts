@@ -13,4 +13,3 @@ export async function getMatchInfo(): Promise<MatchInfo> {
     blend: response.blend,
   };
 }
-

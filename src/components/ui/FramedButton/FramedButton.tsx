@@ -14,9 +14,19 @@ interface FramedButtonProps {
   variant?: 'primary' | 'secondary';
 }
 
-export const FramedButton = ({ to, onClick, children, className = '', type = 'button', disabled = false, id, variant = 'primary' }: FramedButtonProps) => {
+export const FramedButton = ({
+  to,
+  onClick,
+  children,
+  className = '',
+  type = 'button',
+  disabled = false,
+  id,
+  variant = 'primary',
+}: FramedButtonProps) => {
   const variantClass = variant === 'secondary' ? 'framed-button--secondary' : '';
-  const baseClass = `framed-button ${variantClass} ${disabled ? 'framed-button--disabled' : ''} ${className}`.trim();
+  const baseClass =
+    `framed-button ${variantClass} ${disabled ? 'framed-button--disabled' : ''} ${className}`.trim();
   const frameSrc = variant === 'secondary' ? buttonFrameSecondary : buttonFrame;
 
   if (to) {
@@ -37,4 +47,3 @@ export const FramedButton = ({ to, onClick, children, className = '', type = 'bu
 };
 
 export default FramedButton;
-

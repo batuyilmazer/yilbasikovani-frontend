@@ -12,15 +12,18 @@
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1.5rem;
   transition: color 0.2s ease;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .register-top-back-btn:hover {
-  color: #F5E2CF;
+  color: #f5e2cf;
 }
 
 .register-title-image {
@@ -31,7 +34,10 @@
   @apply text-red-500 mb-4 text-center font-blackhood;
   font-size: 1.5rem;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .register-error-large {
@@ -55,9 +61,12 @@
 .register-field label {
   @apply font-blackhood -mb-2 mt-2;
   font-size: 1.75rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .register-kvkk-checkbox {
@@ -67,15 +76,18 @@
 .register-kvkk-text {
   @apply font-blackhood;
   font-size: 1.25rem;
-  color: #ADBAAE;
+  color: #adbaae;
   line-height: 1.5;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .register-kvkk-link {
   @apply underline transition-colors;
-  color: #C34044;
+  color: #c34044;
   text-decoration: underline;
 }
 
@@ -95,16 +107,19 @@
   @apply font-blackhood bg-transparent border-none cursor-pointer whitespace-nowrap;
   @apply disabled:opacity-50 disabled:cursor-not-allowed;
   @apply mt-5;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1.75rem;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .register-next-btn {
   @apply mt-6 py-3 px-6 rounded-lg font-semibold transition-colors;
   @apply disabled:opacity-50 disabled:cursor-not-allowed;
-  background-color: #C34044;
+  background-color: #c34044;
   color: white;
 }
 
@@ -114,12 +129,12 @@
 
 .register-footer {
   @apply mt-6 text-center text-sm;
-  color: #608D64;
+  color: #608d64;
 }
 
 .register-footer a {
   @apply font-semibold no-underline transition-colors;
-  color: #C34044;
+  color: #c34044;
 }
 
 .register-footer a:hover {
@@ -134,7 +149,7 @@
 
 .question-progress {
   @apply mb-6 text-center;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1rem;
 }
 
@@ -145,10 +160,13 @@
 .question-text {
   @apply font-blackhood text-center mb-6 whitespace-pre-line;
   font-size: 2.5rem;
-  color: #F5E2CF;
-  line-height: 1.0;
+  color: #f5e2cf;
+  line-height: 1;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .question-options {

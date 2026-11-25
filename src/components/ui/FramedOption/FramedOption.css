@@ -28,7 +28,10 @@
   font-size: 1.5rem;
   color: #c8dcc9;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
   padding: 0.75rem 1rem;
   white-space: normal;
   word-wrap: break-word;
@@ -94,4 +97,3 @@
 .framed-option--with-image.framed-option--selected .framed-option__text {
   background: rgba(0, 0, 0, 0.6);
 }
-

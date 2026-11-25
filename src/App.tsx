@@ -1,27 +1,27 @@
-import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
-import Landing from "./pages/Landing";
-import { PageLoader } from "./components/PageLoader";
-import { ProtectedRoute } from "./components/ProtectedRoute";
-import { ScrollToTop } from "./components/ScrollToTop";
-import { AnnouncementModal } from "./components/AnnouncementModal";
-import { OfflineBanner } from "./pwa/OfflineBanner";
-import { UpdatePrompt } from "./pwa/UpdatePrompt";
-import { useAuth } from "./contexts/useAuth";
-import "./App.css";
+import { lazy, Suspense } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Landing from './pages/Landing';
+import { PageLoader } from './components/PageLoader';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { ScrollToTop } from './components/ScrollToTop';
+import { AnnouncementModal } from './components/AnnouncementModal';
+import { OfflineBanner } from './pwa/OfflineBanner';
+import { UpdatePrompt } from './pwa/UpdatePrompt';
+import { useAuth } from './contexts/useAuth';
+import './App.css';
 
 // Landing is the entry page for new visitors, so it stays in the main chunk.
 // Every other route is split out; Chat alone pulls in socket.io-client.
-const Home = lazy(() => import("./pages/Home"));
-const Profile = lazy(() => import("./pages/Profile"));
-const MatchProfile = lazy(() => import("./pages/MatchProfile"));
-const DiscoveryQuestions = lazy(() => import("./pages/DiscoveryQuestions"));
-const Chat = lazy(() => import("./pages/Chat"));
-const Login = lazy(() => import("./pages/auth/Login"));
-const Register = lazy(() => import("./pages/auth/Register"));
-const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail"));
-const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
-const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
+const Home = lazy(() => import('./pages/Home'));
+const Profile = lazy(() => import('./pages/Profile'));
+const MatchProfile = lazy(() => import('./pages/MatchProfile'));
+const DiscoveryQuestions = lazy(() => import('./pages/DiscoveryQuestions'));
+const Chat = lazy(() => import('./pages/Chat'));
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
+const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 
 // Component to redirect authenticated users away from auth pages
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
@@ -48,94 +48,94 @@ function App() {
       <AnnouncementModal />
       <OfflineBanner />
       <UpdatePrompt />
-      <Suspense key={isOfflineSession ? "last-seen" : "live"} fallback={<PageLoader />}>
-      <Routes>
-      {/* Landing page - public, redirects to /home if authenticated */}
-      <Route
-        path="/"
-        element={
-          <PublicOnlyRoute>
-            <Landing />
-          </PublicOnlyRoute>
-        }
-      />
+      <Suspense key={isOfflineSession ? 'last-seen' : 'live'} fallback={<PageLoader />}>
+        <Routes>
+          {/* Landing page - public, redirects to /home if authenticated */}
+          <Route
+            path="/"
+            element={
+              <PublicOnlyRoute>
+                <Landing />
+              </PublicOnlyRoute>
+            }
+          />
 
-      {/* Protected routes */}
-      <Route
-        path="/home"
-        element={
-          <ProtectedRoute>
-            <Home />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <Profile />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/match-profile"
-        element={
-          <ProtectedRoute>
-            <MatchProfile />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/discovery-questions"
-        element={
-          <ProtectedRoute>
-            <DiscoveryQuestions />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/chat"
-        element={
-          <ProtectedRoute>
-            <Chat />
-          </ProtectedRoute>
-        }
-      />
+          {/* Protected routes */}
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/match-profile"
+            element={
+              <ProtectedRoute>
+                <MatchProfile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/discovery-questions"
+            element={
+              <ProtectedRoute>
+                <DiscoveryQuestions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/chat"
+            element={
+              <ProtectedRoute>
+                <Chat />
+              </ProtectedRoute>
+            }
+          />
 
-      {/* Public auth routes - redirect if already authenticated */}
-      <Route
-        path="/auth/login"
-        element={
-          <PublicOnlyRoute>
-            <Login />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/auth/register"
-        element={
-          <PublicOnlyRoute>
-            <Register />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/auth/forgot-password"
-        element={
-          <PublicOnlyRoute>
-            <ForgotPassword />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
+          {/* Public auth routes - redirect if already authenticated */}
+          <Route
+            path="/auth/login"
+            element={
+              <PublicOnlyRoute>
+                <Login />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/auth/register"
+            element={
+              <PublicOnlyRoute>
+                <Register />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/auth/forgot-password"
+            element={
+              <PublicOnlyRoute>
+                <ForgotPassword />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
 
-      {/* Email verification and password reset - accessible by both authenticated and unauthenticated users */}
-      <Route path="/auth/verify-email" element={<VerifyEmail />} />
-      <Route path="/auth/reset-password" element={<ResetPassword />} />
+          {/* Email verification and password reset - accessible by both authenticated and unauthenticated users */}
+          <Route path="/auth/verify-email" element={<VerifyEmail />} />
+          <Route path="/auth/reset-password" element={<ResetPassword />} />
 
-      {/* Catch all - redirect to landing */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+          {/* Catch all - redirect to landing */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </Suspense>
     </>
   );

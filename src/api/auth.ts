@@ -19,11 +19,11 @@ export async function loginApi(data: LoginRequest): Promise<LoginResponse> {
     body: data,
     skipAuth: true,
   });
-  
+
   if (response.access) {
     setAccessToken(response.access);
   }
-  
+
   return response;
 }
 
@@ -37,11 +37,11 @@ export async function registerApi(data: RegisterRequest): Promise<RegisterRespon
     body: data,
     skipAuth: true,
   });
-  
+
   if (response.access) {
     setAccessToken(response.access);
   }
-  
+
   return response;
 }
 
@@ -71,9 +71,9 @@ export async function logoutApi(): Promise<LogoutResponse> {
     method: 'POST',
     skipRefresh: true,
   });
-  
+
   clearAccessToken();
-  
+
   return response;
 }
 
@@ -116,10 +116,7 @@ export async function requestPasswordReset(email: string): Promise<{ msg: string
  * @param token - The 2FA token from the password reset email link
  * @param newPassword - The new password (min 8 characters)
  */
-export async function resetPasswordWithToken(
-  token: string,
-  newPassword: string
-): Promise<{ msg: string }> {
+export async function resetPasswordWithToken(token: string, newPassword: string): Promise<{ msg: string }> {
   return apiFetch<{ msg: string }>(`/auth/reset-password?token=${encodeURIComponent(token)}`, {
     method: 'POST',
     body: { newPassword },
@@ -135,9 +132,8 @@ export async function deleteAccountApi(): Promise<{ msg: string }> {
   const response = await apiFetch<{ msg: string }>('/auth/delete-account', {
     method: 'POST',
   });
-  
+
   clearAccessToken();
-  
+
   return response;
 }
-

@@ -17,7 +17,8 @@ export const FramedCheckbox = ({
   className = '',
   id,
 }: FramedCheckboxProps) => {
-  const baseClass = `framed-checkbox ${checked ? 'framed-checkbox--checked' : ''} ${disabled ? 'framed-checkbox--disabled' : ''} ${className}`.trim();
+  const baseClass =
+    `framed-checkbox ${checked ? 'framed-checkbox--checked' : ''} ${disabled ? 'framed-checkbox--disabled' : ''} ${className}`.trim();
 
   const handleClick = () => {
     if (!disabled) {
@@ -58,4 +59,3 @@ export const FramedCheckbox = ({
 };
 
 export default FramedCheckbox;
-

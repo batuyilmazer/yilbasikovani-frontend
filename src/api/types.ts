@@ -1,10 +1,6 @@
 // AppState enum - mirrors backend
 export type AppState =
-  | 'REGISTRATION_OPEN'
-  | 'REGISTRATION_CLOSED'
-  | 'MATCHED_PHASE'
-  | 'DELIVERY_AND_CHAT_PHASE'
-  | 'OVER';
+  'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'MATCHED_PHASE' | 'DELIVERY_AND_CHAT_PHASE' | 'OVER';
 
 // App Status response
 export interface AppStatus {
@@ -280,4 +276,3 @@ export interface SendMessageRequest {
 // Socket.IO new message event (server'dan gelen yeni mesaj)
 // Backend'den ChatMessage formatında gelir
 export type NewMessageEvent = ChatMessage;
-

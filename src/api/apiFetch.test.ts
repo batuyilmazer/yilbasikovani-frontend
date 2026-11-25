@@ -27,8 +27,7 @@ const authHeaderOf = (call: Parameters<typeof fetch>) =>
 const urlOf = (input: RequestInfo | URL) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
-const callsTo = (path: string) =>
-  fetchMock.mock.calls.filter(([input]) => urlOf(input) === path);
+const callsTo = (path: string) => fetchMock.mock.calls.filter(([input]) => urlOf(input) === path);
 
 beforeEach(() => {
   clearAccessToken();

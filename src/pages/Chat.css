@@ -37,17 +37,20 @@
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1.5rem;
   text-decoration: none;
   transition: color 0.2s ease;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
   z-index: 10;
 }
 
 .chat-back-link:hover {
-  color: #F5E2CF;
+  color: #f5e2cf;
 }
 
 .chat-header {
@@ -62,14 +65,20 @@
   font-size: 2rem;
   margin: 0;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .chat-status {
   @apply font-blackhood;
   font-size: 0.875rem;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .chat-status--connected {
@@ -118,12 +127,15 @@
 
 .chat-empty {
   @apply flex items-center justify-center;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1rem;
   text-align: center;
   padding: 2rem;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .chat-message {
@@ -133,7 +145,10 @@
   border-radius: 12px;
   word-wrap: break-word;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .chat-message--own {
@@ -161,7 +176,10 @@
   font-size: 1.25rem;
   font-weight: bold;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .chat-message-time {
@@ -202,8 +220,13 @@
   background-color: rgba(173, 186, 174, 0.1);
   border: 1px solid rgba(173, 186, 174, 0.2);
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
   box-sizing: border-box; /* Padding ve border'ı height'e dahil et */
   /* overflow-y is controlled dynamically by JavaScript */
 }
@@ -220,7 +243,7 @@
 }
 
 .chat-input::placeholder {
-  color: #ADBAAE;
+  color: #adbaae;
   opacity: 0.6;
 }
 
@@ -236,9 +259,14 @@
   background-color: rgba(173, 186, 174, 0.2);
   border: 1px solid rgba(173, 186, 174, 0.3);
   border-radius: 6px;
-  color: #F5E2CF;
+  color: #f5e2cf;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease, width 0.2s ease, height 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.1s ease,
+    width 0.2s ease,
+    height 0.2s ease;
   padding: 0;
   flex-shrink: 0;
   box-sizing: border-box; /* Border'ı height'e dahil et */
@@ -266,7 +294,6 @@
   height: 20px;
   flex-shrink: 0;
 }
-
 
 /* Scrollbar styling - only when show-scrollbar class is present */
 .chat-messages.show-scrollbar::-webkit-scrollbar-track {
@@ -300,5 +327,3 @@
 .chat-input::-webkit-scrollbar-thumb:hover {
   background: rgba(173, 186, 174, 0.5);
 }
-
-

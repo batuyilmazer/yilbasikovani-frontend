@@ -4,9 +4,27 @@ import showcaseExtras from '../contents/showcase_Extras.md';
 import '../pages/Showcase.css';
 
 const SECTIONS = [
-  { titleImage: '/images/text_Nedir.webp', width: 2023, height: 841, title: 'İTÜ Yılbaşı Kovanı Nedir?', html: showcaseWhat },
-  { titleImage: '/images/text_nasilCalisir.webp', width: 1787, height: 488, title: 'Nasıl Çalışır?', html: showcaseHow },
-  { titleImage: '/images/text_oneCikan.webp', width: 1380, height: 772, title: 'Öne Çıkan Özellikler', html: showcaseExtras },
+  {
+    titleImage: '/images/text_Nedir.webp',
+    width: 2023,
+    height: 841,
+    title: 'İTÜ Yılbaşı Kovanı Nedir?',
+    html: showcaseWhat,
+  },
+  {
+    titleImage: '/images/text_nasilCalisir.webp',
+    width: 1787,
+    height: 488,
+    title: 'Nasıl Çalışır?',
+    html: showcaseHow,
+  },
+  {
+    titleImage: '/images/text_oneCikan.webp',
+    width: 1380,
+    height: 772,
+    title: 'Öne Çıkan Özellikler',
+    html: showcaseExtras,
+  },
 ];
 
 /** "What / How / Highlights" sections shared by the landing and home pages. */

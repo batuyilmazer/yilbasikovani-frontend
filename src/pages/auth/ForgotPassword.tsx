@@ -56,20 +56,22 @@ const ForgotPassword = () => {
   return (
     <div id="forgot-password-container">
       {/* Top-left back button */}
-      <button
-        type="button"
-        className="forgot-password-top-back-btn"
-        onClick={handleGoBack}
-      >
+      <button type="button" className="forgot-password-top-back-btn" onClick={handleGoBack}>
         &lt; Geri
       </button>
 
       {status === 'form' && (
         <>
-          <img id="forgot-password-title" src="/images/text_sifremiUnuttum.webp" width={1209} height={779} decoding="async" alt="Şifremi Unuttum" />
+          <img
+            id="forgot-password-title"
+            src="/images/text_sifremiUnuttum.webp"
+            width={1209}
+            height={779}
+            decoding="async"
+            alt="Şifremi Unuttum"
+          />
           <p className="forgot-password-description">
-            Şifreni sıfırlamak için İTÜ e-posta adresini gir. Sana şifre sıfırlama
-            bağlantısı göndereceğiz.
+            Şifreni sıfırlamak için İTÜ e-posta adresini gir. Sana şifre sıfırlama bağlantısı göndereceğiz.
           </p>
           {error && <p className="forgot-password-error">{error}</p>}
           <form id="forgot-password-form" onSubmit={handleSubmit}>
@@ -101,8 +103,8 @@ const ForgotPassword = () => {
           <div className="forgot-password-icon success">✓</div>
           <h1 className="forgot-password-title">E-posta Gönderildi!</h1>
           <p className="forgot-password-message">
-            <strong>{email}</strong> adresine şifre sıfırlama bağlantısı gönderdik.
-            Lütfen e-posta kutunuzu kontrol edin ve bağlantıya tıklayın.
+            <strong>{email}</strong> adresine şifre sıfırlama bağlantısı gönderdik. Lütfen e-posta kutunuzu
+            kontrol edin ve bağlantıya tıklayın.
           </p>
           <p className="forgot-password-note">
             E-postayı görmüyorsanız spam klasörünü kontrol etmeyi unutmayın.
@@ -133,4 +135,3 @@ const ForgotPassword = () => {
 };
 
 export default ForgotPassword;
-

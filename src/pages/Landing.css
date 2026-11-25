@@ -15,7 +15,6 @@
 #landing-image {
   @apply flex items-center justify-center flex-1 w-full;
   min-height: 0;
-  ;
 }
 
 #landing-image img {
@@ -38,12 +37,12 @@
 
 #login-text {
   @apply text-center text-base mt-3;
-  color: #608D64;
+  color: #608d64;
 }
 
 #login-text a {
   @apply font-bold no-underline transition-colors;
-  color: #C34044;
+  color: #c34044;
 }
 
 #login-text a:hover {
@@ -52,7 +51,7 @@
 
 #scroll-indicator {
   @apply text-center text-sm mt-12 cursor-pointer transition-opacity rounded-full px-3 pb-1.5 pt-1 inline-flex items-center justify-center mx-auto;
-  color: #608D64;
+  color: #608d64;
   background-color: rgba(96, 141, 100, 0.2);
   border: 1px solid rgba(96, 141, 100, 0.4);
   width: fit-content;
@@ -71,7 +70,11 @@
 }
 
 @keyframes bounce {
-  0%, 20%, 50%, 80%, 100% {
+  0%,
+  20%,
+  50%,
+  80%,
+  100% {
     transform: translateY(0);
   }
   40% {
@@ -81,5 +84,3 @@
     transform: translateY(-3px);
   }
 }
-
-

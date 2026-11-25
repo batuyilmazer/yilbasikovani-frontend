@@ -22,18 +22,19 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 
 ## Faz 0 — Acil düzeltmeler
 
-| # | İş | Durum | Not |
-|---|---|---|---|
-| 0.1 | nginx güvenlik header'ları (SEC-1, SEC-2) | ✅ | Gerçek nginx ile **test edilmedi** (yerelde nginx/docker yok) |
-| 0.1b | `.dockerignore` (ek) | ✅ | Plan dışı, ama Faz 0 kapsamında |
-| 0.2 | Bağımlılık açıkları — `npm audit fix` (SEC-3) | ✅ | Prod: 0 açık. Dev: 7 moderate (aşağıya bakın) |
-| 0.3 | CI workflow düzeltmesi (TD-1) | ⏸️ | Ertelendi, yukarıdaki hatırlatmaya bakın |
-| 0.4 | Lint hataları (TD-3) | ✅ | 6 hata + 1 uyarı → 0 |
-| 0.5 | Ölü kod ve asset temizliği (TD-4, TD-5; Faz 1.5'ten öne çekildi) | ✅ | |
+| #    | İş                                                               | Durum | Not                                                           |
+| ---- | ---------------------------------------------------------------- | ----- | ------------------------------------------------------------- |
+| 0.1  | nginx güvenlik header'ları (SEC-1, SEC-2)                        | ✅    | Gerçek nginx ile **test edilmedi** (yerelde nginx/docker yok) |
+| 0.1b | `.dockerignore` (ek)                                             | ✅    | Plan dışı, ama Faz 0 kapsamında                               |
+| 0.2  | Bağımlılık açıkları — `npm audit fix` (SEC-3)                    | ✅    | Prod: 0 açık. Dev: 7 moderate (aşağıya bakın)                 |
+| 0.3  | CI workflow düzeltmesi (TD-1)                                    | ⏸️    | Ertelendi, yukarıdaki hatırlatmaya bakın                      |
+| 0.4  | Lint hataları (TD-3)                                             | ✅    | 6 hata + 1 uyarı → 0                                          |
+| 0.5  | Ölü kod ve asset temizliği (TD-4, TD-5; Faz 1.5'ten öne çekildi) | ✅    |                                                               |
 
 **Faz 0 doğrulaması (2026-11-25):** `eslint .` ✅ · `tsc -b` ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 açık ✅ · Prod build'de `/auth/login` ve `/auth/register` tarayıcıda render ediliyor ✅ (backend yok, `/auth/refresh` 404 beklenen)
 
 ### Açık notlar
+
 - **nginx deploy öncesi doğrulanmalı:** `docker compose build && docker compose up`, ardından `curl -I http://127.0.0.1:4008/` ile `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` ve `Permissions-Policy` header'larının hem `/` hem `/assets/*.js` yanıtlarında geldiği kontrol edilmeli.
 - **Dev bağımlılık açıkları:** `minimatch` (moderate, `@typescript-eslint/*` üzerinden). Build çıktısına girmiyor. typescript-eslint güncellemesiyle Faz 1.4'te ele alınacak.
 - **Bundle:** react-router 7.9 → 7.18 yükseltmesi JS'i 485 → 491 KB yaptı (+6 KB). Ölü kod zaten tree-shake ediliyordu, bu yüzden boyut kazancı yok. Asıl kazanç Faz 2'de.
@@ -43,6 +44,7 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 ## Değişiklik Günlüğü
 
 ### 0.1 — nginx güvenlik header'ları
+
 - `nginx.conf`: `server_name _` satırına eksik `;` eklendi. Bu yüzden `X-Content-Type-Options` hiç gönderilmiyordu.
 - Header'lar `nginx/security-headers.conf` snippet'ine taşındı ve `add_header` kullanan her `location` bloğuna `include` edildi. Böylece asset'ler ve `index.html` da `X-Frame-Options` vb. alıyor.
 - `always` eklendi (4xx/5xx yanıtlarda da header gelsin diye). Kullanımdan kalkan `X-XSS-Protection` kaldırıldı, `Permissions-Policy` eklendi.
@@ -50,18 +52,22 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - `Dockerfile`: snippet'i `/etc/nginx/snippets/` altına kopyalayan satır eklendi.
 
 ### 0.1b — `.dockerignore`
+
 - `COPY . .` yerel `node_modules`'ü (macOS binary'leri) `npm ci` çıktısının üzerine yazıyordu, olası `.env` dosyaları da image'a giriyordu. `node_modules`, `dist`, `.git`, `.env*`, `docs` hariç tutuldu.
 
 ### 0.2 — Bağımlılıklar
+
 - `npm audit fix`: `react-router(-dom)` 7.9.6 → 7.18.7, `socket.io-parser` → 4.2.7, `ws` → 8.21.3, `engine.io-client` → 6.6.8. Sadece `package-lock.json` değişti.
 
 ### 0.4 — Lint
+
 - `contexts/AuthContext.tsx` bölündü: context, tipler ve `useAuth` → yeni `contexts/useAuth.ts`. `AuthContext.tsx`'te sadece `AuthProvider` kaldı. 8 dosyadaki `useAuth` import'u güncellendi.
 - `Chat.tsx`, `Profile.tsx`: kullanılmayan `catch (err)` değişkenleri kaldırıldı.
 - `MultiSelectStep.tsx`: kullanılmayan `totalQuestions` prop'u ve dışarıda kullanılmayan `MULTI_SELECT_OPTIONS` export'u kaldırıldı (`Register.tsx`'teki prop geçişi de).
-- `VerifyEmail.tsx`: `exhaustive-deps` uyarısı giderilirken bir hata da düzeltildi. Ref önceden istek *başarılı olduktan sonra* set ediliyordu, bu yüzden StrictMode'un çift effect çalıştırması tek kullanımlık token ile iki istek gönderebiliyordu. Artık ref istekten önce set ediliyor. `refreshUser` ayrı bir effect'e taşındı; auth yüklenmesi doğrulamadan sonra bitse de kullanıcı yenileniyor.
+- `VerifyEmail.tsx`: `exhaustive-deps` uyarısı giderilirken bir hata da düzeltildi. Ref önceden istek _başarılı olduktan sonra_ set ediliyordu, bu yüzden StrictMode'un çift effect çalıştırması tek kullanımlık token ile iki istek gönderebiliyordu. Artık ref istekten önce set ediliyor. `refreshUser` ayrı bir effect'e taşındı; auth yüklenmesi doğrulamadan sonra bitse de kullanıcı yenileniyor.
 
 ### 0.5 — Ölü kod ve asset'ler
+
 - Kod: `getStatistics` ve `Statistics*`/`InterestAreaStatistic`/`TestAnswerStatistic`/`TestQuestionStatistic` tipleri, `logoutAllApi`, `APP_STATE_LABELS` (ve `TODO`'su), `CAMPUS_LABELS`.
 - Asset'ler (11): `public/vite.svg`, `public/images/Logo_legacy.png`, `public/images/imageGift.png`, `src/assets/{bg_hobby,frameP,modalbox,react,statisticBg,statisticNameBg,statisticPercentBg,statisticRankBg}.svg`.
 - Bağımlılık: `@types/react-router-dom` (v5 tipleri; v7 kendi tiplerini içeriyor).
@@ -71,14 +77,14 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 
 ## Faz 1 — Güvenlik ağı ve tooling
 
-| # | İş | Durum | Not |
-|---|---|---|---|
-| 1.1 | Vitest + Testing Library, kritik mantık için unit testler | ✅ | 4 dosya, 27 test |
-| 1.2 | Playwright smoke e2e | ⏸️ | Ertelendi (tarayıcı indirmesi), hatırlatmalara bakın |
-| 1.3 | CI adımları | ⏸️ | CI hatırlatmasına bağlandı |
-| 1.4 | ESLint: type-aware + jsx-a11y | ✅ | 0 hata; 32 a11y uyarısı bilinçli olarak bırakıldı (Faz 4.3) |
-| 1.5 | Ölü kod temizliği + `authDevNotes.md` | ✅ | Ölü kod Faz 0'da yapıldı; notlar dosyası silindi |
-| 1.6 | Node 22, healthcheck birleştirme | ✅ | CI'daki `node-version: 20` hatırlatmaya eklendi |
+| #   | İş                                                        | Durum | Not                                                         |
+| --- | --------------------------------------------------------- | ----- | ----------------------------------------------------------- |
+| 1.1 | Vitest + Testing Library, kritik mantık için unit testler | ✅    | 4 dosya, 27 test                                            |
+| 1.2 | Playwright smoke e2e                                      | ⏸️    | Ertelendi (tarayıcı indirmesi), hatırlatmalara bakın        |
+| 1.3 | CI adımları                                               | ⏸️    | CI hatırlatmasına bağlandı                                  |
+| 1.4 | ESLint: type-aware + jsx-a11y                             | ✅    | 0 hata; 32 a11y uyarısı bilinçli olarak bırakıldı (Faz 4.3) |
+| 1.5 | Ölü kod temizliği + `authDevNotes.md`                     | ✅    | Ölü kod Faz 0'da yapıldı; notlar dosyası silindi            |
+| 1.6 | Node 22, healthcheck birleştirme                          | ✅    | CI'daki `node-version: 20` hatırlatmaya eklendi             |
 
 **Faz 1 doğrulaması (2026-11-25):** `eslint .` → 0 hata / 32 uyarı ✅ · `tsc -b` ✅ · `vitest run` → 27/27 ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 açık ✅ · `npm audit` (dev) → 7 açık, hepsi vitest 3 zinciri (hatırlatmalara bakın)
 
@@ -92,6 +98,7 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 ### Değişiklik Günlüğü
 
 #### 1.1 — Unit testler
+
 - `vitest@3`, `@vitest/coverage-v8`, `jsdom`, `@testing-library/{react,jest-dom,user-event}` eklendi. Vitest yapılandırması `vite.config.ts` içinde (jsdom, `src/test/setup.ts`, coverage). Script'ler: `test`, `test:watch`, `test:coverage`.
 - `Register.tsx` içindeki saf fonksiyonlar (`generateMatchSignature`, `parseFullName`) davranış değişmeden `src/pages/auth/registration.ts`'e taşındı (ROADMAP 4.4'ün ilk adımı).
 - Testler:
@@ -102,6 +109,7 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - Mutasyon kontrolü: `apiFetch`'teki refresh dedupe geçici olarak bozulunca ilgili test kırıldı (sonra geri alındı).
 
 #### 1.4 — ESLint
+
 - `tseslint.configs.recommendedTypeChecked` (`projectService`), `jsx-a11y` recommended, `ecmaVersion: 'latest'`. Kök dizindeki `.js` config dosyaları için ayrı Node bloğu.
 - `no-misused-promises`: JSX attribute'larında kapatıldı (React handler'ların dönüş değerini yok sayar).
 - jsx-a11y kuralları `warn` seviyesinde (32 uyarı: tıklanabilir `div`/`span`'ler, `autoFocus`, modal backdrop'ları). Düzeltmek markup ve stil değişikliği gerektiriyor → Faz 4.3.
@@ -114,6 +122,7 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - `npm audit fix` (dev): `typescript-eslint` 8.74.0 → typescript-eslint/minimatch açıkları kapandı.
 
 #### 1.5 / 1.6 — Doküman ve altyapı
+
 - `src/pages/auth/authDevNotes.md` silindi. Aralık 2025 branch günlüğüydü ve yanlış bilgi içeriyordu. İçindeki hata kodu tablosu README'ye taşındı.
 - README: test script'leri, Node 22, port 4008, kaldırılan `getStatistics` notu.
 - `Dockerfile`: `node:20-slim` → `node:22-slim`. `.nvmrc` = 22.
@@ -123,33 +132,34 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 
 ## Faz 2 — Performans ve asset diyeti
 
-| # | İş | Durum | Not |
-|---|---|---|---|
-| 2.1 | Hero görseli (`Image.svg` 6.2 MB) | ✅ | `hero.svg` 226 KB (gzip ile 168 KB). Vektör yollar ve doğal boyut (402×457) aynı; sadece gömülü PNG'ler 640px WebP oldu |
-| 2.2 | `text_*.png` başlıkları | ✅ | WebP'ye çevrildi (~%50). Fontla gerçek metne çevirme ertelendi, tasarım onayı gerekiyor |
-| 2.3 | `fatihTerim`, `etkinlik4x5` | ✅ | 2 MB → 84 KB, 2 MB → 182 KB |
-| 2.4 | Görsel pipeline'ı | ✅ | `npm run assets`: `design/` → `public/` |
-| 2.5 | Route bazlı code splitting | ✅ | Landing dışındaki tüm sayfalar lazy |
-| 2.6 | `react-markdown` kaldırıldı | ✅ | Markdown build-time'da HTML'e derleniyor |
-| 2.7 | `<img>` boyutları, font woff2 + preload | ✅ | |
-| 2.8 | Tailwind kararı | ✅ | Kalıyor. ROADMAP PERF-9 bulgusu yanlıştı, düzeltildi |
-| 2.9 | Lighthouse CI | ⏸️ | CI hatırlatmasına bağlı |
+| #   | İş                                      | Durum | Not                                                                                                                     |
+| --- | --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| 2.1 | Hero görseli (`Image.svg` 6.2 MB)       | ✅    | `hero.svg` 226 KB (gzip ile 168 KB). Vektör yollar ve doğal boyut (402×457) aynı; sadece gömülü PNG'ler 640px WebP oldu |
+| 2.2 | `text_*.png` başlıkları                 | ✅    | WebP'ye çevrildi (~%50). Fontla gerçek metne çevirme ertelendi, tasarım onayı gerekiyor                                 |
+| 2.3 | `fatihTerim`, `etkinlik4x5`             | ✅    | 2 MB → 84 KB, 2 MB → 182 KB                                                                                             |
+| 2.4 | Görsel pipeline'ı                       | ✅    | `npm run assets`: `design/` → `public/`                                                                                 |
+| 2.5 | Route bazlı code splitting              | ✅    | Landing dışındaki tüm sayfalar lazy                                                                                     |
+| 2.6 | `react-markdown` kaldırıldı             | ✅    | Markdown build-time'da HTML'e derleniyor                                                                                |
+| 2.7 | `<img>` boyutları, font woff2 + preload | ✅    |                                                                                                                         |
+| 2.8 | Tailwind kararı                         | ✅    | Kalıyor. ROADMAP PERF-9 bulgusu yanlıştı, düzeltildi                                                                    |
+| 2.9 | Lighthouse CI                           | ⏸️    | CI hatırlatmasına bağlı                                                                                                 |
 
 ### Ölçümler (önce → sonra)
 
-| Metrik | Faz 1 sonu | Faz 2 sonu |
-|---|---|---|
-| Ana JS chunk | 491 KB (155 KB gzip) | **261 KB (84 KB gzip)** |
-| Ana CSS | 72 KB (11 KB gzip) | **24 KB (5.6 KB gzip)**, kalanı sayfa chunk'larında |
-| Landing ilk yükleme (aktarılan) | **5.2 MB** (11 istek) | **286 KB** (7 istek) |
-| `public/` görselleri | 12 MB | 1.3 MB |
-| Chat chunk (socket.io dahil) | ana bundle'da | ayrı, 51 KB (16 KB gzip) |
+| Metrik                          | Faz 1 sonu            | Faz 2 sonu                                          |
+| ------------------------------- | --------------------- | --------------------------------------------------- |
+| Ana JS chunk                    | 491 KB (155 KB gzip)  | **261 KB (84 KB gzip)**                             |
+| Ana CSS                         | 72 KB (11 KB gzip)    | **24 KB (5.6 KB gzip)**, kalanı sayfa chunk'larında |
+| Landing ilk yükleme (aktarılan) | **5.2 MB** (11 istek) | **286 KB** (7 istek)                                |
+| `public/` görselleri            | 12 MB                 | 1.3 MB                                              |
+| Chat chunk (socket.io dahil)    | ana bundle'da         | ayrı, 51 KB (16 KB gzip)                            |
 
 Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölçüde React, ReactDOM ve React Router. Daha fazla küçültme için Landing'in de lazy olması gerekir; bu da LCP'yi geciktirir, değmez.
 
 **Faz 2 doğrulaması (2026-11-25):** `eslint .` → 0 hata / 32 uyarı ✅ · `tsc -b` ✅ · `vitest run` → 27/27 ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 ✅
 
 **Görsel karşılaştırma:** Önceki commit (`18fa969`) ile yeni build yan yana servis edilip karşılaştırıldı.
+
 - Hero SVG ve örnek metin/fotoğraf görselleri: orijinal ve WebP aynı ölçekte görsel olarak ayırt edilemiyor ✅
 - Landing üst kısmı: birebir aynı ✅
 - Showcase markdown çıktısı: DOM karşılaştırması birebir aynı (sadece render'ı etkilemeyen etiketler arası boşluklar farklı) ✅
@@ -159,6 +169,7 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 ### Değişiklik Günlüğü
 
 #### 2.1–2.4 — Asset'ler
+
 - Orijinaller `design/` altına taşındı (`git mv`; kaynak olarak duruyor, Docker context'ine girmiyor). `metadata.png` (OG görseli, bazı tarayıcılar ve crawler'lar WebP desteklemiyor) ve favicon'lar `public/`'te kaldı.
 - `scripts/optimize-assets.mjs` (`npm run assets`, sharp + wawoff2):
   - PNG → WebP (q82, alpha q90). **Piksel boyutları korunuyor**, böylece CSS ile boyutlanmamış görsellerde bile layout değişmiyor.
@@ -170,15 +181,18 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 - `.dockerignore`: `design`, `scripts` eklendi.
 
 #### 2.5 — Code splitting
+
 - `App.tsx`: Landing hariç tüm sayfalar `React.lazy`, `Suspense` fallback'i `PageLoader`.
 - Yeni `components/PageLoader.tsx`: `App.tsx` (`PublicOnlyRoute`) ve `ProtectedRoute`'taki birebir kopya loading blokları buna taşındı (CC-3'ün bir kısmı). `role="status"` eklendi.
 
 #### 2.6 — Markdown
+
 - `vite.config.ts`'e `markdown-to-html` plugin'i eklendi: `.md` import'ları build-time'da `marked` (dev dependency) ile HTML string'e derleniyor. `gfm: false` ile eski `react-markdown` (CommonMark) çıktısıyla eşdeğer kalıyor.
 - Yeni `components/Showcase.tsx`: Landing ve Home'daki birebir kopya 3 bölüm (CC-2) birleştirildi. Başlık görselleri `loading="lazy"`.
 - `CredentialsStep`: KVKK içeriği aynı yolla render ediliyor. `react-markdown` (76 paket) kaldırıldı.
 
 #### 2.7 — Görseller ve font
+
 - Tüm `/images/` görsellerine doğal boyutlarıyla `width`/`height` eklendi (Countdown faz görseli ve MatchProfile kampüs görseli için veri map'leri). Logo ve hero dışındakilere `decoding="async"`, footer'a `loading="lazy"` eklendi. Hero'ya `fetchPriority="high"` verildi.
 - Font: `blackhood.woff2` (13 KB, önceden 32 KB TTF) ve `index.html`'de `<link rel="preload">`.
 
@@ -186,22 +200,23 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 
 ## Faz 3 — PWA
 
-| # | İş | Durum | Not |
-|---|---|---|---|
-| 3.1 | `vite-plugin-pwa` + manifest | ✅ | `id`, `start_url`, `scope`, `lang: tr`, marka rengi, maskable ikon. Screenshot'lar eklenmedi |
-| 3.2 | Workbox cache stratejileri | ✅ | ROADMAP §3.2 tablosuyla aynı |
-| 3.3 | nginx: SW ve manifest `no-cache` | ✅ | Gerçek nginx ile test edilmedi (Faz 0 notu geçerli) |
-| 3.4 | Güncelleme bildirimi | ✅ | `registerType: 'prompt'` + saatlik kontrol |
-| 3.5 | Offline UX | 🟡 | Global çevrimdışı banner ✅, son `status` cache'den ✅. Chat zaten "Bağlantı yok" gösteriyor. Offline oturum sınırı var, yeni bulgulara bakın |
-| 3.6 | iOS meta | 🟡 | Meta tag'ler ✅. Splash ekranları, `100dvh` ve safe-area cihaz testi olmadan riskli olduğu için ertelendi |
-| 3.7 | Kurulum yönlendirmesi | ✅ | Home'da, bir kez gösteriliyor, kapatılınca hatırlanıyor |
-| 3.8 | Logout'ta kişisel cache temizliği | ✅ | Login, register, logout, hesap silme ve sunucunun oturumu sonlandırmasında |
-| 3.9 | API aynı-origin kararı | ⏸️ | Hatırlatmalara bakın |
-| 3.10 | Doğrulama | 🟡 | Unit testler ve üretilen `sw.js`'in statik incelemesi ✅. Gerçek tarayıcıda SW testi yapılamadı |
+| #    | İş                                | Durum | Not                                                                                                                                           |
+| ---- | --------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1  | `vite-plugin-pwa` + manifest      | ✅    | `id`, `start_url`, `scope`, `lang: tr`, marka rengi, maskable ikon. Screenshot'lar eklenmedi                                                  |
+| 3.2  | Workbox cache stratejileri        | ✅    | ROADMAP §3.2 tablosuyla aynı                                                                                                                  |
+| 3.3  | nginx: SW ve manifest `no-cache`  | ✅    | Gerçek nginx ile test edilmedi (Faz 0 notu geçerli)                                                                                           |
+| 3.4  | Güncelleme bildirimi              | ✅    | `registerType: 'prompt'` + saatlik kontrol                                                                                                    |
+| 3.5  | Offline UX                        | 🟡    | Global çevrimdışı banner ✅, son `status` cache'den ✅. Chat zaten "Bağlantı yok" gösteriyor. Offline oturum sınırı var, yeni bulgulara bakın |
+| 3.6  | iOS meta                          | 🟡    | Meta tag'ler ✅. Splash ekranları, `100dvh` ve safe-area cihaz testi olmadan riskli olduğu için ertelendi                                     |
+| 3.7  | Kurulum yönlendirmesi             | ✅    | Home'da, bir kez gösteriliyor, kapatılınca hatırlanıyor                                                                                       |
+| 3.8  | Logout'ta kişisel cache temizliği | ✅    | Login, register, logout, hesap silme ve sunucunun oturumu sonlandırmasında                                                                    |
+| 3.9  | API aynı-origin kararı            | ⏸️    | Hatırlatmalara bakın                                                                                                                          |
+| 3.10 | Doğrulama                         | 🟡    | Unit testler ve üretilen `sw.js`'in statik incelemesi ✅. Gerçek tarayıcıda SW testi yapılamadı                                               |
 
 **Faz 3 doğrulaması (2026-11-25):** `eslint .` → 0 hata / 32 uyarı ✅ · `tsc -b` ✅ · `vitest run` → **39/39** ✅ · `vite build` → precache 30 dosya, 471 KiB (ham) ✅ · `npm audit --omit=dev` → 0 ✅
 
 **Neler doğrulanmadı ve neden:**
+
 - Uygulama içi tarayıcı (Claude desktop) `navigator.serviceWorker.register('/sw.js')` çağrısını "An unknown error occurred when fetching the script" ile reddediyor. Aynı dosya `fetch` ve `curl` ile 200 dönüyor (`text/javascript`, sözdizimi geçerli), yani sorun bu tarayıcının SW desteğinde. Makinede Chrome yok, Playwright tarayıcısı da kurulmadı.
 - Bunun yerine üretilen `sw.js` incelendi:
   - 3 runtime route doğru serileştirilmiş (sabitler satır içine gömülmüş, dış değişken bağımlılığı yok).
@@ -210,6 +225,7 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
   - Manifest `/manifest.webmanifest` olarak üretilip `index.html`'e eklendi.
 
 **Cihaz kontrol listesi (deploy öncesi):**
+
 1. Android Chrome: "Uygulamayı yükle" çıkıyor mu, maskable ikon kırpılmadan görünüyor mu, standalone açılıyor mu?
 2. DevTools → Application: SW `activated`, `workbox-precache-*` 30 kayıt, manifest hatasız.
 3. Uygulama açıkken uçak modu: sayfalar arası geçiş ve landing çalışıyor mu, çevrimdışı banner görünüyor mu?
@@ -218,15 +234,18 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 6. Logout sonrası DevTools'ta `api-personal-v1` cache'inin silindiği.
 
 ### Yeni bulgular
+
 - **Offline oturum sınırı (🟠, karar gerekli).** Access token bellekte (SEC tasarımı gereği). Kurulu uygulama çevrimdışıyken soğuk başlatılırsa `initAuth` refresh yapamıyor ve kullanıcı landing'e yönleniyor. Bu yüzden `api-personal-v1` cache'i sadece uygulama açıkken bağlantı koparsa işe yarıyor. Seçenekler:
   - (a) Mevcut haliyle kabul et.
   - (b) Son `user` bilgisini (token değil) saklayıp offline'da salt-okunur "son görülen" modu aç.
   - (c) Refresh hatası network kaynaklıysa oturumu düşürme.
-  
+
   (c) en ucuzu, ama `AuthContext`'te "offline ama oturum açık" durumu tasarlamak gerekiyor.
+
 - Güncelleme bildirimi ile kurulum ipucu aynı anda çıkarsa ekranın altında üst üste biniyor. Nadir bir durum; düzeltmesi tek bir toast kuyruğu (Faz 4.3 ortak UI ile birlikte).
 
 ### Değişiklik Günlüğü
+
 - **Bağımlılıklar:** `vite-plugin-pwa@2`, `workbox-window` (dev).
 - **`vite.config.ts`:**
   - `VitePWA`: `registerType: 'prompt'`, `injectRegister: false`, `includeManifestIcons: false`.
@@ -261,11 +280,13 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 **Karar:** Seçenek (b). Kurulu uygulama çevrimdışıyken açılırsa kullanıcı landing'e düşmüyor. Son bilinen kullanıcı ve cache'teki veriler salt-okunur olarak gösteriliyor.
 
 **Backend değişikliği gerekmedi, issue açılmadı.**
+
 - Mod tamamen istemci tarafında çalışıyor.
 - Tek olası backend bağımlılığı, kişisel yanıtlarda `Vary: Authorization` header'ıydı (çevrimdışı istekler token taşımadığı için cache eşleşmesi kaçardı). Bu, istemcide `ignoreVary: true` ile giderildi.
 - Workbox `Cache-Control`'e bakmadığı için backend'in cache header'ları da etkilemiyor.
 
 ### Nasıl çalışıyor
+
 1. Her başarılı `/me` yanıtında (login, register, oturum geri yükleme, `refreshUser`) kullanıcı profili `localStorage`'a yazılıyor (`offline_user_snapshot_v1`). Sadece `User` (id, e-posta, doğrulama durumu, katılımcı bilgisi) yazılıyor, **token asla yazılmıyor**.
 2. Açılışta `resolveSession()`:
    - Refresh veya `/me` başarılı → normal oturum.
@@ -277,6 +298,7 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 5. `online` olayı gelince `resolveSession()` tekrar çalışıyor ve normal oturuma (ya da sunucu reddederse çıkışa) geçiliyor.
 
 ### Salt-okunur modda kapatılanlar (çevrimdışıyken genel olarak)
+
 - **Profile:** hesap silme linki gizleniyor.
 - **Keşif Soruları:** "Yeni Soru Sor" gizleniyor, "Cevapla" ve "Gönder" devre dışı.
 - **Home:** doğrulama e-postası butonu devre dışı.
@@ -284,9 +306,11 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 - **Banner metni:** "Son görülen bilgiler gösteriliyor; değişiklik yapmak için bağlantı gerekiyor."
 
 ### Gizlilik notu
+
 Snapshot, kişisel veriyi (ad, soyad, bölüm, e-posta) cihazda kalıcı olarak tutuyor. Şu durumlarda siliniyor: logout, hesap silme, sunucunun refresh'i reddetmesi (hem `AuthContext` hem `apiFetch` içinde), `/me`'nin reddedilmesi. KVKK metninde "cihazda yerel olarak saklanan veriler" ifadesinin olup olmadığına bakılmalı; gerekirse bir cümle eklenmeli (hukuki/içerik kararı).
 
 ### Doğrulama
+
 `eslint .` → 0 hata ✅ · `tsc -b` ✅ · `vitest run` → **51/51** ✅ (+12) · `vite build` ✅ (`sw.js`'te `matchOptions:{ignoreVary:!0}` görüldü).
 
 Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline akışı **cihazda test edilmedi**. Cihaz kontrol listesine madde eklendi:
@@ -294,6 +318,7 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
 7. Kurulu uygulamada giriş yap, Eşleşme ve Keşif Soruları sayfalarını aç, uygulamayı kapat. Uçak modunda yeniden aç → Home açılmalı (landing değil), eşleşme ve sorular cache'ten görünmeli, yazma aksiyonları kapalı olmalı. Bağlantıyı aç → banner kaybolmalı, aksiyonlar açılmalı.
 
 ### Değişiklik Günlüğü
+
 - **Yeni:** `src/pwa/userSnapshot.ts` (save/load/clear, bozuk veriye karşı doğrulama).
 - **`api/auth.ts`:** `refreshAccess` → `ApiException` için `null`, diğer hatalar için rethrow.
 - **`api/apiFetch.ts`:** sunucu refresh'i reddedince snapshot da siliniyor.
@@ -310,6 +335,7 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
   - `AuthContext.test.tsx`'e +7 senaryo: snapshot yazma, offline soğuk başlatma (snapshot var/yok), sunucu reddinde ve `/me` reddinde temizlik, bağlantı gelince çıkış, logout'ta temizlik. Login testi "cache login'den önce temizleniyor" sıralamasını doğrulayacak şekilde güncellendi.
 
 ### Faz 3b incelemesi (2026-11-25)
+
 `2650f0b` incelendi ve doğrulandı: `eslint` 0 hata · `tsc` ✅ · 51/51 test ✅ · build ✅ (`sw.js`'te `ignoreVary` var) · prod audit 0. Tek bir kenar durum bulundu ve Faz 4a'da (4.1) düzeltildi: açılışta backend 5xx/429 dönerse bu da "oturum reddedildi" sayılıyor, snapshot ve kişisel cache siliniyordu.
 
 ---
@@ -318,24 +344,25 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
 
 İki parçada ilerleniyor. **4a** (bu bölüm): görsel kontrol gerektirmeyen güvenlik ve mimari işleri. **4b**: görsel etkisi olanlar (4.3 ortak Modal/a11y, 4.6 Chat CSS, 4.7 scroll), veri katmanı (4.2), Register bölme (4.4), Prettier (4.10).
 
-| # | İş | Durum | Not |
-|---|---|---|---|
-| 4.1 | Tek refresh, oturum sinyali, socket token | ✅ | SEC-5, SEC-6, SEC-7 kapandı |
-| 4.2 | Veri katmanı (status tekrarları) | ✅ | 4b'de, aşağıya bakın |
-| 4.3 | Ortak erişilebilir Modal, a11y uyarıları | ✅ | 4b'de, aşağıya bakın |
-| 4.4 | Register'ı bölme | 🟡 | Saf fonksiyonlar (Faz 1) ve soru verisi (4b) ayrıldı. Wizard hook'u yapılmadı, getirisi düşük |
-| 4.5 | Merkezi hata mesajları | ✅ | CC-6 |
-| 4.6 | Chat boyut senkronu, sayfalama | 🟡 | Boyut senkronu ✅ (4b). Sayfalama yapılmadı: "daha fazla yükle" için backend'in `offset` davranışı ve UI tasarımı gerekiyor |
-| 4.7 | Scroll hack'leri | ⏸️ | Ertelendi: mobil adres çubuğu sorununu hedefliyor, gerçek mobil cihaz olmadan doğrulanamaz |
-| 4.8 | İçerik/konfigürasyon | ✅ | CC-9 |
-| 4.9 | `FramedInput` autoComplete | ✅ | SEC-10 |
-| 4.10 | Prettier | 🟡 | Yapılandırma ✅ (4b). Formatlama ayrı commit olarak bekliyor (hatırlatmalara bakın) |
+| #    | İş                                        | Durum | Not                                                                                                                         |
+| ---- | ----------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------- |
+| 4.1  | Tek refresh, oturum sinyali, socket token | ✅    | SEC-5, SEC-6, SEC-7 kapandı                                                                                                 |
+| 4.2  | Veri katmanı (status tekrarları)          | ✅    | 4b'de, aşağıya bakın                                                                                                        |
+| 4.3  | Ortak erişilebilir Modal, a11y uyarıları  | ✅    | 4b'de, aşağıya bakın                                                                                                        |
+| 4.4  | Register'ı bölme                          | 🟡    | Saf fonksiyonlar (Faz 1) ve soru verisi (4b) ayrıldı. Wizard hook'u yapılmadı, getirisi düşük                               |
+| 4.5  | Merkezi hata mesajları                    | ✅    | CC-6                                                                                                                        |
+| 4.6  | Chat boyut senkronu, sayfalama            | 🟡    | Boyut senkronu ✅ (4b). Sayfalama yapılmadı: "daha fazla yükle" için backend'in `offset` davranışı ve UI tasarımı gerekiyor |
+| 4.7  | Scroll hack'leri                          | ⏸️    | Ertelendi: mobil adres çubuğu sorununu hedefliyor, gerçek mobil cihaz olmadan doğrulanamaz                                  |
+| 4.8  | İçerik/konfigürasyon                      | ✅    | CC-9                                                                                                                        |
+| 4.9  | `FramedInput` autoComplete                | ✅    | SEC-10                                                                                                                      |
+| 4.10 | Prettier                                  | 🟡    | Yapılandırma ✅ (4b). Formatlama ayrı commit olarak bekliyor (hatırlatmalara bakın)                                         |
 
 **Faz 4a doğrulaması (2026-11-25):** `eslint .` → 0 hata / 31 uyarı (bir `autoFocus` uyarısı kalktı) ✅ · `tsc -b` ✅ · `vitest run` → **76/76** (+25) ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 ✅ · Prod build'de login (`autocomplete` değerleri ve görünüm) ve landing duyuru modalı kontrol edildi ✅
 
 ### Değişiklik Günlüğü
 
 #### 4.1 — Auth katmanı
+
 - **Tek refresh (SEC-5):** `apiFetch.ts`'te `refreshSession()` var. Eşzamanlı çağrılar tek isteği paylaşıyor (`??=` + `finally`).
   - Sunucu reddederse `false` döner. Ağ hatası ve geçici sunucu hatalarında (5xx/429) hata fırlatır.
   - `auth.ts`'teki `refreshAccess()` artık bunun ince bir sarmalayıcısı; ikinci (dedupe'suz) implementasyon kalktı.
@@ -354,6 +381,7 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
   - Yeni `chat.test.ts` (4): token yokken hata, her denemede güncel token, ret sonrası tek refresh, transport hatasında refresh yok.
 
 #### 4.5 — Hata mesajları
+
 - Yeni `src/api/errorMessages.ts`:
   - `describeApiError(err, byCode)`: sayfaya özel kod metinleri, `VALIDATION_ERROR` detayları, backend mesajı, genel fallback.
   - `getEmailTokenProblem(err)`: `'used' | 'expired' | 'unauthorized'`. Mesaj metni eşleştirmesi (`'Token used'`, `expired`/`invalid`) artık **sadece burada**; backend kod gönderince değişecek tek yer.
@@ -363,6 +391,7 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
 - `errorMessages.test.ts` (9 test).
 
 #### 4.8 — İçerik/konfigürasyon
+
 - Yeni `src/config/event.ts`: `EVENT_ANNOUNCEMENT` (görsel, X linki, storage key) ve `CHAT_NOTICE` (başlık, paragraflar, storage key).
 - `AnnouncementModal`, `ChatAnnouncementModal` ve `Chat` buradan okuyor.
 - İçerik düzeltmeleri:
@@ -370,6 +399,7 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
   - Duyuru görselinin `alt`'ı "Modal frame" yerine "Etkinlik duyurusu" oldu.
 
 #### 4.9 — FramedInput
+
 - Props artık `InputHTMLAttributes`'tan türüyor ve `<input>`'a aktarılıyor (`autoComplete`, `inputMode`, `aria-*` vb.). `className` wrapper'da kalıyor.
 - `autoComplete` değerleri:
   - Login: `email`, `current-password`
@@ -382,6 +412,7 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
 ## Faz 4b — Görsel etkili refactor
 
 **Doğrulama yöntemi:** Giriş gerektiren sayfaları görebilmek için scratchpad'de geçici bir **mock backend** kuruldu (Node `http`, repo'ya girmedi). `/auth/refresh`, `/me`, `/status`, `/match`, `/questions*` ve `/chat/messages` için sabit veri dönüyor. Değişikliklerden **önce** ve **sonra** build'ler aynı origin'de servis edilip şu ekranlar karşılaştırıldı:
+
 - Home
 - Match profili
 - Profil (kayıt fazında hesap silme linki ve modalı dahil)
@@ -394,26 +425,29 @@ Hepsi görsel olarak aynı. Fark olarak sadece klavye odağı artık görünür 
 
 **Faz 4b doğrulaması (2026-11-25):** `eslint .` → **0 hata / 0 uyarı** (jsx-a11y tekrar `error` seviyesinde) ✅ · `tsc -b` ✅ · `vitest run` → **83/83** (+7) ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 ✅
 
-| # | İş | Durum |
-|---|---|---|
-| 4.2 | `/status` istek tekrarları | ✅ |
-| 4.3 | Erişilebilir modallar, 31 a11y uyarısı → 0 | ✅ |
-| 4.4 | Register soru verisi ayrıldı | ✅ (wizard hook yapılmadı) |
-| 4.6 | Chat buton senkronu CSS'e taşındı | ✅ (sayfalama yapılmadı) |
-| 4.7 | Scroll hack'leri | ⏸️ |
-| 4.10 | Prettier yapılandırması | ✅ (formatlama bekliyor) |
+| #    | İş                                         | Durum                      |
+| ---- | ------------------------------------------ | -------------------------- |
+| 4.2  | `/status` istek tekrarları                 | ✅                         |
+| 4.3  | Erişilebilir modallar, 31 a11y uyarısı → 0 | ✅                         |
+| 4.4  | Register soru verisi ayrıldı               | ✅ (wizard hook yapılmadı) |
+| 4.6  | Chat buton senkronu CSS'e taşındı          | ✅ (sayfalama yapılmadı)   |
+| 4.7  | Scroll hack'leri                           | ⏸️                         |
+| 4.10 | Prettier yapılandırması                    | ✅ (formatlama bekliyor)   |
 
 ### Yeni bulgular
+
 - **Backend çökükken takılı kalan salt-okunur mod (🟡, karar gerekli).** Mock backend kapatıldığında, snapshot'ı olan bir kullanıcı (Faz 3b davranışı gereği) salt-okunur Home'a düştü. Ancak cihaz çevrimiçi olduğu için çevrimdışı bandı görünmüyor ve `online` olayı hiç gelmiyor, yani sayfa yenilenene kadar mod sürüyor. Seçenekler:
   - (a) `isOfflineSession` iken `navigator.onLine` true ise periyodik (ör. 30 sn) `resolveSession` denemesi.
   - (b) Banner'ı `isOfflineSession`'a da bağlayıp "Sunucuya ulaşılamıyor" demek.
-  
+
   İkisi birlikte en iyisi.
+
 - **Ekran görüntüsü notu:** `decoding="async"` olan ekranın üst kısmındaki başlık görselleri, uygulama içi tarayıcıda ilk karede bazen boş yakalandı (sonraki karede tamam). Bu tarayıcı panosunun çizim gecikmesi gibi görünüyor ve gerçek cihazda gözlenmedi. Cihaz kontrolünde başlık görsellerinde "pop-in" olup olmadığına bakılmalı.
 
 ### Değişiklik Günlüğü
 
 #### 4.2 — `/status`
+
 - `getStatus()`: eşzamanlı çağrılar tek isteği paylaşıyor, sonuç 30 sn yeniden kullanılıyor. Hatalar cache'lenmiyor.
 - `status` alanı olmayan yanıtlarda açık bir hata fırlatılıyor (mock'suz preview'da Countdown `undefined` ile çöküyordu).
 - `resetStatusCache()` test yardımcısı eklendi.
@@ -421,6 +455,7 @@ Hepsi görsel olarak aynı. Fark olarak sadece klavye odağı artık görünür 
 - Testler +4: paylaşım, 30 sn sonra yeniden istek, hatanın cache'lenmemesi, geçersiz yanıt.
 
 #### 4.3 — Erişilebilirlik
+
 - **Yeni `hooks/useModalBehavior.ts`:**
   - Esc ile kapatma.
   - Açılınca odak ilk odaklanabilir öğeye geçiyor, Tab/Shift+Tab modal içinde dönüyor.
@@ -445,16 +480,19 @@ Hepsi görsel olarak aynı. Fark olarak sadece klavye odağı artık görünür 
 - **Testler:** `Modal.test.tsx` (3): etiketli dialog, odak alma ve geri verme, scroll kilidi, Tab döngüsü, backdrop ile içeriye tıklama ayrımı.
 
 #### 4.4 — Register
+
 - Yeni `pages/auth/registrationQuestions.ts`: `QUESTIONS`, `MULTI_SELECT_OPTIONS`, `MULTI_SELECT_COUNT = 5`. Seçenek sırası ve kodları imzaya girdiği için backend ile senkron kalması gerektiği notu dosyada.
 - `Array(10)` yerine `QUESTIONS.length`, `5`'ler yerine `MULTI_SELECT_COUNT`. `Register.tsx` 474 → 337 satır.
 
 #### 4.6 — Chat
+
 - Butonu textarea'ya eşitleyen üç effect, `!important` inline stiller ve çift `requestAnimationFrame` kaldırıldı.
 - Yerine tek bir `useLayoutEffect` geldi: textarea'yı 3 satıra kadar büyütüyor, yüksekliğini `--chat-input-height` CSS değişkeniyle butona veriyor (`Chat.css`: `width/height: var(--chat-input-height, 2.5rem)`). Pencere yeniden boyutlanınca da çalışıyor.
 - Hesaba border da katılıyor. Önceden boşken 50px olan kutu yazmaya başlayınca 48px'e düşüyordu; artık 50px'te kalıyor.
 - Ölçüm (mock ile): boşken 50×50, 4 satırda textarea 96px (3 satır sınırı, kaydırma çubuğu açık), buton 96×96. Eski davranışla aynı.
 
 #### 4.10 — Prettier
+
 - `prettier@3`, `.prettierrc.json` (singleQuote, semi, printWidth 110, trailingComma es5, lf), `.prettierignore` (design, public, içerik markdown'ları vb.).
 - Script'ler: `format`, `format:check`. Formatlama **çalıştırılmadı** (hatırlatmalara bakın).
 
@@ -467,11 +505,13 @@ Hepsi görsel olarak aynı. Fark olarak sadece klavye odağı artık görünür 
 **Karar:** (a) ve (b) birlikte uygulandı.
 
 **Doğrulama (2026-11-25):** `eslint .` → 0 hata / 0 uyarı ✅ · `tsc -b` ✅ · `vitest run` → **88/88** (+5) ✅ · Mock backend ile uçtan uca senaryo ✅:
+
 1. Giriş yapıldı, snapshot yazıldı.
 2. Mock kapatıldı, sayfa yenilendi → Home, "Sunucuya şu anda ulaşılamıyor…" bandıyla salt-okunur açıldı.
 3. Mock tekrar açıldı → en geç 30 sn içinde bant kayboldu ve Home'un eşleşme bölümü **sayfa yenilemeden** geldi.
 
 ### Değişiklik Günlüğü
+
 - **`contexts/AuthContext.tsx`:**
   - Salt-okunur moddayken, `online` olayına ek olarak `OFFLINE_SESSION_RETRY_MS` (30 sn) aralıkla ve sadece `navigator.onLine` true iken `resolveSession()` yeniden deneniyor.
   - Üst üste binen denemeler `inFlight` bayrağıyla engelleniyor.

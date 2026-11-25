@@ -15,7 +15,7 @@ export function AnnouncementModal() {
   useEffect(() => {
     // Sadece landing (/) veya home (/home) sayfalarında kontrol et
     const isLandingOrHome = location.pathname === '/' || location.pathname === '/home';
-    
+
     if (!isLandingOrHome) {
       return;
     }
@@ -23,14 +23,14 @@ export function AnnouncementModal() {
     // sessionStorage'dan kontrol et
     // Siteyi kapatıp açınca sessionStorage temizlenir, bu yüzden her yeni oturumda gösterilir
     const hasSeenAnnouncement = sessionStorage.getItem(ANNOUNCEMENT_KEY);
-    
+
     // Eğer bu oturumda gösterilmemişse, göster
     if (!hasSeenAnnouncement) {
       // Kısa bir gecikme ile göster (sayfa yüklenmesi için)
       const timer = setTimeout(() => {
         setIsOpen(true);
       }, 500);
-      
+
       return () => clearTimeout(timer);
     }
   }, [location.pathname]); // Pathname değiştiğinde kontrol et
@@ -48,7 +48,11 @@ export function AnnouncementModal() {
   if (!isOpen) return null;
 
   return (
-    <div className="announcement-modal-backdrop" role="presentation" onClick={closeOnBackdropClick(handleClose)}>
+    <div
+      className="announcement-modal-backdrop"
+      role="presentation"
+      onClick={closeOnBackdropClick(handleClose)}
+    >
       <div
         ref={dialogRef}
         className="announcement-modal-container"
@@ -64,26 +68,18 @@ export function AnnouncementModal() {
           rel="noopener noreferrer"
           className="announcement-modal-link"
         >
-        <img 
-          src={EVENT_ANNOUNCEMENT.image.src}
-          width={EVENT_ANNOUNCEMENT.image.width}
-          height={EVENT_ANNOUNCEMENT.image.height}
-          decoding="async"
-          alt={EVENT_ANNOUNCEMENT.image.alt}
-          className="announcement-modal-frame"
-        />
+          <img
+            src={EVENT_ANNOUNCEMENT.image.src}
+            width={EVENT_ANNOUNCEMENT.image.width}
+            height={EVENT_ANNOUNCEMENT.image.height}
+            decoding="async"
+            alt={EVENT_ANNOUNCEMENT.image.alt}
+            className="announcement-modal-frame"
+          />
         </a>
         <div className="announcement-modal-content">
-          <button 
-            className="announcement-modal-close" 
-            onClick={handleClose} 
-            aria-label="Kapat"
-          >
-            <img 
-              src={frameCheckboxSvg} 
-              alt="" 
-              className="announcement-modal-close-bg"
-            />
+          <button className="announcement-modal-close" onClick={handleClose} aria-label="Kapat">
+            <img src={frameCheckboxSvg} alt="" className="announcement-modal-close-bg" />
             <span className="announcement-modal-close-icon">×</span>
           </button>
         </div>
@@ -91,4 +87,3 @@ export function AnnouncementModal() {
     </div>
   );
 }
-
