@@ -50,6 +50,7 @@ const PersonalInfoStep = ({
           <FramedInput
             type="text"
             id="fullName"
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="İsim Soyisim"

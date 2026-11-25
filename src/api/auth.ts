@@ -1,4 +1,4 @@
-import { apiFetch, setAccessToken, clearAccessToken, ApiException } from './apiFetch';
+import { apiFetch, setAccessToken, clearAccessToken, getAccessToken, refreshSession } from './apiFetch';
 import type {
   LoginRequest,
   LoginResponse,
@@ -53,28 +53,14 @@ export async function getMe(): Promise<MeResponse> {
 }
 
 /**
- * Refresh access token
- * Sets new access token on success. Returns null when the server rejects the
- * session; rethrows network errors so callers can tell "offline" from "logged out".
+ * Restores an access token from the refresh cookie (see refreshSession).
+ * Returns null when the server rejects the session; rethrows network and temporary
+ * server errors so callers can tell "offline" from "logged out".
  */
 export async function refreshAccess(): Promise<RefreshResponse | null> {
-  try {
-    const response = await apiFetch<RefreshResponse>('/auth/refresh', {
-      method: 'POST',
-      skipAuth: true,
-      skipRefresh: true, // Prevent infinite loop
-    });
-    
-    if (response.access) {
-      setAccessToken(response.access);
-    }
-    
-    return response;
-  } catch (error) {
-    clearAccessToken();
-    if (error instanceof ApiException) return null;
-    throw error;
-  }
+  const refreshed = await refreshSession();
+  const access = getAccessToken();
+  return refreshed && access ? { access } : null;
 }
 
 /**

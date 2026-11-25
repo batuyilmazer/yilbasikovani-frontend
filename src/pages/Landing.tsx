@@ -33,9 +33,9 @@ const Landing = () => {
           <p id="login-text">
             Zaten daha önce hesap açtın mı? <Link to="/auth/login">Giriş Yap</Link>
           </p>
-          <div id="scroll-indicator" onClick={scrollToShowcase}>
-            <span>Aşağı Kaydır <span className="scroll-arrow">↓</span></span>
-          </div>
+          <button type="button" id="scroll-indicator" onClick={scrollToShowcase}>
+            <span>Aşağı Kaydır <span className="scroll-arrow" aria-hidden="true">↓</span></span>
+          </button>
         </div>
       </div>
 

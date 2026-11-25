@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import frameCheckboxSvg from '../assets/frameCheckbox.svg';
+import { closeOnBackdropClick, useModalBehavior } from '../hooks/useModalBehavior';
 import './AnnouncementModal.css';
 
-const ANNOUNCEMENT_KEY = 'announcement_shown_v1';
+import { EVENT_ANNOUNCEMENT } from '../config/event';
+
+const ANNOUNCEMENT_KEY = EVENT_ANNOUNCEMENT.storageKey;
 
 export function AnnouncementModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -39,31 +42,37 @@ export function AnnouncementModal() {
     sessionStorage.setItem(ANNOUNCEMENT_KEY, 'true');
   };
 
-  const handleModalClick = (e: React.MouseEvent<HTMLImageElement>) => {
-    e.stopPropagation(); // Container ve backdrop'in onClick'lerini engelle
-    e.preventDefault(); // Varsayılan davranışı engelle
-    // Modal içeriğine tıklandığında linki aç
-    window.open('https://x.com/ituacmsc/status/2002393614010159218', '_blank', 'noopener,noreferrer');
-  };
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalBehavior(isOpen, handleClose, dialogRef);
 
   if (!isOpen) return null;
 
   return (
-    <div className="announcement-modal-backdrop" onClick={handleClose}>
-      <div 
+    <div className="announcement-modal-backdrop" role="presentation" onClick={closeOnBackdropClick(handleClose)}>
+      <div
+        ref={dialogRef}
         className="announcement-modal-container"
-        onClick={(e) => {
-          // Container'a tıklandığında backdrop'e yayılmasını engelle
-          e.stopPropagation();
-        }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={EVENT_ANNOUNCEMENT.image.alt}
+        tabIndex={-1}
       >
+        {/* The whole poster links to the event post */}
+        <a
+          href={EVENT_ANNOUNCEMENT.linkUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="announcement-modal-link"
+        >
         <img 
-          src="/images/etkinlik4x5.webp" width={2000} height={2500} decoding="async" 
-          alt="Modal frame" 
+          src={EVENT_ANNOUNCEMENT.image.src}
+          width={EVENT_ANNOUNCEMENT.image.width}
+          height={EVENT_ANNOUNCEMENT.image.height}
+          decoding="async"
+          alt={EVENT_ANNOUNCEMENT.image.alt}
           className="announcement-modal-frame"
-          onClick={handleModalClick}
-          style={{ cursor: 'pointer' }}
         />
+        </a>
         <div className="announcement-modal-content">
           <button 
             className="announcement-modal-close" 

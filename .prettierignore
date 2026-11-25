@@ -1,0 +1,8 @@
+dist
+coverage
+node_modules
+design
+public
+package-lock.json
+src/contents/*.md
+emailTemplate

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { requestPasswordReset } from '../../api/auth';
-import { ApiException } from '../../api/apiFetch';
+import { describeApiError } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './ForgotPassword.css';
@@ -37,18 +37,9 @@ const ForgotPassword = () => {
       setStatus('success');
     } catch (err) {
       setStatus('error');
-      if (err instanceof ApiException) {
-        if (err.code === 'NOT_FOUND') {
-          setError('Bu e-posta adresi ile kayıtlı bir kullanıcı bulunamadı.');
-        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
-          const messages = err.details.map((d) => d.message).join(' ');
-          setError(messages);
-        } else {
-          setError(err.message || 'Bir hata oluştu. Lütfen tekrar deneyin.');
-        }
-      } else {
-        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
-      }
+      setError(
+        describeApiError(err, { NOT_FOUND: 'Bu e-posta adresi ile kayıtlı bir kullanıcı bulunamadı.' })
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -87,11 +78,14 @@ const ForgotPassword = () => {
               <FramedInput
                 type="email"
                 id="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="ornek@itu.edu.tr"
                 required
                 disabled={isSubmitting}
+                // Single-purpose page: the user came here to fill this one field.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
               />
             </div>

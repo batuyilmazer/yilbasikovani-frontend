@@ -1,6 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { getAccessToken } from './apiFetch';
-import { apiFetch } from './apiFetch';
+import { apiFetch, getAccessToken, refreshSession } from './apiFetch';
 import { API_BASE_URL } from './config';
 import type { ChatMessagesResponse } from './types';
 
@@ -19,25 +18,41 @@ export async function getChatMessages(
 }
 
 /**
- * Socket.IO bağlantısı oluştur
- * Access token socket.handshake.auth.accessToken ile gönderilir
- * @returns Socket.IO socket instance
- * @throws Error if access token not found
+ * Creates the chat socket.
+ * The access token is read on every (re)connection attempt, so automatic reconnects use
+ * the current token instead of the one valid when the socket was created. When the server
+ * refuses the handshake (typically an expired token), the session is refreshed once and
+ * the socket reconnects; a second refusal in a row is left to the UI's connect_error handler.
+ * @throws Error if there is no access token (user is not signed in)
  */
 export function createChatSocket(): Socket {
-  const token = getAccessToken();
-
-  if (!token) {
+  if (!getAccessToken()) {
     throw new Error('Access token not found. Please login first.');
   }
 
   const socket = io(API_BASE_URL, {
-    auth: {
-      accessToken: token, // Backendde socket.handshake.auth.accessToken olarak alınacak
-    },
+    // Backend reads socket.handshake.auth.accessToken
+    auth: (cb) => cb({ accessToken: getAccessToken() }),
     transports: ['websocket', 'polling'],
+  });
+
+  let retriedAfterRefresh = false;
+  socket.on('connect', () => {
+    retriedAfterRefresh = false;
+  });
+  socket.on('connect_error', () => {
+    // socket.active stays true for transport errors (socket.io retries by itself);
+    // it is false when the server's auth middleware refused the connection.
+    if (socket.active || retriedAfterRefresh) return;
+    retriedAfterRefresh = true;
+    void refreshSession()
+      .then((refreshed) => {
+        if (refreshed) socket.connect();
+      })
+      .catch(() => {
+        // Offline or server error: nothing to retry with now.
+      });
   });
 
   return socket;
 }
-

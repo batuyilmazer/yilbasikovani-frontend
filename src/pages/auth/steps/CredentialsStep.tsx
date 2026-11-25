@@ -54,6 +54,7 @@ const CredentialsStep = ({
           <FramedInput
             type="email"
             id="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ornek@itu.edu.tr"
@@ -66,6 +67,7 @@ const CredentialsStep = ({
           <FramedInput
             type="password"
             id="password"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="En az 8 karakter"

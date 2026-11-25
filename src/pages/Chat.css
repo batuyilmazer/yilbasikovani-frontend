@@ -225,10 +225,11 @@
 }
 
 .chat-send-button {
-  width: 2.5rem; /* JavaScript tarafından textarea yüksekliğine göre ayarlanacak (kare kalacak) */
-  height: 2.5rem; /* JavaScript tarafından textarea yüksekliğine göre ayarlanacak */
-  min-width: 2.5rem;
-  min-height: 2.5rem;
+  /* Square, as tall as the textarea: --chat-input-height is set from Chat.tsx */
+  width: var(--chat-input-height, 2.5rem);
+  height: var(--chat-input-height, 2.5rem);
+  min-width: var(--chat-input-height, 2.5rem);
+  min-height: var(--chat-input-height, 2.5rem);
   display: flex;
   align-items: center;
   justify-content: center;

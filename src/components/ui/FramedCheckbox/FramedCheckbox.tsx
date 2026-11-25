@@ -1,5 +1,6 @@
 import './FramedCheckbox.css';
 import frameCheckbox from '../../../assets/frameCheckbox.svg';
+import { onActivationKey } from '../../../utils/a11y';
 
 interface FramedCheckboxProps {
   checked: boolean;
@@ -28,9 +29,11 @@ export const FramedCheckbox = ({
     <div
       className={baseClass}
       onClick={handleClick}
+      onKeyDown={onActivationKey(handleClick)}
       role="checkbox"
       aria-checked={checked}
       aria-disabled={disabled}
+      tabIndex={disabled ? -1 : 0}
       id={id}
     >
       <img src={frameCheckbox} alt="" className="framed-checkbox__bg" />

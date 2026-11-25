@@ -15,6 +15,8 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - [ ] **PWA'yı gerçek cihazda doğrula.** Uygulama içi tarayıcı service worker kaydını desteklemediği için SW çalışırken test edilemedi (ayrıntılar Faz 3 bölümünde). Android Chrome + iOS Safari kontrol listesi Faz 3'te.
 - [ ] **API origin kararı (ROADMAP 3.9).** iOS'ta kurulu PWA'nın cookie deposu Safari'den ayrı ve API ayrı subdomain'de. Refresh cookie'si için `SameSite=None; Secure` gerekiyor, ITP yine de engelleyebilir. Önerilen çözüm `/api` aynı-origin proxy, backend/DevOps koordinasyonu gerektiriyor.
 - [x] **Offline oturum kararı.** (b) seçildi ve uygulandı: salt-okunur "son görülen" modu. Bkz. "Faz 3b".
+- [ ] **Prettier formatlamasını çalıştır.** Yapılandırma eklendi (`.prettierrc.json`, `npm run format`), ama 79 dosyaya dokunan formatlama diff'i mantıksal değişikliklerle karışmasın diye çalıştırılmadı. Mevcut değişiklikler commit edildikten sonra `npm run format` → tek başına bir commit.
+- [x] **Backend çökükken takılı kalan salt-okunur mod.** (a)+(b) uygulandı. Bkz. "Faz 4c".
 
 ---
 
@@ -306,3 +308,177 @@ Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline
   - `pwa/userSnapshot.test.ts`
   - `api/auth.test.ts` (refresh: başarı, red, ağ hatası)
   - `AuthContext.test.tsx`'e +7 senaryo: snapshot yazma, offline soğuk başlatma (snapshot var/yok), sunucu reddinde ve `/me` reddinde temizlik, bağlantı gelince çıkış, logout'ta temizlik. Login testi "cache login'den önce temizleniyor" sıralamasını doğrulayacak şekilde güncellendi.
+
+### Faz 3b incelemesi (2026-11-25)
+`2650f0b` incelendi ve doğrulandı: `eslint` 0 hata · `tsc` ✅ · 51/51 test ✅ · build ✅ (`sw.js`'te `ignoreVary` var) · prod audit 0. Tek bir kenar durum bulundu ve Faz 4a'da (4.1) düzeltildi: açılışta backend 5xx/429 dönerse bu da "oturum reddedildi" sayılıyor, snapshot ve kişisel cache siliniyordu.
+
+---
+
+## Faz 4 — Mimari ve clean code refactor
+
+İki parçada ilerleniyor. **4a** (bu bölüm): görsel kontrol gerektirmeyen güvenlik ve mimari işleri. **4b**: görsel etkisi olanlar (4.3 ortak Modal/a11y, 4.6 Chat CSS, 4.7 scroll), veri katmanı (4.2), Register bölme (4.4), Prettier (4.10).
+
+| # | İş | Durum | Not |
+|---|---|---|---|
+| 4.1 | Tek refresh, oturum sinyali, socket token | ✅ | SEC-5, SEC-6, SEC-7 kapandı |
+| 4.2 | Veri katmanı (status tekrarları) | ✅ | 4b'de, aşağıya bakın |
+| 4.3 | Ortak erişilebilir Modal, a11y uyarıları | ✅ | 4b'de, aşağıya bakın |
+| 4.4 | Register'ı bölme | 🟡 | Saf fonksiyonlar (Faz 1) ve soru verisi (4b) ayrıldı. Wizard hook'u yapılmadı, getirisi düşük |
+| 4.5 | Merkezi hata mesajları | ✅ | CC-6 |
+| 4.6 | Chat boyut senkronu, sayfalama | 🟡 | Boyut senkronu ✅ (4b). Sayfalama yapılmadı: "daha fazla yükle" için backend'in `offset` davranışı ve UI tasarımı gerekiyor |
+| 4.7 | Scroll hack'leri | ⏸️ | Ertelendi: mobil adres çubuğu sorununu hedefliyor, gerçek mobil cihaz olmadan doğrulanamaz |
+| 4.8 | İçerik/konfigürasyon | ✅ | CC-9 |
+| 4.9 | `FramedInput` autoComplete | ✅ | SEC-10 |
+| 4.10 | Prettier | 🟡 | Yapılandırma ✅ (4b). Formatlama ayrı commit olarak bekliyor (hatırlatmalara bakın) |
+
+**Faz 4a doğrulaması (2026-11-25):** `eslint .` → 0 hata / 31 uyarı (bir `autoFocus` uyarısı kalktı) ✅ · `tsc -b` ✅ · `vitest run` → **76/76** (+25) ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 ✅ · Prod build'de login (`autocomplete` değerleri ve görünüm) ve landing duyuru modalı kontrol edildi ✅
+
+### Değişiklik Günlüğü
+
+#### 4.1 — Auth katmanı
+- **Tek refresh (SEC-5):** `apiFetch.ts`'te `refreshSession()` var. Eşzamanlı çağrılar tek isteği paylaşıyor (`??=` + `finally`).
+  - Sunucu reddederse `false` döner. Ağ hatası ve geçici sunucu hatalarında (5xx/429) hata fırlatır.
+  - `auth.ts`'teki `refreshAccess()` artık bunun ince bir sarmalayıcısı; ikinci (dedupe'suz) implementasyon kalktı.
+- **`isSessionRejection(error)`:** 4xx (429 hariç) = oturum bitti; 5xx/429 = geçici.
+  - `AuthContext.resolveSession` geçici hatalarda token'ı bırakıyor ama snapshot ve kişisel cache'i **silmiyor**. Refresh cookie hâlâ geçerli olabilir.
+  - `apiFetch`'in 401 → refresh yolunda da 5xx artık cache silmiyor.
+- **Oturum düştü sinyali (SEC-6):** `onSessionExpired(listener)`. Bir istek sırasında sunucu refresh'i reddedince token, snapshot ve cache temizleniyor, listener'lar çağrılıyor. `AuthProvider` bununla `SIGNED_OUT`'a geçiyor ve korumalı sayfalar landing'e yönleniyor. Önceden state "giriş yapılmış" olarak kalıyordu.
+- **Socket (SEC-7):**
+  - `auth` artık callback; her bağlantı denemesinde güncel token okunuyor.
+  - Sunucu handshake'i reddederse (`socket.active === false`) bir kez `refreshSession()` deneyip `socket.connect()`. Üst üste ikinci ret UI'ın `connect_error` handler'ına bırakılıyor.
+  - Transport hataları socket.io'nun kendi yeniden denemesine bırakılıyor.
+- **Testler:**
+  - `apiFetch.test.ts` +9: listener, 5xx'te cache korunması, `refreshSession`, `isSessionRejection`.
+  - `auth.test.ts` yeniden yazıldı (`refreshSession` mock'lu), +1 test (5xx).
+  - `AuthContext.test.tsx` +2: açılışta 5xx'te verilerin korunması, uzaktan oturum düşmesi.
+  - Yeni `chat.test.ts` (4): token yokken hata, her denemede güncel token, ret sonrası tek refresh, transport hatasında refresh yok.
+
+#### 4.5 — Hata mesajları
+- Yeni `src/api/errorMessages.ts`:
+  - `describeApiError(err, byCode)`: sayfaya özel kod metinleri, `VALIDATION_ERROR` detayları, backend mesajı, genel fallback.
+  - `getEmailTokenProblem(err)`: `'used' | 'expired' | 'unauthorized'`. Mesaj metni eşleştirmesi (`'Token used'`, `expired`/`invalid`) artık **sadece burada**; backend kod gönderince değişecek tek yer.
+- Login, ForgotPassword, VerifyEmail, ResetPassword ve Register bu fonksiyonları kullanıyor. Sayfa metinleri birebir korundu.
+  - `EMAIL_IN_USE` alt mesajı olduğu için Register'da özel durum olarak kaldı.
+  - Küçük davranış farkı: VerifyEmail artık `VALIDATION_ERROR` detaylarını da gösteriyor (önceden backend mesajını gösteriyordu).
+- `errorMessages.test.ts` (9 test).
+
+#### 4.8 — İçerik/konfigürasyon
+- Yeni `src/config/event.ts`: `EVENT_ANNOUNCEMENT` (görsel, X linki, storage key) ve `CHAT_NOTICE` (başlık, paragraflar, storage key).
+- `AnnouncementModal`, `ChatAnnouncementModal` ve `Chat` buradan okuyor.
+- İçerik düzeltmeleri:
+  - "veHediyenizi" yazım hatası "ve hediyenizi" yapıldı.
+  - Duyuru görselinin `alt`'ı "Modal frame" yerine "Etkinlik duyurusu" oldu.
+
+#### 4.9 — FramedInput
+- Props artık `InputHTMLAttributes`'tan türüyor ve `<input>`'a aktarılıyor (`autoComplete`, `inputMode`, `aria-*` vb.). `className` wrapper'da kalıyor.
+- `autoComplete` değerleri:
+  - Login: `email`, `current-password`
+  - Kayıt: `email`, `new-password`, `name`
+  - Şifre unuttum: `email`
+  - Şifre sıfırlama: `new-password` ×2
+
+---
+
+## Faz 4b — Görsel etkili refactor
+
+**Doğrulama yöntemi:** Giriş gerektiren sayfaları görebilmek için scratchpad'de geçici bir **mock backend** kuruldu (Node `http`, repo'ya girmedi). `/auth/refresh`, `/me`, `/status`, `/match`, `/questions*` ve `/chat/messages` için sabit veri dönüyor. Değişikliklerden **önce** ve **sonra** build'ler aynı origin'de servis edilip şu ekranlar karşılaştırıldı:
+- Home
+- Match profili
+- Profil (kayıt fazında hesap silme linki ve modalı dahil)
+- Keşif Soruları ve soru modalı
+- Chat ve uyarı modalı
+- Etkinlik duyuru modalı
+- Landing
+
+Hepsi görsel olarak aynı. Fark olarak sadece klavye odağı artık görünür bir çerçeveyle gösteriliyor.
+
+**Faz 4b doğrulaması (2026-11-25):** `eslint .` → **0 hata / 0 uyarı** (jsx-a11y tekrar `error` seviyesinde) ✅ · `tsc -b` ✅ · `vitest run` → **83/83** (+7) ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 ✅
+
+| # | İş | Durum |
+|---|---|---|
+| 4.2 | `/status` istek tekrarları | ✅ |
+| 4.3 | Erişilebilir modallar, 31 a11y uyarısı → 0 | ✅ |
+| 4.4 | Register soru verisi ayrıldı | ✅ (wizard hook yapılmadı) |
+| 4.6 | Chat buton senkronu CSS'e taşındı | ✅ (sayfalama yapılmadı) |
+| 4.7 | Scroll hack'leri | ⏸️ |
+| 4.10 | Prettier yapılandırması | ✅ (formatlama bekliyor) |
+
+### Yeni bulgular
+- **Backend çökükken takılı kalan salt-okunur mod (🟡, karar gerekli).** Mock backend kapatıldığında, snapshot'ı olan bir kullanıcı (Faz 3b davranışı gereği) salt-okunur Home'a düştü. Ancak cihaz çevrimiçi olduğu için çevrimdışı bandı görünmüyor ve `online` olayı hiç gelmiyor, yani sayfa yenilenene kadar mod sürüyor. Seçenekler:
+  - (a) `isOfflineSession` iken `navigator.onLine` true ise periyodik (ör. 30 sn) `resolveSession` denemesi.
+  - (b) Banner'ı `isOfflineSession`'a da bağlayıp "Sunucuya ulaşılamıyor" demek.
+  
+  İkisi birlikte en iyisi.
+- **Ekran görüntüsü notu:** `decoding="async"` olan ekranın üst kısmındaki başlık görselleri, uygulama içi tarayıcıda ilk karede bazen boş yakalandı (sonraki karede tamam). Bu tarayıcı panosunun çizim gecikmesi gibi görünüyor ve gerçek cihazda gözlenmedi. Cihaz kontrolünde başlık görsellerinde "pop-in" olup olmadığına bakılmalı.
+
+### Değişiklik Günlüğü
+
+#### 4.2 — `/status`
+- `getStatus()`: eşzamanlı çağrılar tek isteği paylaşıyor, sonuç 30 sn yeniden kullanılıyor. Hatalar cache'lenmiyor.
+- `status` alanı olmayan yanıtlarda açık bir hata fırlatılıyor (mock'suz preview'da Countdown `undefined` ile çöküyordu).
+- `resetStatusCache()` test yardımcısı eklendi.
+- Home sayfasında Home + Countdown artık tek istek atıyor.
+- Testler +4: paylaşım, 30 sn sonra yeniden istek, hatanın cache'lenmemesi, geçersiz yanıt.
+
+#### 4.3 — Erişilebilirlik
+- **Yeni `hooks/useModalBehavior.ts`:**
+  - Esc ile kapatma.
+  - Açılınca odak ilk odaklanabilir öğeye geçiyor, Tab/Shift+Tab modal içinde dönüyor.
+  - Kapanınca odak açan öğeye geri dönüyor.
+  - Arka plan scroll'u kilitleniyor.
+  - `closeOnBackdropClick` yardımcısı, container'daki `stopPropagation` hilelerinin yerini aldı.
+- **4 modala uygulandı** (`Modal`, `AnnouncementModal`, `ChatAnnouncementModal`, Keşif Soruları modalı): `role="dialog"`, `aria-modal`, `aria-labelledby`/`aria-label`, `tabIndex=-1`, backdrop'ta `role="presentation"`.
+  - Keşif Soruları modalı gönderim sırasında Esc veya backdrop ile kapanmıyor.
+  - Duyuru modalı artık da scroll'u kilitliyor.
+- **Tıklanabilir öğeler `button`'a çevrildi:**
+  - Landing ve Home "Aşağı Kaydır" göstergeleri (ok işareti `aria-hidden`).
+  - Profil'deki "hesabını silebilirsin" linki.
+  - Keşif Soruları seçenekleri: `aria-pressed`. Buton içinde `<p>` geçersiz olduğu için `<span>` kullanıldı; `button.discovery-question-option` için `display:block; width:100%; text-align:left`.
+  - Duyuru posteri `window.open` yerine gerçek bir `<a target="_blank" rel="noopener noreferrer">` oldu.
+- **Klavye desteği:**
+  - `FramedCheckbox`: `tabIndex`, Enter/Space (`utils/a11y.ts` → `onActivationKey`).
+  - `MultiSelectStep`: sonsuz kaydırma için 27 kopya var. Sadece başlangıç kopyası (`START_COPY_INDEX`) tab ile erişilebilir; diğerleri `aria-hidden` + `tabIndex=-1` (aksi halde 1350 tab durağı olurdu).
+- **Diğer:**
+  - Keşif Soruları'nda `label` → `htmlFor`.
+  - ForgotPassword ve ResetPassword'deki `autoFocus` gerekçeli `eslint-disable` ile bırakıldı (tek amaçlı sayfa).
+- **ESLint:** jsx-a11y kurallarındaki geçici `warn` override'ı kaldırıldı; yeni a11y sorunları artık hata.
+- **Testler:** `Modal.test.tsx` (3): etiketli dialog, odak alma ve geri verme, scroll kilidi, Tab döngüsü, backdrop ile içeriye tıklama ayrımı.
+
+#### 4.4 — Register
+- Yeni `pages/auth/registrationQuestions.ts`: `QUESTIONS`, `MULTI_SELECT_OPTIONS`, `MULTI_SELECT_COUNT = 5`. Seçenek sırası ve kodları imzaya girdiği için backend ile senkron kalması gerektiği notu dosyada.
+- `Array(10)` yerine `QUESTIONS.length`, `5`'ler yerine `MULTI_SELECT_COUNT`. `Register.tsx` 474 → 337 satır.
+
+#### 4.6 — Chat
+- Butonu textarea'ya eşitleyen üç effect, `!important` inline stiller ve çift `requestAnimationFrame` kaldırıldı.
+- Yerine tek bir `useLayoutEffect` geldi: textarea'yı 3 satıra kadar büyütüyor, yüksekliğini `--chat-input-height` CSS değişkeniyle butona veriyor (`Chat.css`: `width/height: var(--chat-input-height, 2.5rem)`). Pencere yeniden boyutlanınca da çalışıyor.
+- Hesaba border da katılıyor. Önceden boşken 50px olan kutu yazmaya başlayınca 48px'e düşüyordu; artık 50px'te kalıyor.
+- Ölçüm (mock ile): boşken 50×50, 4 satırda textarea 96px (3 satır sınırı, kaydırma çubuğu açık), buton 96×96. Eski davranışla aynı.
+
+#### 4.10 — Prettier
+- `prettier@3`, `.prettierrc.json` (singleQuote, semi, printWidth 110, trailingComma es5, lf), `.prettierignore` (design, public, içerik markdown'ları vb.).
+- Script'ler: `format`, `format:check`. Formatlama **çalıştırılmadı** (hatırlatmalara bakın).
+
+---
+
+## Faz 4c — Salt-okunur modun sunucu kesintisinden kurtulması
+
+**Sorun (Faz 4b'de mock ile bulundu):** Cihaz çevrimiçiyken backend'e ulaşılamazsa `resolveSession` bunu ağ hatası sayıp salt-okunur moda geçiyor. Ama `online` olayı hiç gelmediği için mod sayfa yenilenene kadar sürüyordu, çevrimdışı bandı da görünmüyordu (`navigator.onLine === true`).
+
+**Karar:** (a) ve (b) birlikte uygulandı.
+
+**Doğrulama (2026-11-25):** `eslint .` → 0 hata / 0 uyarı ✅ · `tsc -b` ✅ · `vitest run` → **88/88** (+5) ✅ · Mock backend ile uçtan uca senaryo ✅:
+1. Giriş yapıldı, snapshot yazıldı.
+2. Mock kapatıldı, sayfa yenilendi → Home, "Sunucuya şu anda ulaşılamıyor…" bandıyla salt-okunur açıldı.
+3. Mock tekrar açıldı → en geç 30 sn içinde bant kayboldu ve Home'un eşleşme bölümü **sayfa yenilemeden** geldi.
+
+### Değişiklik Günlüğü
+- **`contexts/AuthContext.tsx`:**
+  - Salt-okunur moddayken, `online` olayına ek olarak `OFFLINE_SESSION_RETRY_MS` (30 sn) aralıkla ve sadece `navigator.onLine` true iken `resolveSession()` yeniden deneniyor.
+  - Üst üste binen denemeler `inFlight` bayrağıyla engelleniyor.
+  - Interval ve dinleyici, mod bitince temizleniyor.
+- **`App.tsx`:** `Suspense` artık `key={isOfflineSession ? 'last-seen' : 'live'}` alıyor. Mod bitince sayfalar bir kez yeniden mount ediliyor ve sunucu yokken başarısız olan istekler (ör. `/status`) tekrarlanıyor. Bu yapılmadan oturum düzeliyor ama sayfa eksik kalıyordu (mock ile görüldü).
+- **`pwa/OfflineBanner.tsx`:** Bant artık salt-okunur modda da görünüyor. Cihaz çevrimiçiyse "Sunucuya şu anda ulaşılamıyor… bağlantı düzelince otomatik olarak devam edilecek" mesajını, değilse çevrimdışı mesajını gösteriyor.
+- **Yeni `hooks/useCanWrite.ts`:** `online && !isOfflineSession`. Profile (hesap silme), Home (doğrulama e-postası) ve Keşif Soruları (soru/cevap) artık bunu kullanıyor. Önceden sunucu çökükken bu butonlar açık kalıyordu (`online` true olduğu için). Sayfalardaki değişken adı `canWrite` oldu.
+- **Testler:**
+  - Yeni `OfflineBanner.test.tsx` (3): gizli, çevrimdışı ve sunucuya ulaşılamıyor durumları.
+  - `AuthContext.test.tsx` +2: çevrimiçiyken 30 sn sonra yeniden deneyip canlı oturuma geçme; çevrimdışıyken zamanlayıcıyla deneme yapmama.

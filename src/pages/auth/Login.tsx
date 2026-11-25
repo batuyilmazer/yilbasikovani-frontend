@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
-import { ApiException } from '../../api/apiFetch';
+import { describeApiError } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './Login.css';
@@ -49,19 +49,7 @@ const Login = () => {
       await login({ email, password });
       void navigate(from, { replace: true });
     } catch (err) {
-      if (err instanceof ApiException) {
-        // Handle specific error codes
-        if (err.code === 'INVALID_CREDENTIALS') {
-          setError('E-posta veya şifre hatalı.');
-        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
-          const messages = err.details.map((d) => d.message).join(' ');
-          setError(messages);
-        } else {
-          setError(err.message);
-        }
-      } else {
-        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
-      }
+      setError(describeApiError(err, { INVALID_CREDENTIALS: 'E-posta veya şifre hatalı.' }));
     } finally {
       setIsSubmitting(false);
     }
@@ -86,6 +74,7 @@ const Login = () => {
           <FramedInput
             type="email"
             id="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ornek@itu.edu.tr"
@@ -98,6 +87,7 @@ const Login = () => {
           <FramedInput
             type="password"
             id="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="En az 8 karakter"

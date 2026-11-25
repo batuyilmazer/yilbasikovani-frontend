@@ -39,13 +39,16 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  // When read-only "last seen" mode ends, remount the pages so they reload their data
+  // (requests made while the server was unreachable are not retried on their own).
+  const { isOfflineSession } = useAuth();
   return (
     <>
       <ScrollToTop />
       <AnnouncementModal />
       <OfflineBanner />
       <UpdatePrompt />
-      <Suspense fallback={<PageLoader />}>
+      <Suspense key={isOfflineSession ? "last-seen" : "live"} fallback={<PageLoader />}>
       <Routes>
       {/* Landing page - public, redirects to /home if authenticated */}
       <Route

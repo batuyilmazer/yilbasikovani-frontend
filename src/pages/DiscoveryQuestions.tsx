@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getQuestions, getMyAnswers, getPartnerAnswers, answerQuestion } from '../api/questions';
 import type { DiscoveryQuestion, QuestionAnswer } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useCanWrite } from '../hooks/useCanWrite';
+import { closeOnBackdropClick, useModalBehavior } from '../hooks/useModalBehavior';
 import './DiscoveryQuestions.css';
 
 function DiscoveryQuestions() {
@@ -19,8 +20,8 @@ function DiscoveryQuestions() {
   const [selectedQuestion, setSelectedQuestion] = useState<DiscoveryQuestion | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  // Read-only while offline: answers cannot be sent, cached ones are still shown.
-  const online = useOnlineStatus();
+  // Read-only while answers cannot reach the server; cached ones are still shown.
+  const canWrite = useCanWrite();
 
   const fetchData = useCallback(async () => {
     try {
@@ -89,6 +90,12 @@ function DiscoveryQuestions() {
     setSelectedQuestion(null);
     setAnswerText('');
   };
+
+  const modalRef = useRef<HTMLDivElement>(null);
+  const modalTitleId = useId();
+  const answerFieldId = useId();
+  // Escape/backdrop must not close the dialog while an answer is being sent.
+  useModalBehavior(showModal, () => !submitting && handleCloseModal(), modalRef);
 
   const handleSubmit = async () => {
     if (!selectedQuestion || !answerText.trim()) return;
@@ -188,7 +195,7 @@ function DiscoveryQuestions() {
             })
           )}
 
-          {unansweredQuestions.length > 0 && online && (
+          {unansweredQuestions.length > 0 && canWrite && (
             <FramedButton onClick={handleOpenAskModal} variant="secondary">
               + Yeni Soru Sor
             </FramedButton>
@@ -216,7 +223,7 @@ function DiscoveryQuestions() {
                   <p className="discovery-pending">Karşı taraf soru sordu!</p>
                   <button
                     className="discovery-answer-btn"
-                    disabled={!online}
+                    disabled={!canWrite}
                     onClick={() =>
                       handleOpenAnswerModal(questions.find((q) => q.id === pa.questionId)!)
                     }
@@ -251,9 +258,20 @@ function DiscoveryQuestions() {
 
       {/* Modal */}
       {showModal && (
-        <div className="discovery-modal-overlay" onClick={handleCloseModal}>
-          <div className="discovery-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 className="discovery-modal-title">
+        <div
+          className="discovery-modal-overlay"
+          role="presentation"
+          onClick={closeOnBackdropClick(() => !submitting && handleCloseModal())}
+        >
+          <div
+            ref={modalRef}
+            className="discovery-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={modalTitleId}
+            tabIndex={-1}
+          >
+            <h3 id={modalTitleId} className="discovery-modal-title">
               {modalMode === 'ask' ? 'Soru Seç ve Cevapla' : 'Soruyu Cevapla'}
             </h3>
 
@@ -264,13 +282,15 @@ function DiscoveryQuestions() {
                 </p>
 
                 {unansweredQuestions.map((q) => (
-                  <div
+                  <button
+                    type="button"
                     key={q.id}
                     className={`discovery-question-option ${selectedQuestion?.id === q.id ? 'selected' : ''}`}
+                    aria-pressed={selectedQuestion?.id === q.id}
                     onClick={() => setSelectedQuestion(q)}
                   >
-                    <p>{q.text}</p>
-                  </div>
+                    <span className="discovery-question-option__text">{q.text}</span>
+                  </button>
                 ))}
               </>
             )}
@@ -283,8 +303,9 @@ function DiscoveryQuestions() {
 
             {(selectedQuestion || modalMode === 'answer') && (
               <div className="discovery-answer-input">
-                <label>Cevabın:</label>
+                <label htmlFor={answerFieldId}>Cevabın:</label>
                 <textarea
+                  id={answerFieldId}
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
                   placeholder="Cevabını buraya yaz..."
@@ -304,7 +325,7 @@ function DiscoveryQuestions() {
               <button
                 className="discovery-modal-submit"
                 onClick={handleSubmit}
-                disabled={!selectedQuestion || !answerText.trim() || submitting || !online}
+                disabled={!selectedQuestion || !answerText.trim() || submitting || !canWrite}
               >
                 {submitting ? 'Gönderiliyor...' : 'Gönder'}
               </button>

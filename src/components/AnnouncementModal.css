@@ -142,3 +142,8 @@
   background: rgba(173, 186, 174, 0.5);
 }
 
+
+/* Link wrapper around the poster image (replaces the old image click handler). */
+.announcement-modal-link {
+  display: block;
+}

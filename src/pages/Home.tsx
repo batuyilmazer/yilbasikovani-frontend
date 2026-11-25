@@ -8,12 +8,12 @@ import { FramedButton } from '../components/ui/FramedButton';
 import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
 import { InstallPrompt } from '../pwa/InstallPrompt';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useCanWrite } from '../hooks/useCanWrite';
 import './Home.css';
 
 function Home() {
   const { user, isLoading } = useAuth();
-  const online = useOnlineStatus();
+  const canWrite = useCanWrite();
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [emailError, setEmailError] = useState('');
@@ -116,7 +116,7 @@ function Home() {
                 ) : (
                   <button
                     onClick={handleSendVerificationEmail}
-                    disabled={sendingEmail || !online}
+                    disabled={sendingEmail || !canWrite}
                     className="email-verify-btn"
                   >
                     {sendingEmail ? 'Gönderiliyor...' : 'Doğrulama Epostası Gönder'}
@@ -141,9 +141,9 @@ function Home() {
             </div>
 
             {/* Scroll Indicator */}
-            <div className="home-scroll-indicator" onClick={scrollToShowcase}>
-              <span>Aşağı Kaydır <span className="scroll-arrow">↓</span></span>
-            </div>
+            <button type="button" className="home-scroll-indicator" onClick={scrollToShowcase}>
+              <span>Aşağı Kaydır <span className="scroll-arrow" aria-hidden="true">↓</span></span>
+            </button>
           </div>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { createChatSocket, getChatMessages } from '../api/chat';
 import { getMe } from '../api/auth';
 import { getStatus } from '../api/status';
 import { ChatAnnouncementModal } from '../components/ChatAnnouncementModal';
+import { CHAT_NOTICE } from '../config/event';
 import type { Socket } from 'socket.io-client';
 import type { ChatMessage, NewMessageEvent, SendMessageRequest, ChatErrorEvent, AppStatus } from '../api/types';
 import './Chat.css';
@@ -180,118 +181,32 @@ function Chat() {
     };
   }, [messages]);
 
-  // Initial button sync - runs when component is ready (not loading, not error, refs available)
+  // Grow the textarea with its content up to 3 lines, and keep the square send button
+  // as tall as the textarea (the button reads --chat-input-height in Chat.css).
   useLayoutEffect(() => {
-    // Only sync when component is fully rendered (not in loading/error states)
-    if (loading || error) return;
-    
     const textarea = textareaRef.current;
     const sendButton = sendButtonRef.current;
-    
-    if (textarea && sendButton) {
-      // Calculate textarea height (should be 48px for empty textarea with min-height)
-      const textareaHeight = textarea.offsetHeight || 48; // Fallback to 48 if 0
-      const buttonHeight = sendButton.offsetHeight;
-      
-      if (textareaHeight > 0 && textareaHeight !== buttonHeight) {
-        // Sync button to match textarea using !important to override CSS
-        sendButton.style.setProperty('height', `${textareaHeight}px`, 'important');
-        sendButton.style.setProperty('width', `${textareaHeight}px`, 'important');
-        sendButton.style.setProperty('min-height', `${textareaHeight}px`, 'important');
-        sendButton.style.setProperty('min-width', `${textareaHeight}px`, 'important');
-      }
-    }
-  }, [loading, error]); // Re-run when loading/error state changes
+    if (!textarea || !sendButton) return;
 
-  // Sync button size with textarea on window resize
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    const sendButton = sendButtonRef.current;
-    
-    if (textarea && sendButton) {
-      const syncSize = () => {
-        // Use requestAnimationFrame to ensure DOM is fully rendered
-        requestAnimationFrame(() => {
-          const textareaHeight = textarea.offsetHeight;
-          if (textareaHeight > 0) {
-            sendButton.style.setProperty('height', `${textareaHeight}px`, 'important');
-            sendButton.style.setProperty('width', `${textareaHeight}px`, 'important');
-            sendButton.style.setProperty('min-height', `${textareaHeight}px`, 'important');
-            sendButton.style.setProperty('min-width', `${textareaHeight}px`, 'important');
-          }
-        });
-      };
-      
-      // Sync on window resize
-      window.addEventListener('resize', syncSize);
-      
-      return () => {
-        window.removeEventListener('resize', syncSize);
-      };
-    }
-  }, []);
-
-  // Auto-resize textarea based on content
-  // This runs on mount (newMessage starts as '') and whenever newMessage changes
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      // Reset height to auto to get the correct scrollHeight
+    const fit = () => {
       textarea.style.height = 'auto';
-      
-      // Calculate max height for 3 lines (line-height * 3 + padding)
-      const computedStyle = window.getComputedStyle(textarea);
-      const lineHeight = parseFloat(computedStyle.lineHeight) || 24; // 1rem * 1.5 = 24px
-      const paddingTop = parseFloat(computedStyle.paddingTop) || 12; // 0.75rem = 12px
-      const paddingBottom = parseFloat(computedStyle.paddingBottom) || 12; // 0.75rem = 12px
-      const maxHeightFor3Lines = lineHeight * 3 + paddingTop + paddingBottom; // 3 satır + padding
-      
-      const scrollHeight = textarea.scrollHeight;
-      const finalHeight = Math.min(scrollHeight, maxHeightFor3Lines);
-      
-      // Set height based on scrollHeight, but respect max-height for 3 lines
-      textarea.style.height = `${finalHeight}px`;
-      
-      // Hide scrollbar if content fits in 3 lines (scrollHeight <= maxHeightFor3Lines)
-      // Show scrollbar only if content exceeds 3 lines
-      // Use !important to override any CSS rules
-      if (scrollHeight <= maxHeightFor3Lines) {
-        textarea.style.setProperty('overflow-y', 'hidden', 'important');
-      } else {
-        textarea.style.setProperty('overflow-y', 'auto', 'important');
-      }
+      const style = window.getComputedStyle(textarea);
+      const lineHeight = parseFloat(style.lineHeight) || 24;
+      const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const border = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+      // box-sizing is border-box, so the height includes padding and border.
+      const maxHeight = lineHeight * 3 + padding + border;
+      const contentHeight = textarea.scrollHeight + border;
 
-      // Sync button size with textarea height immediately after setting height
-      // Use requestAnimationFrame to ensure textarea height is fully rendered
-      const sendButton = sendButtonRef.current;
-      if (sendButton) {
-        // Sync immediately using the finalHeight we just calculated
-        // This ensures button matches textarea even when empty
-        sendButton.style.height = `${finalHeight}px`;
-        sendButton.style.width = `${finalHeight}px`;
-        sendButton.style.minHeight = `${finalHeight}px`;
-        sendButton.style.minWidth = `${finalHeight}px`;
-        
-        // Force a reflow to ensure styles are applied
-        void sendButton.offsetHeight;
-        
-        // Then verify with requestAnimationFrame and adjust if needed
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            const textareaHeight = textarea.offsetHeight;
-            const buttonHeight = sendButton.offsetHeight;
-            if (textareaHeight > 0 && textareaHeight !== buttonHeight) {
-              // Adjust if there's a mismatch - use !important to override any CSS
-              sendButton.style.setProperty('height', `${textareaHeight}px`, 'important');
-              sendButton.style.setProperty('width', `${textareaHeight}px`, 'important');
-              sendButton.style.setProperty('min-height', `${textareaHeight}px`, 'important');
-              sendButton.style.setProperty('min-width', `${textareaHeight}px`, 'important');
-            }
-          });
-        });
-      }
-    }
-  }, [newMessage]);
+      textarea.style.height = `${Math.min(contentHeight, maxHeight)}px`;
+      textarea.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
+      sendButton.style.setProperty('--chat-input-height', `${textarea.offsetHeight}px`);
+    };
+
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [newMessage, loading, error]);
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -372,15 +287,13 @@ function Chat() {
 
   return (
     <>
-      <ChatAnnouncementModal 
-        title="Önemli Uyarı"
+      <ChatAnnouncementModal
+        title={CHAT_NOTICE.title}
         content={
           <div className="chat-announcement-content">
-            <p>Chat fonksiyonu buluşmanızı kolay bir şekilde ayarlamanız için eklenmiştir.</p>
-            <p>Özel ve hassas bilgilerinizi buradan paylaşmayın.</p>
-            <p>Buluşmanızı kampüsün kalabalık noktalarında gerçekleştirmenizi şiddetle tavsiye ederiz.</p>
-            <p>Eğer match'iniz inaktifse, nerede buluşacağınıza karar veremiyorsanız ya da eğlenceli bir hediyeleşme deneyimi yaşamak istiyorsanız 26 Aralık 17:00'da İTÜ Ayazağa MekanSAL'da düzenleyeceğimiz etkinliğimize davetlisiniz.</p>
-            <p>Match'iniz inaktifse veHediyenizi hazırlamış olsanız bile bu etkinlikte rastgele bir hediyeleşme deneyimi yaşayabileceksiniz.</p>
+            {CHAT_NOTICE.paragraphs.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
           </div>
         }
       />

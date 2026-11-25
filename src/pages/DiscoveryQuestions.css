@@ -237,10 +237,19 @@
   cursor: not-allowed;
 }
 
-.discovery-question-option p {
+.discovery-question-option p,
+.discovery-question-option__text {
+  display: block;
   color: #f5e2cf;
   font-size: 0.95rem;
   margin: 0;
+}
+
+/* Options are <button>s in "ask" mode: keep the card layout of the former <div>. */
+button.discovery-question-option {
+  display: block;
+  width: 100%;
+  text-align: left;
 }
 
 .discovery-question-option small {

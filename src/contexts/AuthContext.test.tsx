@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../api/auth';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
 import { loadUserSnapshot, saveUserSnapshot } from '../pwa/userSnapshot';
-import { ApiException, clearAccessToken, setAccessToken } from '../api/apiFetch';
+import { ApiException, clearAccessToken, refreshSession, setAccessToken } from '../api/apiFetch';
 import type { MeResponse, User } from '../api/types';
-import { AuthProvider } from './AuthContext';
+import { AuthProvider, OFFLINE_SESSION_RETRY_MS } from './AuthContext';
 import { useAuth, type AuthContextType } from './useAuth';
 
 vi.mock('../api/auth', () => ({
@@ -207,5 +207,64 @@ describe('AuthProvider', () => {
     await act(() => latest.auth!.logout());
 
     expect(loadUserSnapshot()).toBeNull();
+  });
+
+  it('keeps the stored user and cache when the server is temporarily down at start', async () => {
+    saveUserSnapshot(user);
+    api.refreshAccess.mockRejectedValue(new ApiException(503, 'REFRESH_FAILED', 'down'));
+
+    renderProvider();
+
+    await waitFor(() => expect(state()).toBe('out'));
+    expect(loadUserSnapshot()).toEqual(user);
+    expect(clearPersonalCache).not.toHaveBeenCalled();
+  });
+
+  it('signs out when a request finds the session revoked', async () => {
+    setAccessToken('existing');
+    api.getMe.mockResolvedValue(meResponse);
+    renderProvider();
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr'));
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+    await act(async () => {
+      await refreshSession();
+    });
+    vi.unstubAllGlobals();
+
+    expect(state()).toBe('out');
+  });
+
+  it('retries periodically while online if the server was unreachable at start', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    saveUserSnapshot(user);
+    api.refreshAccess.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ access: 'fresh' });
+    api.getMe.mockResolvedValue(meResponse);
+    renderProvider();
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr:offline'));
+
+    act(() => {
+      vi.advanceTimersByTime(OFFLINE_SESSION_RETRY_MS);
+    });
+
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr'));
+    vi.useRealTimers();
+  });
+
+  it('does not retry on the timer while the device is offline', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    saveUserSnapshot(user);
+    api.refreshAccess.mockRejectedValue(networkError());
+    renderProvider();
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr:offline'));
+
+    act(() => {
+      vi.advanceTimersByTime(OFFLINE_SESSION_RETRY_MS * 3);
+    });
+
+    expect(api.refreshAccess).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

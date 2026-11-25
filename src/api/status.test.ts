@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { getNextPhaseInfo } from './status';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiFetch } from './apiFetch';
+import { getNextPhaseInfo, getStatus, resetStatusCache } from './status';
 import type { AppState, AppStatus } from './types';
+
+vi.mock('./apiFetch', () => ({ apiFetch: vi.fn() }));
+const apiFetchMock = vi.mocked(apiFetch);
 
 const baseStatus: Omit<AppStatus, 'currentState'> = {
   registrationDeadline: '2026-12-10T21:00:00.000Z',
@@ -23,5 +27,48 @@ describe('getNextPhaseInfo', () => {
 
   it.each(['DELIVERY_AND_CHAT_PHASE', 'OVER'] as const)('%s has no countdown target', (current) => {
     expect(getNextPhaseInfo(statusFor(current))).toEqual({ nextPhase: 'OVER', targetDate: null });
+  });
+});
+
+describe('getStatus', () => {
+  const status = statusFor('MATCHED_PHASE');
+
+  beforeEach(() => {
+    resetStatusCache();
+    apiFetchMock.mockReset();
+    vi.useRealTimers();
+  });
+
+  it('shares one request between concurrent callers', async () => {
+    apiFetchMock.mockResolvedValue({ status });
+
+    const [a, b] = await Promise.all([getStatus(), getStatus()]);
+
+    expect(a).toEqual(status);
+    expect(b).toEqual(status);
+    expect(apiFetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('fetches again after 30 seconds', async () => {
+    vi.useFakeTimers();
+    apiFetchMock.mockResolvedValue({ status });
+
+    await getStatus();
+    vi.advanceTimersByTime(31_000);
+    await getStatus();
+
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache failures', async () => {
+    apiFetchMock.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce({ status });
+
+    await expect(getStatus()).rejects.toBeInstanceOf(TypeError);
+    await expect(getStatus()).resolves.toEqual(status);
+  });
+
+  it('rejects responses without a status', async () => {
+    apiFetchMock.mockResolvedValue({});
+    await expect(getStatus()).rejects.toThrow('Unexpected /status response');
   });
 });

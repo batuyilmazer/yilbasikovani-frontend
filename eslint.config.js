@@ -28,13 +28,6 @@ export default defineConfig([
     rules: {
       // React ignores the return value of event handlers; async handlers are fine there.
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
-      // TODO(refactor2601 Faz 4.3): clickable div/span elements need to become buttons
-      // (styling change, needs visual check). Kept as warnings so the debt stays visible.
-      ...Object.fromEntries(
-        Object.entries(jsxA11y.flatConfigs.recommended.rules)
-          .filter(([, level]) => level !== 'off')
-          .map(([rule]) => [rule, 'warn']),
-      ),
     },
   },
   {

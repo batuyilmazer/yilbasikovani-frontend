@@ -2,11 +2,17 @@ import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyEmailWithToken } from '../../api/auth';
 import { useAuth } from '../../contexts/useAuth';
-import { ApiException } from '../../api/apiFetch';
+import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './VerifyEmail.css';
 
 type VerifyStatus = 'loading' | 'success' | 'error' | 'no-token';
+
+const VERIFY_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
+  used: 'Bu doğrulama linki daha önce kullanılmış.',
+  expired: 'Doğrulama linki geçersiz veya süresi dolmuş.',
+  unauthorized: 'Doğrulama başarısız. Lütfen giriş yapın ve tekrar deneyin.',
+};
 
 const VerifyEmail = () => {
   const [searchParams] = useSearchParams();
@@ -37,19 +43,8 @@ const VerifyEmail = () => {
         setStatus('success');
       } catch (err) {
         setStatus('error');
-        if (err instanceof ApiException) {
-          if (err.message.includes('Token used')) {
-            setErrorMessage('Bu doğrulama linki daha önce kullanılmış.');
-          } else if (err.message.includes('expired') || err.message.includes('invalid')) {
-            setErrorMessage('Doğrulama linki geçersiz veya süresi dolmuş.');
-          } else if (err.code === 'UNAUTHORIZED') {
-            setErrorMessage('Doğrulama başarısız. Lütfen giriş yapın ve tekrar deneyin.');
-          } else {
-            setErrorMessage(err.message);
-          }
-        } else {
-          setErrorMessage('Bir hata oluştu. Lütfen tekrar deneyin.');
-        }
+        const problem = getEmailTokenProblem(err);
+        setErrorMessage(problem ? VERIFY_TOKEN_MESSAGES[problem] : describeApiError(err));
       }
     };
 

@@ -4,6 +4,9 @@ import {
   apiFetch,
   clearAccessToken,
   getAccessToken,
+  isSessionRejection,
+  onSessionExpired,
+  refreshSession,
   setAccessToken,
 } from './apiFetch';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
@@ -147,5 +150,54 @@ describe('apiFetch', () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     await expect(apiFetch('/auth/logout')).resolves.toEqual({});
+  });
+
+  it('notifies session-expired listeners when the server rejects the refresh', async () => {
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    setAccessToken('expired');
+    fetchMock.mockResolvedValueOnce(json({}, 401)).mockResolvedValueOnce(json({}, 401));
+
+    await expect(apiFetch('/me')).rejects.toMatchObject({ status: 401 });
+
+    expect(listener).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('keeps the session data when refresh hits a temporary server error', async () => {
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    setAccessToken('expired');
+    fetchMock.mockResolvedValueOnce(json({}, 401)).mockResolvedValueOnce(json({}, 503));
+
+    await expect(apiFetch('/me')).rejects.toMatchObject({ status: 401 });
+
+    expect(clearPersonalCache).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+});
+
+describe('refreshSession', () => {
+  it('throws temporary server errors instead of reporting a rejection', async () => {
+    fetchMock.mockResolvedValueOnce(json({}, 502));
+    await expect(refreshSession()).rejects.toMatchObject({ status: 502 });
+  });
+
+  it('resolves false when the server rejects the refresh cookie', async () => {
+    fetchMock.mockResolvedValueOnce(json({}, 401));
+    await expect(refreshSession()).resolves.toBe(false);
+  });
+});
+
+describe('isSessionRejection', () => {
+  it.each([
+    [new ApiException(401, 'X', ''), true],
+    [new ApiException(403, 'X', ''), true],
+    [new ApiException(429, 'X', ''), false],
+    [new ApiException(500, 'X', ''), false],
+    [new TypeError('Failed to fetch'), false],
+  ])('%s -> %s', (error, expected) => {
+    expect(isSessionRejection(error)).toBe(expected);
   });
 });

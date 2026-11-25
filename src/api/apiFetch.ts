@@ -46,49 +46,64 @@ export function clearAccessToken(): void {
   accessToken = null;
 }
 
-// Flag to prevent multiple refresh attempts
-let isRefreshing = false;
+/**
+ * True when the server answered that the session is over (bad or expired refresh cookie).
+ * 5xx and 429 are temporary server problems, not a verdict on the session.
+ */
+export const isSessionRejection = (error: unknown): boolean =>
+  error instanceof ApiException && error.status < 500 && error.status !== 429;
+
+type SessionExpiredListener = () => void;
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+
+/** Called after the server rejects a refresh, i.e. the user has been signed out remotely. */
+export function onSessionExpired(listener: SessionExpiredListener): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => sessionExpiredListeners.delete(listener);
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
-async function refreshAccessToken(): Promise<boolean> {
-  if (isRefreshing && refreshPromise) {
-    return refreshPromise;
+async function requestNewAccessToken(): Promise<boolean> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch (networkError) {
+    // Offline: keep the cache and stored user, let the caller decide.
+    clearAccessToken();
+    throw networkError;
   }
 
-  isRefreshing = true;
-  refreshPromise = (async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+  if (!response.ok) {
+    clearAccessToken();
+    const error = new ApiException(response.status, 'REFRESH_FAILED', getDefaultErrorMessage(response.status));
+    if (!isSessionRejection(error)) throw error;
+    // The server ended the session: remove everything stored for this user.
+    clearUserSnapshot();
+    await clearPersonalCache();
+    sessionExpiredListeners.forEach((listener) => listener());
+    return false;
+  }
 
-      if (!response.ok) {
-        // The server ended the session; network errors (offline) land in catch and keep the cache.
-        clearAccessToken();
-        clearUserSnapshot();
-        await clearPersonalCache();
-        return false;
-      }
+  const data = (await response.json()) as RefreshResponse;
+  if (!data.access) return false;
+  setAccessToken(data.access);
+  return true;
+}
 
-      const data = (await response.json()) as RefreshResponse;
-      if (data.access) {
-        setAccessToken(data.access);
-        return true;
-      }
-      return false;
-    } catch {
-      clearAccessToken();
-      return false;
-    } finally {
-      isRefreshing = false;
-      refreshPromise = null;
-    }
-  })();
-
+/**
+ * Gets a new access token from the refresh cookie. Concurrent callers share one request.
+ * Resolves false when the server rejects the session; throws on network errors and on
+ * temporary server errors (5xx/429) so callers can tell "offline" from "signed out".
+ */
+export function refreshSession(): Promise<boolean> {
+  refreshPromise ??= requestNewAccessToken().finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }
 
@@ -132,7 +147,8 @@ export async function apiFetch<T>(
 
   // If 401 and not skipping refresh, try to refresh the token
   if (response.status === 401 && !skipRefresh && !skipAuth) {
-    const refreshed = await refreshAccessToken();
+    // If the refresh itself fails (offline, server error), surface the original 401.
+    const refreshed = await refreshSession().catch(() => false);
     if (refreshed) {
       // Retry the original request with new token
       const newToken = getAccessToken();

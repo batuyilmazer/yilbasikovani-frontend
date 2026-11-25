@@ -1,60 +1,13 @@
 import { useRef, useCallback, useEffect } from 'react';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
+import { onActivationKey } from '../../../utils/a11y';
+import { MULTI_SELECT_COUNT, MULTI_SELECT_OPTIONS } from '../registrationQuestions';
 import './MultiSelectStep.css';
 
-// 50 options with label -> value mapping
-const MULTI_SELECT_OPTIONS: { label: string; value: string }[] = [
-  { label: "Edebiyat & Kitap", value: "A" },
-  { label: "Fantastik/Sci-Fi", value: "B" },
-  { label: "Sanat & Tasarım", value: "C" },
-  { label: "Film & Dizi & Sinema", value: "D" },
-  { label: "Dizi & Streaming", value: "E" },
-  { label: "Video Oyunları", value: "F" },
-  { label: "Rock/Metal Müzik", value: "G" },
-  { label: "Yazılım & Kodlama", value: "H" },
-  { label: "Dağcılık", value: "I" },
-  { label: "Kahve Kültürü", value: "J" },
-  { label: "Mutfak & Yemek Yapmak", value: "K" },
-  { label: "Alternatif Müzik", value: "L" },
-  { label: "Klasik Müzik & Caz", value: "M" },
-  { label: "Spor & Fitness", value: "N" },
-  { label: "Doğa Yürüyüşü", value: "O" },
-  { label: "Fotoğrafçılık", value: "P" },
-  { label: "Finans & Yatırım", value: "Q" },
-  { label: "Gönüllülük Faaliyetleri", value: "R" },
-  { label: "Yoga & Meditasyon", value: "S" },
-  { label: "Bisiklete Binmek", value: "T" },
-  { label: "Satranç & Strateji Oyunları", value: "U" },
-  { label: "Kış Sporları", value: "V" },
-  { label: "Tiyatro", value: "W" },
-  { label: "Masa Oyunları", value: "X" },
-  { label: "Eskrim", value: "Y" },
-  { label: "Tarih & Politika", value: "Z" },
-  { label: "Enstrüman Çalmak", value: "a" },
-  { label: "Astroloji", value: "b" },
-  { label: "Örgü / El Sanatları", value: "c" },
-  { label: "Kampçılık", value: "d" },
-  { label: "Bahçe İşleri & Bitki Bakımı", value: "e" },
-  { label: "Formula 1", value: "f" },
-  { label: "Dans", value: "g" },
-  { label: "Astronomi ve Uzay", value: "h" },
-  { label: "Koleksiyonculuk", value: "i" },
-  { label: "Resim Yapmak", value: "j" },
-  { label: "Dijital Çizim / İllüstrasyon", value: "k" },
-  { label: "Futbol", value: "l" },
-  { label: "Borsa & Kripto", value: "m" },
-  { label: "Dövüş sanatları", value: "n" },
-  { label: "E-Spor", value: "o" },
-  { label: "Evcil Hayvanlar", value: "p" },
-  { label: "Koşulara katılmak", value: "q" },
-  { label: "Gurme Gezileri", value: "r" },
-  { label: "Moda Tasarımı", value: "s" },
-  { label: "Basketbol", value: "t" },
-  { label: "Çizgi Roman", value: "u" },
-  { label: "Yazı yazmak", value: "v" },
-  { label: "Tenis / Raket Sporları", value: "w" },
-  { label: "Komedi", value: "x" },
-];
+
+// Each row is repeated so it can scroll "infinitely"; scrolling starts at the middle copy.
+const DUPLICATE_COUNT = 27;
+const START_COPY_INDEX = 13;
 
 // Split options into 5 rows of 10
 const ROWS = [
@@ -83,19 +36,17 @@ const MultiSelectStep = ({
   error,
 }: MultiSelectStepProps) => {
   const selectionCount = selectedOptions.length;
-  const isMaxSelected = selectionCount >= 5;
+  const isMaxSelected = selectionCount >= MULTI_SELECT_COUNT;
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Number of times to duplicate content (27x for smoother infinite scroll)
-  const DUPLICATE_COUNT = 27;
 
   // Initialize scroll position to the middle
   useEffect(() => {
     const el = scrollRef.current;
     if (el) {
-      // Start at middle (13/27 ≈ 48%)
+      // Start at the middle copy
       const segmentWidth = el.scrollWidth / DUPLICATE_COUNT;
-      el.scrollLeft = segmentWidth * 13;
+      el.scrollLeft = segmentWidth * START_COPY_INDEX;
     }
   }, []);
 
@@ -142,7 +93,10 @@ const MultiSelectStep = ({
     };
   }, []);
 
-  const renderOption = (option: { label: string; value: string }, keyPrefix: string) => {
+  // Only the copy the row starts scrolled to is exposed to keyboard and screen readers;
+  // the other copies exist for the infinite-scroll effect.
+  const renderOption = (option: { label: string; value: string }, copyIndex: number) => {
+    const isPrimaryCopy = copyIndex === START_COPY_INDEX;
     const isSelected = selectedOptions.includes(option.value);
     const isDisabled = isSubmitting || (!isSelected && isMaxSelected);
 
@@ -154,10 +108,14 @@ const MultiSelectStep = ({
 
     return (
       <div
-        key={`${keyPrefix}-${option.value}`}
+        key={`copy${copyIndex}-${option.value}`}
         role="checkbox"
         aria-checked={isSelected}
+        aria-disabled={isDisabled}
+        aria-hidden={isPrimaryCopy ? undefined : true}
+        tabIndex={isPrimaryCopy && !isDisabled ? 0 : -1}
         onClick={handleClick}
+        onKeyDown={onActivationKey(handleClick)}
         className={`multi-select-option ${isSelected ? 'multi-select-option--selected' : ''} ${isDisabled && !isSelected ? 'multi-select-option--disabled' : ''}`}
       >
         <span className="multi-select-label">{option.label}</span>
@@ -169,7 +127,7 @@ const MultiSelectStep = ({
   const renderRow = (row: typeof MULTI_SELECT_OPTIONS, rowIndex: number) => (
     <div key={`row-${rowIndex}`} className="multi-select-row">
       {Array.from({ length: DUPLICATE_COUNT }, (_, copyIndex) =>
-        row.map((option) => renderOption(option, `copy${copyIndex}`))
+        row.map((option) => renderOption(option, copyIndex))
       )}
     </div>
   );
@@ -185,7 +143,7 @@ const MultiSelectStep = ({
           className="register-title-image"
         />
         <p className="multi-select-count">
-          Seçilen: {selectionCount} / 5
+          Seçilen: {selectionCount} / {MULTI_SELECT_COUNT}
         </p>
 
         <div
@@ -210,7 +168,7 @@ const MultiSelectStep = ({
         </button>
         <FramedButton
           onClick={onNext}
-          disabled={isSubmitting || selectionCount !== 5}
+          disabled={isSubmitting || selectionCount !== MULTI_SELECT_COUNT}
           className="register-submit-btn"
         >
           İlerle

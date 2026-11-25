@@ -1,12 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { resetPasswordWithToken } from '../../api/auth';
-import { ApiException } from '../../api/apiFetch';
+import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './ResetPassword.css';
 
 type ResetPasswordStatus = 'form' | 'loading' | 'success' | 'error' | 'no-token';
+
+const RESET_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
+  used: 'Bu şifre sıfırlama linki daha önce kullanılmış. Lütfen yeni bir link talep edin.',
+  expired: 'Şifre sıfırlama linki geçersiz veya süresi dolmuş. Lütfen yeni bir link talep edin.',
+  unauthorized: 'Token geçersiz. Lütfen e-postadaki linki tekrar kullanın.',
+};
 
 const ResetPassword = () => {
   const [searchParams] = useSearchParams();
@@ -68,22 +74,8 @@ const ResetPassword = () => {
       }, 3000);
     } catch (err) {
       setStatus('error');
-      if (err instanceof ApiException) {
-        if (err.message.includes('Token used')) {
-          setError('Bu şifre sıfırlama linki daha önce kullanılmış. Lütfen yeni bir link talep edin.');
-        } else if (err.message.includes('expired') || err.message.includes('invalid')) {
-          setError('Şifre sıfırlama linki geçersiz veya süresi dolmuş. Lütfen yeni bir link talep edin.');
-        } else if (err.code === 'UNAUTHORIZED') {
-          setError('Token geçersiz. Lütfen e-postadaki linki tekrar kullanın.');
-        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
-          const messages = err.details.map((d) => d.message).join(' ');
-          setError(messages);
-        } else {
-          setError(err.message || 'Bir hata oluştu. Lütfen tekrar deneyin.');
-        }
-      } else {
-        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
-      }
+      const problem = getEmailTokenProblem(err);
+      setError(problem ? RESET_TOKEN_MESSAGES[problem] : describeApiError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -136,12 +128,15 @@ const ResetPassword = () => {
                 <FramedInput
                   type="password"
                   id="newPassword"
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="En az 8 karakter"
                   required
                   minLength={8}
                   disabled={isSubmitting}
+                  // Single-purpose page: the user came here to fill this one field.
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
                   autoFocus
                 />
               </div>
@@ -150,6 +145,7 @@ const ResetPassword = () => {
                 <FramedInput
                   type="password"
                   id="confirmPassword"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Şifreni tekrar gir"

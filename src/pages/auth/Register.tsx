@@ -2,78 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
 import { ApiException } from '../../api/apiFetch';
+import { describeApiError } from '../../api/errorMessages';
 import { type Department, type Gender } from '../../api/types';
 import PersonalInfoStep from './steps/PersonalInfoStep';
 import CredentialsStep from './steps/CredentialsStep';
 import QuestionStep from './steps/QuestionStep';
 import MultiSelectStep from './steps/MultiSelectStep';
 import { generateMatchSignature, parseFullName } from './registration';
+import { MULTI_SELECT_COUNT, QUESTIONS } from './registrationQuestions';
 import './Register.css';
-
-// 10 single-choice questions (questions 2-11)
-// Options can be:
-// - A string: ['Option 1', 'Option 2'] (text only)
-// - An object: [{ text: 'Option 1', image: '/images/option1.jpg' }] (text + image)
-// - An object: [{ image: '/images/option1.jpg' }] (image only, no text)
-const QUESTIONS = [
-  {
-    id: 2,
-    text: 'Akşam arkadaşlarınla dışarı çıkıyorsun. Nereye gidersiniz?',
-    options: ['Kadıköy', 'Üsküdar', 'Taksim/Cihangir', 'Maçka/Nişantaşı'],
-  },
-  {
-    id: 3,
-    text: 'Bir sosyal medya seçsen?',
-    options: ['Instagram', 'Twitter', 'TikTok', 'Reddit','Linkedin'],
-  },
-  {
-    id: 4,
-    text: 'Olmazsa olmaz ulaşım aracın',
-    options: ['M2', 'M4', 'Vapur', 'Metrobüs', 'Marmaray','Otobüs'],
-  },
-  {
-    id: 5,
-    text: 'Okul çıkışı arkadaşlarınla dışardasın ne içersin?',
-    options: ['Kahve', 'Bira', 'Soda', 'Çay'],
-  },
-  {
-    id: 6,
-    text: 'Okuldasın ve açsın.',
-    options: ['Med Makarna', 'Küçük Ev Izgara Köfte', 'Big Slice Pizza', 'Med Börek','Yemekhane'],
-  },
-  {
-    id: 7,
-    text: 'Hangi manifest kızısın?',
-    options: ['Zoktay', 'Hilal', 'Sueda', 'Mina', 'Esin', 'Lidya'],
-  },
-  {
-    id: 8,
-    text: 'Favori fatih terimin?',
-    options: [
-      { image: '/images/fatihTerim/1.webp' },
-      { image: '/images/fatihTerim/2.webp' },
-      { image: '/images/fatihTerim/3.webp' },
-      { image: '/images/fatihTerim/4.webp' },
-      { image: '/images/fatihTerim/5.webp' },
-      { image: '/images/fatihTerim/6.webp' },
-    ],
-  },
-  {
-    id: 9,
-    text: 'İstanbul\'a misafirin geldi. Hangisine götürürsün',
-    options: ['Fakülte Teras', 'Moda Sahil', 'İTÜ Ayazağa', 'Noh Merdivenler', 'Karaköy Faruk Güllüoğlu'],
-  },
-  {
-    id: 10,
-    text: 'Ayazağada iki saat boşluğun var. Nerede takılırsın?',
-    options: ['MED', 'Kovan', 'SAL', 'Fanfan','Big Slice','Küçük Ev'],
-  },
-  {
-    id: 11,
-    text: 'Med\'deki Eslab kapanıyor. Yerine hangisi açılsın?',
-    options: ['McDonald\'s', 'Harman', 'Bol Soslu Hatay Dürümcü', 'Ocakbaşı', 'Sushico'],
-  },
-];
 
 // Total questions: 10 single-choice (multi-select is separate)
 const TOTAL_QUESTIONS = QUESTIONS.length;
@@ -103,7 +40,7 @@ const Register = () => {
   const [multiSelectAnswers, setMultiSelectAnswers] = useState<string[]>([]);
 
   // Single-choice question answers state (questions 2-11)
-  const [questionAnswers, setQuestionAnswers] = useState<number[]>(Array(10).fill(0));
+  const [questionAnswers, setQuestionAnswers] = useState<number[]>(() => Array<number>(QUESTIONS.length).fill(0));
 
   // UI state
   const [error, setError] = useState('');
@@ -190,13 +127,8 @@ const Register = () => {
         setStep(STEP_PERSONAL_INFO);
       } else {
         // Other errors - show error and don't proceed
-        if (loginErr instanceof ApiException) {
-          setError(loginErr.message);
-          setErrorSubMessage('');
-        } else {
-          setError('Bir hata oluştu. Lütfen tekrar deneyin.');
-          setErrorSubMessage('');
-        }
+        setError(describeApiError(loginErr));
+        setErrorSubMessage('');
       }
     } finally {
       setIsSubmitting(false);
@@ -224,7 +156,7 @@ const Register = () => {
     setMultiSelectAnswers((prev) => {
       if (prev.includes(option)) {
         return prev.filter((o) => o !== option);
-      } else if (prev.length < 5) {
+      } else if (prev.length < MULTI_SELECT_COUNT) {
         return [...prev, option];
       }
       return prev;
@@ -235,7 +167,7 @@ const Register = () => {
   const handleMultiSelectNext = () => {
     setError('');
     setErrorSubMessage('');
-    if (multiSelectAnswers.length !== 5) {
+    if (multiSelectAnswers.length !== MULTI_SELECT_COUNT) {
       setError('Lütfen tam olarak 5 seçenek seçin.');
       setErrorSubMessage('');
       return;
@@ -314,23 +246,11 @@ const Register = () => {
       });
       void navigate('/', { replace: true });
     } catch (err) {
-      if (err instanceof ApiException) {
-        if (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE')) {
-          setError('Bu eposta zaten kullanılıyor');
-          setErrorSubMessage('Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.');
-        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
-          const messages = err.details.map((d) => d.message).join(' ');
-          setError(messages);
-          setErrorSubMessage('');
-        } else if (err.code === 'FORBIDDEN') {
-          setError('Kayıtlar şu anda kapalı.');
-          setErrorSubMessage('');
-        } else {
-          setError(err.message);
-          setErrorSubMessage('');
-        }
+      if (err instanceof ApiException && (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE'))) {
+        setError('Bu eposta zaten kullanılıyor');
+        setErrorSubMessage('Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.');
       } else {
-        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
+        setError(describeApiError(err, { FORBIDDEN: 'Kayıtlar şu anda kapalı.' }));
         setErrorSubMessage('');
       }
     } finally {
