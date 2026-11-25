@@ -15,7 +15,8 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - [ ] **PWA'yı gerçek cihazda doğrula.** Uygulama içi tarayıcı service worker kaydını desteklemediği için SW çalışırken test edilemedi (ayrıntılar Faz 3 bölümünde). Android Chrome + iOS Safari kontrol listesi Faz 3'te.
 - [ ] **API origin kararı (ROADMAP 3.9).** iOS'ta kurulu PWA'nın cookie deposu Safari'den ayrı ve API ayrı subdomain'de. Refresh cookie'si için `SameSite=None; Secure` gerekiyor, ITP yine de engelleyebilir. Önerilen çözüm `/api` aynı-origin proxy, backend/DevOps koordinasyonu gerektiriyor.
 - [x] **Offline oturum kararı.** (b) seçildi ve uygulandı: salt-okunur "son görülen" modu. Bkz. "Faz 3b".
-- [ ] **Prettier formatlamasını çalıştır.** Yapılandırma eklendi (`.prettierrc.json`, `npm run format`), ama 79 dosyaya dokunan formatlama diff'i mantıksal değişikliklerle karışmasın diye çalıştırılmadı. Mevcut değişiklikler commit edildikten sonra `npm run format` → tek başına bir commit.
+- [x] **Prettier formatlaması.** `e6b699a` olarak ayrı commit'te uygulandı; `.git-blame-ignore-revs` ile `git blame`'den hariç (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+- [ ] **CSP'yi zorunlu yap.** `Content-Security-Policy-Report-Only` deploy edildikten sonra gerçek cihazlarda konsol temizse `nginx/security-headers.conf`'ta header adını `Content-Security-Policy` yap. API origin'i değişirse `connect-src` de güncellenmeli. Bkz. Faz 5.
 - [x] **Backend çökükken takılı kalan salt-okunur mod.** (a)+(b) uygulandı. Bkz. "Faz 4c".
 
 ---
@@ -522,3 +523,41 @@ Hepsi görsel olarak aynı. Fark olarak sadece klavye odağı artık görünür 
 - **Testler:**
   - Yeni `OfflineBanner.test.tsx` (3): gizli, çevrimdışı ve sunucuya ulaşılamıyor durumları.
   - `AuthContext.test.tsx` +2: çevrimiçiyken 30 sn sonra yeniden deneyip canlı oturuma geçme; çevrimdışıyken zamanlayıcıyla deneme yapmama.
+
+---
+
+## Faz 5 — Sertleştirme
+
+ROADMAP Faz 5 maddelerinden **sadece CSP** frontend tarafında ve karar gerektirmeden yapılabiliyordu. Diğerleri bilerek bekliyor:
+
+| Madde                                                                       | Durum             | Neden bekliyor                                                                           |
+| --------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------- |
+| CSP (Report-Only → zorunlu)                                                 | 🟡 Report-Only ✅ | Zorunlu mod gerçek cihaz konsolu temiz görüldükten sonra (hatırlatmalara bakın)          |
+| Token'ları query string yerine body'de göndermek (SEC-8)                    | ⏸️                | Backend değişikliği gerekiyor                                                            |
+| `matchSignature` ve e-posta domain doğrulamasının backend'de teyidi (SEC-9) | ⏸️                | Backend; locale kararıyla birlikte ele alınmalı                                          |
+| Web Push                                                                    | ⏸️                | Backend (VAPID) ve maliyet kararı                                                        |
+| Hata izleme (Sentry vb.)                                                    | ⏸️                | Servis seçimi ve KVKK kararı                                                             |
+| a11y denetimi                                                               | ✅ (Faz 4b)       | jsx-a11y hata seviyesinde, 0 uyarı. axe ile otomatik tarama E2E ile birlikte yapılabilir |
+
+### CSP
+
+- **Politika:** `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://yilbasikovani-api.ituacm.com wss://yilbasikovani-api.ituacm.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
+  - `'unsafe-inline'` ve `'unsafe-eval'` yok.
+  - `data:` sadece görsellerde var: Vite 4 KB altındaki SVG çerçeveleri inline ediyor.
+- **Envanter:** Build'de inline `<script>`/`<style>` yok, `eval`/`new Function` yok. Harici URL'ler sadece navigasyon linkleri (X) ve kütüphane doküman metinleri. React'in `style` prop'u ve Chat'teki `--chat-input-height` CSSOM üzerinden ayarlandığı için `style-src`'den etkilenmiyor.
+- **Doğrulama (2026-11-25):**
+  - Aynı politika (mock API origin'iyle) **zorunlu** modda bir Node statik sunucusundan servis edildi (scratchpad, repo'ya girmedi).
+  - Gezilen sayfalar: Home (showcase'e kadar), Match profili, Keşif Soruları + modal, Chat + uyarı modalı, Profil, Landing + showcase, Login, Kayıt + KVKK modalı.
+  - Sonuç: **0 CSP ihlali.**
+  - Kontrol: Bilerek eklenen bir inline script engellendi ve konsola düştü. Yani politika gerçekten uygulanıyordu.
+- **nginx:** `nginx/security-headers.conf`'a `Content-Security-Policy-Report-Only` (`always`) eklendi. Snippet tüm `location`'larda dahil, `location /` server seviyesinden miras alıyor.
+- **Kontrol edilemeyenler:**
+  - Service worker kaydı CSP altında test edilemedi (uygulama içi tarayıcı SW desteklemiyor). `worker-src 'self'` ve `script-src 'self'` `sw.js` + `workbox-*.js` için yeterli olmalı.
+  - Gerçek socket bağlantısı (`wss://`) mock'ta yoktu.
+
+  İkisi de Report-Only aşamasında cihaz konsolunda görülecek.
+
+### Değişiklik Günlüğü
+
+- `nginx/security-headers.conf`: Report-Only CSP ve açıklaması.
+- `.git-blame-ignore-revs`: Prettier commit'i (`e6b699a`).
