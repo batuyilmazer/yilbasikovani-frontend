@@ -6,6 +6,9 @@ import {
   getAccessToken,
   setAccessToken,
 } from './apiFetch';
+import { clearPersonalCache } from '../pwa/clearPersonalCache';
+
+vi.mock('../pwa/clearPersonalCache', () => ({ clearPersonalCache: vi.fn() }));
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -26,6 +29,7 @@ const callsTo = (path: string) =>
 
 beforeEach(() => {
   clearAccessToken();
+  vi.mocked(clearPersonalCache).mockClear();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -94,6 +98,15 @@ describe('apiFetch', () => {
 
     await expect(apiFetch('/me')).rejects.toMatchObject({ status: 401 });
     expect(getAccessToken()).toBeNull();
+    expect(clearPersonalCache).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the personal cache when refresh fails because the network is down', async () => {
+    setAccessToken('expired');
+    fetchMock.mockResolvedValueOnce(json({}, 401)).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await expect(apiFetch('/me')).rejects.toMatchObject({ status: 401 });
+    expect(clearPersonalCache).not.toHaveBeenCalled();
   });
 
   it('does not try to refresh when skipRefresh is set', async () => {

@@ -7,6 +7,7 @@ import { type AppStatus } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
+import { InstallPrompt } from '../pwa/InstallPrompt';
 import './Home.css';
 
 function Home() {
@@ -154,6 +155,9 @@ function Home() {
       <div id="home-showcase">
         <Showcase />
       </div>
+
+      {/* Signed-in users get the install hint; it shows once until dismissed */}
+      <InstallPrompt />
 
       {/* Footer */}
       <footer id="home-footer">

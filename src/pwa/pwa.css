@@ -1,0 +1,59 @@
+/* Toasts and banners added for the PWA (update prompt, offline state, install hint). */
+.pwa-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(calc(100% - 2rem), 28rem);
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: #f5e6d3;
+  color: #1e351f;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.pwa-toast__text {
+  flex: 1;
+  margin: 0;
+}
+
+.pwa-toast__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.pwa-toast__button {
+  border: none;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: #1e351f;
+  color: #f5e6d3;
+}
+
+.pwa-toast__button--ghost {
+  background: transparent;
+  color: #1e351f;
+}
+
+.pwa-offline-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2000;
+  padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.4rem;
+  background: #8b1e1e;
+  color: #fff;
+  text-align: center;
+  font-size: 0.85rem;
+}

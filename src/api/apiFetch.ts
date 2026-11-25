@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './config';
 import type { RefreshResponse } from './types';
+import { clearPersonalCache } from '../pwa/clearPersonalCache';
 
 export interface ApiError {
   Error?: string;
@@ -65,7 +66,9 @@ async function refreshAccessToken(): Promise<boolean> {
       });
 
       if (!response.ok) {
+        // The server ended the session; network errors (offline) land in catch and keep the cache.
         clearAccessToken();
+        await clearPersonalCache();
         return false;
       }
 

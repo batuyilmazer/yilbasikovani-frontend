@@ -9,6 +9,7 @@ import {
 } from '../api/auth';
 import { getAccessToken, clearAccessToken } from '../api/apiFetch';
 import type { LoginRequest, RegisterRequest } from '../api/types';
+import { clearPersonalCache } from '../pwa/clearPersonalCache';
 import { AuthContext, type AuthContextType, type AuthState } from './useAuth';
 
 interface AuthProviderProps {
@@ -48,13 +49,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
     void initAuth();
   }, []);
 
+  // Personal API responses cached by the service worker belong to one user:
+  // drop them whenever the signed-in user may change.
   const login = useCallback(async (data: LoginRequest) => {
+    await clearPersonalCache();
     await loginApi(data);
     const { user } = await getMe();
     setState({ user, isAuthenticated: true, isLoading: false });
   }, []);
 
   const register = useCallback(async (data: RegisterRequest) => {
+    await clearPersonalCache();
     await registerApi(data);
     const { user } = await getMe();
     setState({ user, isAuthenticated: true, isLoading: false });
@@ -67,6 +72,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Still clear local state even if API call fails
     }
     clearAccessToken();
+    await clearPersonalCache();
     setState({ user: null, isAuthenticated: false, isLoading: false });
   }, []);
 
@@ -82,6 +88,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const deleteAccount = useCallback(async () => {
     await deleteAccountApi();
     clearAccessToken();
+    await clearPersonalCache();
     setState({ user: null, isAuthenticated: false, isLoading: false });
   }, []);
 

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../api/auth';
+import { clearPersonalCache } from '../pwa/clearPersonalCache';
 import { clearAccessToken, setAccessToken } from '../api/apiFetch';
 import type { MeResponse, User } from '../api/types';
 import { AuthProvider } from './AuthContext';
@@ -15,6 +16,8 @@ vi.mock('../api/auth', () => ({
   refreshAccess: vi.fn(),
   deleteAccountApi: vi.fn(),
 }));
+
+vi.mock('../pwa/clearPersonalCache', () => ({ clearPersonalCache: vi.fn() }));
 
 const api = vi.mocked(authApi);
 
@@ -103,6 +106,7 @@ describe('AuthProvider', () => {
     await act(() => latest.auth!.login({ email: user.email, password: 'secret123' }));
 
     expect(api.loginApi).toHaveBeenCalledWith({ email: user.email, password: 'secret123' });
+    expect(clearPersonalCache).toHaveBeenCalledOnce();
     expect(state()).toBe('in:ayse@itu.edu.tr');
   });
 
@@ -116,5 +120,6 @@ describe('AuthProvider', () => {
     await act(() => latest.auth!.logout());
 
     expect(state()).toBe('out');
+    expect(clearPersonalCache).toHaveBeenCalledOnce();
   });
 });

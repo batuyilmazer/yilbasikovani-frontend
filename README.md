@@ -297,6 +297,17 @@ Ana sayfada kullanıcılar:
 
 ---
 
+## 📲 PWA
+
+Uygulama `vite-plugin-pwa` (Workbox) ile kurulabilir bir PWA'dır. Yapılandırma `vite.config.ts` içinde.
+
+- **Precache:** Uygulama kabuğu (hash'li JS/CSS, `index.html`, font). Görseller ilk görüntülemede cache'lenir.
+- **Runtime cache:** Görseller → CacheFirst · `GET /status` → StaleWhileRevalidate · `GET /match`, `/questions*`, `/chat/messages` → NetworkFirst (4 sn). Auth endpoint'leri, `/me` ve tüm POST istekleri cache'lenmez.
+- **Kişisel cache** (`api-personal-v1`) login, register, logout, hesap silme ve oturum sonlandığında temizlenir (`src/pwa/clearPersonalCache.ts`).
+- **Güncelleme:** `registerType: 'prompt'`. Yeni sürüm hazır olduğunda "Yenile" bildirimi çıkar, açık sekmeler saatte bir güncelleme kontrolü yapar.
+- **nginx:** `sw.js` ve `manifest.webmanifest` her zaman `no-cache` ile sunulur.
+- Service worker sadece production build'de çalışır (`npm run build && npm run preview`).
+
 ## 🛠 Teknolojiler
 
 | Kategori | Teknoloji | Versiyon |
@@ -445,6 +456,7 @@ proxy: {
 | `npm run dev` | Development sunucusunu başlatır (HMR aktif) |
 | `npm run build` | Production build oluşturur |
 | `npm run preview` | Production build'i önizler |
+| `npm run assets` | `design/` altındaki orijinal görsel/fontlardan `public/` için WebP/WOFF2 ve PWA maskable ikonunu üretir (çıktılar commit'lenir) |
 | `npm run lint` | ESLint ile kod kalitesi kontrolü (type-aware + jsx-a11y) |
 | `npm test` | Vitest unit testlerini bir kez çalıştırır |
 | `npm run test:watch` | Vitest'i izleme modunda çalıştırır |

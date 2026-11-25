@@ -12,6 +12,9 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - [ ] **E2E testleri (ertelendi).** Playwright, Chromium indirmesi (~150 MB) gerektirdiği için ertelendi. Kapsam: landing → kayıt adımları, login → home, API mock'lu (ROADMAP Faz 1.2).
 - [ ] **Vitest 5'e yükselt.** Vitest 3 zincirinde dev-only açıklar var (2 critical: `vitest`/`tinypool`; moderate: `@vitest/mocker`, `glob`, `minimatch`). Yükseltme, yerel npm 10.8.2'deki arborist hatası (`Cannot read properties of null (reading 'edgesOut')`) yüzünden yapılamadı. Node 22 (npm ≥10.9) kurulunca `vitest` ve `@vitest/coverage-v8` için `^5.1.1` ile tekrar dene.
 - [ ] **matchSignature locale bağımlılığı — karar gerekli.** Aşağıdaki "Yeni bulgular" bölümüne bakın.
+- [ ] **PWA'yı gerçek cihazda doğrula.** Uygulama içi tarayıcı service worker kaydını desteklemediği için SW çalışırken test edilemedi (ayrıntılar Faz 3 bölümünde). Android Chrome + iOS Safari kontrol listesi Faz 3'te.
+- [ ] **API origin kararı (ROADMAP 3.9).** iOS'ta kurulu PWA'nın cookie deposu Safari'den ayrı ve API ayrı subdomain'de. Refresh cookie'si için `SameSite=None; Secure` gerekiyor, ITP yine de engelleyebilir. Önerilen çözüm `/api` aynı-origin proxy, backend/DevOps koordinasyonu gerektiriyor.
+- [ ] **Offline oturum kararı.** Access token bellekte tutuluyor. Kurulu uygulama çevrimdışıyken yeniden açılırsa refresh yapılamıyor ve kullanıcı landing'e düşüyor; kişisel cache sadece uygulama açıkken bağlantı koparsa işe yarıyor. Bkz. Faz 3 "Yeni bulgular".
 
 ---
 
@@ -176,3 +179,75 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
 #### 2.7 — Görseller ve font
 - Tüm `/images/` görsellerine doğal boyutlarıyla `width`/`height` eklendi (Countdown faz görseli ve MatchProfile kampüs görseli için veri map'leri). Logo ve hero dışındakilere `decoding="async"`, footer'a `loading="lazy"` eklendi. Hero'ya `fetchPriority="high"` verildi.
 - Font: `blackhood.woff2` (13 KB, önceden 32 KB TTF) ve `index.html`'de `<link rel="preload">`.
+
+---
+
+## Faz 3 — PWA
+
+| # | İş | Durum | Not |
+|---|---|---|---|
+| 3.1 | `vite-plugin-pwa` + manifest | ✅ | `id`, `start_url`, `scope`, `lang: tr`, marka rengi, maskable ikon. Screenshot'lar eklenmedi |
+| 3.2 | Workbox cache stratejileri | ✅ | ROADMAP §3.2 tablosuyla aynı |
+| 3.3 | nginx: SW ve manifest `no-cache` | ✅ | Gerçek nginx ile test edilmedi (Faz 0 notu geçerli) |
+| 3.4 | Güncelleme bildirimi | ✅ | `registerType: 'prompt'` + saatlik kontrol |
+| 3.5 | Offline UX | 🟡 | Global çevrimdışı banner ✅, son `status` cache'den ✅. Chat zaten "Bağlantı yok" gösteriyor. Offline oturum sınırı var, yeni bulgulara bakın |
+| 3.6 | iOS meta | 🟡 | Meta tag'ler ✅. Splash ekranları, `100dvh` ve safe-area cihaz testi olmadan riskli olduğu için ertelendi |
+| 3.7 | Kurulum yönlendirmesi | ✅ | Home'da, bir kez gösteriliyor, kapatılınca hatırlanıyor |
+| 3.8 | Logout'ta kişisel cache temizliği | ✅ | Login, register, logout, hesap silme ve sunucunun oturumu sonlandırmasında |
+| 3.9 | API aynı-origin kararı | ⏸️ | Hatırlatmalara bakın |
+| 3.10 | Doğrulama | 🟡 | Unit testler ve üretilen `sw.js`'in statik incelemesi ✅. Gerçek tarayıcıda SW testi yapılamadı |
+
+**Faz 3 doğrulaması (2026-11-25):** `eslint .` → 0 hata / 32 uyarı ✅ · `tsc -b` ✅ · `vitest run` → **39/39** ✅ · `vite build` → precache 30 dosya, 471 KiB (ham) ✅ · `npm audit --omit=dev` → 0 ✅
+
+**Neler doğrulanmadı ve neden:**
+- Uygulama içi tarayıcı (Claude desktop) `navigator.serviceWorker.register('/sw.js')` çağrısını "An unknown error occurred when fetching the script" ile reddediyor. Aynı dosya `fetch` ve `curl` ile 200 dönüyor (`text/javascript`, sözdizimi geçerli), yani sorun bu tarayıcının SW desteğinde. Makinede Chrome yok, Playwright tarayıcısı da kurulmadı.
+- Bunun yerine üretilen `sw.js` incelendi:
+  - 3 runtime route doğru serileştirilmiş (sabitler satır içine gömülmüş, dış değişken bağımlılığı yok).
+  - `index.html` precache'te, `/health` navigation fallback'inden hariç.
+  - `SKIP_WAITING` mesaj handler'ı ve `cleanupOutdatedCaches` var.
+  - Manifest `/manifest.webmanifest` olarak üretilip `index.html`'e eklendi.
+
+**Cihaz kontrol listesi (deploy öncesi):**
+1. Android Chrome: "Uygulamayı yükle" çıkıyor mu, maskable ikon kırpılmadan görünüyor mu, standalone açılıyor mu?
+2. DevTools → Application: SW `activated`, `workbox-precache-*` 30 kayıt, manifest hatasız.
+3. Uygulama açıkken uçak modu: sayfalar arası geçiş ve landing çalışıyor mu, çevrimdışı banner görünüyor mu?
+4. Yeni deploy sonrası açık sekmede "Yeni sürüm hazır" bildirimi çıkıyor mu, "Yenile" yeni sürümü yüklüyor mu?
+5. iOS Safari: "Ana Ekrana Ekle" ipucu, standalone açılış, status bar rengi, kurulu uygulamada giriş yapılabiliyor mu (cookie)?
+6. Logout sonrası DevTools'ta `api-personal-v1` cache'inin silindiği.
+
+### Yeni bulgular
+- **Offline oturum sınırı (🟠, karar gerekli).** Access token bellekte (SEC tasarımı gereği). Kurulu uygulama çevrimdışıyken soğuk başlatılırsa `initAuth` refresh yapamıyor ve kullanıcı landing'e yönleniyor. Bu yüzden `api-personal-v1` cache'i sadece uygulama açıkken bağlantı koparsa işe yarıyor. Seçenekler:
+  - (a) Mevcut haliyle kabul et.
+  - (b) Son `user` bilgisini (token değil) saklayıp offline'da salt-okunur "son görülen" modu aç.
+  - (c) Refresh hatası network kaynaklıysa oturumu düşürme.
+  
+  (c) en ucuzu, ama `AuthContext`'te "offline ama oturum açık" durumu tasarlamak gerekiyor.
+- Güncelleme bildirimi ile kurulum ipucu aynı anda çıkarsa ekranın altında üst üste biniyor. Nadir bir durum; düzeltmesi tek bir toast kuyruğu (Faz 4.3 ortak UI ile birlikte).
+
+### Değişiklik Günlüğü
+- **Bağımlılıklar:** `vite-plugin-pwa@2`, `workbox-window` (dev).
+- **`vite.config.ts`:**
+  - `VitePWA`: `registerType: 'prompt'`, `injectRegister: false`, `includeManifestIcons: false`.
+  - Precache sadece `js,css,html,woff2`. Görseller ilk görüntülemede runtime cache'e giriyor. İlk denemede 903 KiB'tı, ikon ve görseller çıkarılınca 471 KiB oldu.
+- **`src/pwa/cacheNames.ts`:** Cache adları SW config ve uygulama arasında paylaşılıyor.
+- **`scripts/optimize-assets.mjs`:** `public/pwa-maskable-512x512.png` üretiliyor (ikon %60, `#1e351f` zemin).
+- **`index.html`:**
+  - Eski `/favicon/site.webmanifest` kaldırıldı (dosya silindi).
+  - `theme-color` `#ffffff` yerine `#1e351f`.
+  - `mobile-web-app-capable`, `apple-mobile-web-app-*` meta'ları eklendi (status bar `black`; `black-translucent` safe-area padding gerektirirdi).
+- **`nginx.conf`:**
+  - `location = /sw.js` ve `location = /manifest.webmanifest`: `no-cache` + güvenlik header'ları.
+  - Manifest için `application/manifest+json`.
+- **UI:**
+  - `pwa/UpdatePrompt.tsx`: yeni sürüm bildirimi, saatlik `registration.update()`.
+  - `pwa/OfflineBanner.tsx` + `hooks/useOnlineStatus.ts` (`useSyncExternalStore`).
+  - `pwa/InstallPrompt.tsx`: Chromium `beforeinstallprompt` + iOS Safari ipucu, kapatma `localStorage`'da.
+  - Stiller `pwa/pwa.css`'te.
+- **Cache temizliği:** `pwa/clearPersonalCache.ts`. `AuthContext` (login, register, logout, deleteAccount) ve `apiFetch`'te sunucu refresh'i reddedince çağrılıyor. Network hatasında cache korunuyor.
+- **Testler:** +12 test (39 toplam):
+  - `clearPersonalCache`
+  - `useOnlineStatus`
+  - `UpdatePrompt` (virtual modül mock'lu)
+  - `InstallPrompt` (olay, kurulum, kapatmanın hatırlanması, standalone)
+  - `AuthContext` ve `apiFetch`'te cache temizleme davranışı (offline'da temizlememe dahil)
+- **README:** PWA bölümü ve `npm run assets` script'i eklendi.

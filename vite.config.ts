@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { marked } from 'marked';
+import { VitePWA } from 'vite-plugin-pwa';
+import { API_PERSONAL_CACHE, API_STATUS_CACHE, STATIC_ASSETS_CACHE } from './src/pwa/cacheNames';
+
+const BRAND_COLOR = '#1e351f';
 
 // Compiles src/contents/*.md to an HTML string at build time, so no markdown
 // parser ships to the browser. Content is trusted (repo files only).
@@ -18,6 +22,77 @@ function markdownToHtml(): Plugin {
   };
 }
 
+// Service worker + manifest. Strategy (docs/ROADMAP.md §3.2):
+// - app shell (hashed JS/CSS, index.html, font) is precached
+// - images: cache-first; public status: stale-while-revalidate;
+//   personal API reads: network-first with offline fallback
+// - auth endpoints, /me and every non-GET request are never cached (no route matches them)
+// Matcher functions are serialized into sw.js, so they must not use outside variables.
+const pwa = VitePWA({
+  registerType: 'prompt',
+  injectRegister: false,
+  manifest: {
+    id: '/',
+    name: 'Yılbaşı Kovanı - İTÜ Gizli Hediyeleşme',
+    short_name: 'Yılbaşı Kovanı',
+    description: 'ITU ACM tarafından İTÜ\'lülere özel gizli hediyeleşme platformu.',
+    lang: 'tr',
+    dir: 'ltr',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    theme_color: BRAND_COLOR,
+    background_color: BRAND_COLOR,
+    icons: [
+      { src: '/favicon/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/favicon/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  // Icons are fetched by the browser when installing; images are cached at runtime on first view.
+  includeManifestIcons: false,
+  workbox: {
+    globPatterns: ['**/*.{js,css,html,woff2}'],
+    navigateFallback: '/index.html',
+    navigateFallbackDenylist: [/^\/health$/],
+    cleanupOutdatedCaches: true,
+    runtimeCaching: [
+      {
+        urlPattern: ({ request, sameOrigin }) =>
+          sameOrigin && (request.destination === 'image' || request.destination === 'font'),
+        handler: 'CacheFirst',
+        options: {
+          cacheName: STATIC_ASSETS_CACHE,
+          expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 },
+        },
+      },
+      {
+        urlPattern: ({ request, url }) =>
+          request.method === 'GET' && request.mode !== 'navigate' && /\/status$/.test(url.pathname),
+        handler: 'StaleWhileRevalidate',
+        options: {
+          cacheName: API_STATUS_CACHE,
+          expiration: { maxEntries: 5, maxAgeSeconds: 7 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [200] },
+        },
+      },
+      {
+        urlPattern: ({ request, url }) =>
+          request.method === 'GET' &&
+          request.mode !== 'navigate' &&
+          /\/(match|questions|questions\/my-answers|questions\/partner-answers|chat\/messages)$/.test(url.pathname),
+        handler: 'NetworkFirst',
+        options: {
+          cacheName: API_PERSONAL_CACHE,
+          networkTimeoutSeconds: 4,
+          expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 60 * 60 },
+          cacheableResponse: { statuses: [200] },
+        },
+      },
+    ],
+  },
+});
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -27,6 +102,7 @@ export default defineConfig({
         plugins: [['babel-plugin-react-compiler']],
       },
     }),
+    pwa,
   ],
   server: {
     // Proxy API requests to backend during development

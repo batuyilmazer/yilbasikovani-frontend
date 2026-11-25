@@ -5,6 +5,8 @@ import { PageLoader } from "./components/PageLoader";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { AnnouncementModal } from "./components/AnnouncementModal";
+import { OfflineBanner } from "./pwa/OfflineBanner";
+import { UpdatePrompt } from "./pwa/UpdatePrompt";
 import { useAuth } from "./contexts/useAuth";
 import "./App.css";
 
@@ -41,6 +43,8 @@ function App() {
     <>
       <ScrollToTop />
       <AnnouncementModal />
+      <OfflineBanner />
+      <UpdatePrompt />
       <Suspense fallback={<PageLoader />}>
       <Routes>
       {/* Landing page - public, redirects to /home if authenticated */}
