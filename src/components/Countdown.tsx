@@ -23,7 +23,7 @@ function Countdown() {
         setStatus(appStatus);
 
         const { nextPhase, targetDate } = getNextPhaseInfo(appStatus);
-        setNextPhase(nextPhase as AppState);
+        setNextPhase(nextPhase);
         setTargetDate(targetDate);
       } catch (error) {
         console.error('Status alınamadı:', error);
@@ -31,7 +31,7 @@ function Countdown() {
         setStatusLoading(false);
       }
     };
-    fetchStatus();
+    void fetchStatus();
   }, []);
 
   useEffect(() => {

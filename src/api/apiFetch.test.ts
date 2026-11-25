@@ -1,0 +1,138 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiException,
+  apiFetch,
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from './apiFetch';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+const fetchMock = vi.fn<typeof fetch>();
+
+const authHeaderOf = (call: Parameters<typeof fetch>) =>
+  (call[1]?.headers as Record<string, string> | undefined)?.Authorization;
+
+const urlOf = (input: RequestInfo | URL) =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+const callsTo = (path: string) =>
+  fetchMock.mock.calls.filter(([input]) => urlOf(input) === path);
+
+beforeEach(() => {
+  clearAccessToken();
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('apiFetch', () => {
+  it('sends the bearer token, JSON body and cookies', async () => {
+    setAccessToken('token-1');
+    fetchMock.mockResolvedValueOnce(json({ ok: true }));
+
+    const result = await apiFetch<{ ok: boolean }>('/me', { method: 'POST', body: { a: 1 } });
+
+    expect(result).toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/me');
+    expect(init?.credentials).toBe('include');
+    expect(init?.body).toBe(JSON.stringify({ a: 1 }));
+    expect(authHeaderOf(fetchMock.mock.calls[0])).toBe('Bearer token-1');
+  });
+
+  it('omits the Authorization header when skipAuth is set', async () => {
+    setAccessToken('token-1');
+    fetchMock.mockResolvedValueOnce(json({}));
+
+    await apiFetch('/status', { skipAuth: true });
+
+    expect(authHeaderOf(fetchMock.mock.calls[0])).toBeUndefined();
+  });
+
+  it('refreshes the token on 401 and retries once with the new token', async () => {
+    setAccessToken('expired');
+    fetchMock
+      .mockResolvedValueOnce(json({}, 401))
+      .mockResolvedValueOnce(json({ access: 'fresh' }))
+      .mockResolvedValueOnce(json({ user: 'me' }));
+
+    const result = await apiFetch('/me');
+
+    expect(result).toEqual({ user: 'me' });
+    expect(getAccessToken()).toBe('fresh');
+    expect(callsTo('/auth/refresh')).toHaveLength(1);
+    expect(authHeaderOf(fetchMock.mock.calls[2])).toBe('Bearer fresh');
+  });
+
+  it('shares a single refresh request between concurrent 401 responses', async () => {
+    setAccessToken('expired');
+    fetchMock.mockImplementation((input, init) => {
+      const url = urlOf(input);
+      if (url === '/auth/refresh') return Promise.resolve(json({ access: 'fresh' }));
+      const auth = (init?.headers as Record<string, string>).Authorization;
+      return Promise.resolve(auth === 'Bearer fresh' ? json({ path: url }) : json({}, 401));
+    });
+
+    const results = await Promise.all([apiFetch('/a'), apiFetch('/b'), apiFetch('/c')]);
+
+    expect(results).toEqual([{ path: '/a' }, { path: '/b' }, { path: '/c' }]);
+    expect(callsTo('/auth/refresh')).toHaveLength(1);
+  });
+
+  it('clears the token and throws when refresh fails', async () => {
+    setAccessToken('expired');
+    fetchMock.mockResolvedValueOnce(json({}, 401)).mockResolvedValueOnce(json({}, 401));
+
+    await expect(apiFetch('/me')).rejects.toMatchObject({ status: 401 });
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('does not try to refresh when skipRefresh is set', async () => {
+    fetchMock.mockResolvedValueOnce(json({}, 401));
+
+    await expect(apiFetch('/auth/logout', { skipRefresh: true })).rejects.toBeInstanceOf(ApiException);
+    expect(callsTo('/auth/refresh')).toHaveLength(0);
+  });
+
+  it('maps backend error payloads to ApiException', async () => {
+    const details = [{ path: ['email'], message: 'Geçersiz e-posta' }];
+    fetchMock.mockResolvedValueOnce(
+      json({ error: 'VALIDATION_ERROR', message: 'Doğrulama hatası', details }, 400)
+    );
+
+    const error = await apiFetch('/auth/register', { skipAuth: true }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiException);
+    expect(error).toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: 'Doğrulama hatası',
+      details,
+    });
+  });
+
+  it('falls back to a default message when the error body is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 500 }));
+
+    await expect(apiFetch('/status', { skipAuth: true })).rejects.toMatchObject({
+      status: 500,
+      code: 'UNKNOWN_ERROR',
+      message: 'Sunucu hatası. Lütfen daha sonra tekrar deneyin.',
+    });
+  });
+
+  it('returns an empty object for non-JSON success responses', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(apiFetch('/auth/logout')).resolves.toEqual({});
+  });
+});

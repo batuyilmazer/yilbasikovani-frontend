@@ -13,7 +13,7 @@ export async function getStatus(): Promise<AppStatus> {
 }
 
 export interface NextPhaseInfo {
-  nextPhase: AppState | 'OVER';
+  nextPhase: AppState;
   targetDate: Date | null;
 }
 

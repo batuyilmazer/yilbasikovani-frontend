@@ -49,7 +49,7 @@ function Profile() {
         setStatusLoading(false);
       }
     };
-    fetchStatus();
+    void fetchStatus();
   }, []);
 
   const handleLogout = async () => {

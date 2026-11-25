@@ -45,7 +45,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     };
 
-    initAuth();
+    void initAuth();
   }, []);
 
   const login = useCallback(async (data: LoginRequest) => {

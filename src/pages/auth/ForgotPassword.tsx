@@ -55,11 +55,11 @@ const ForgotPassword = () => {
   };
 
   const handleGoLogin = () => {
-    navigate('/auth/login');
+    void navigate('/auth/login');
   };
 
   const handleGoBack = () => {
-    navigate('/auth/login');
+    void navigate('/auth/login');
   };
 
   return (

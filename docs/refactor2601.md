@@ -8,7 +8,10 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 
 ## ⏰ Hatırlatmalar
 
-- [ ] **CI/CD ekle (ertelendi).** `.github/workflows/testbuild` dosyası uzantısız olduğu için GitHub Actions tarafından çalıştırılmıyor. Şimdilik bilerek dokunulmadı. Yapılacaklar: dosyayı `.github/workflows/ci.yml` olarak yeniden adlandır, `tsc` + `lint` + `test` + `build` adımlarını ekle, bundle boyutu bütçesi koy. Deploy (CD) adımı ayrıca planlanacak. (ROADMAP: TD-1, Faz 0.3, Faz 1.3)
+- [ ] **CI/CD ekle (ertelendi).** `.github/workflows/testbuild` dosyası uzantısız olduğu için GitHub Actions tarafından çalıştırılmıyor. Şimdilik bilerek dokunulmadı. Yapılacaklar: dosyayı `.github/workflows/ci.yml` olarak yeniden adlandır, `npm run lint` + `npx tsc -b` + `npm test` + `npm run build` adımlarını ekle, bundle boyutu bütçesi koy, `node-version`'ı 20'den 22'ye çek (`.nvmrc` mevcut). Deploy (CD) adımı ayrıca planlanacak. (ROADMAP: TD-1, Faz 0.3, Faz 1.3)
+- [ ] **E2E testleri (ertelendi).** Playwright, Chromium indirmesi (~150 MB) gerektirdiği için ertelendi. Kapsam: landing → kayıt adımları, login → home, API mock'lu (ROADMAP Faz 1.2).
+- [ ] **Vitest 5'e yükselt.** Vitest 3 zincirinde dev-only açıklar var (2 critical: `vitest`/`tinypool`; moderate: `@vitest/mocker`, `glob`, `minimatch`). Yükseltme, yerel npm 10.8.2'deki arborist hatası (`Cannot read properties of null (reading 'edgesOut')`) yüzünden yapılamadı. Node 22 (npm ≥10.9) kurulunca `vitest` ve `@vitest/coverage-v8` için `^5.1.1` ile tekrar dene.
+- [ ] **matchSignature locale bağımlılığı — karar gerekli.** Aşağıdaki "Yeni bulgular" bölümüne bakın.
 
 ---
 
@@ -58,3 +61,55 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - Asset'ler (11): `public/vite.svg`, `public/images/Logo_legacy.png`, `public/images/imageGift.png`, `src/assets/{bg_hobby,frameP,modalbox,react,statisticBg,statisticNameBg,statisticPercentBg,statisticRankBg}.svg`.
 - Bağımlılık: `@types/react-router-dom` (v5 tipleri; v7 kendi tiplerini içeriyor).
 - Bilerek tutulanlar: `JoinedRoomEvent` (socket sözleşmesini belgeliyor), dosya içinde kullanılan ama export edilen tipler (`Session`, `ApiError` vb.), `emailTemplate/` (backend e-posta şablonu).
+
+---
+
+## Faz 1 — Güvenlik ağı ve tooling
+
+| # | İş | Durum | Not |
+|---|---|---|---|
+| 1.1 | Vitest + Testing Library, kritik mantık için unit testler | ✅ | 4 dosya, 27 test |
+| 1.2 | Playwright smoke e2e | ⏸️ | Ertelendi (tarayıcı indirmesi), hatırlatmalara bakın |
+| 1.3 | CI adımları | ⏸️ | CI hatırlatmasına bağlandı |
+| 1.4 | ESLint: type-aware + jsx-a11y | ✅ | 0 hata; 32 a11y uyarısı bilinçli olarak bırakıldı (Faz 4.3) |
+| 1.5 | Ölü kod temizliği + `authDevNotes.md` | ✅ | Ölü kod Faz 0'da yapıldı; notlar dosyası silindi |
+| 1.6 | Node 22, healthcheck birleştirme | ✅ | CI'daki `node-version: 20` hatırlatmaya eklendi |
+
+**Faz 1 doğrulaması (2026-11-25):** `eslint .` → 0 hata / 32 uyarı ✅ · `tsc -b` ✅ · `vitest run` → 27/27 ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 açık ✅ · `npm audit` (dev) → 7 açık, hepsi vitest 3 zinciri (hatırlatmalara bakın)
+
+**Coverage (hedeflenen modüller):** `apiFetch.ts` %93 · `AuthContext.tsx` %82 · `status.ts` %84 · `registration.ts` %100. Toplam %7; sayfa bileşenleri henüz test edilmiyor.
+
+### Yeni bulgular
+
+- **matchSignature tarayıcı diline bağlı (SEC-9'a ek, 🟠).** Hobi kodları `localeCompare` ile locale belirtilmeden sıralanıyor. Kodlar hem büyük hem küçük harf içeriyor (`I` = Dağcılık, `i` = Koleksiyonculuk). Aynı seçim Türkçe tarayıcıda `…IizZ`, İngilizce tarayıcıda `…iIzZ` sıralanıyor. Eski yorumun iddia ettiği karakter kodu sıralaması ise (`ABIZabiz`) ikisinden de farklı. Backend imzayı pozisyon bazlı karşılaştırıyorsa, Türkçe ve İngilizce tarayıcı kullanan iki kişinin eşleşme skoru bozulabilir. **Davranış değiştirilmedi**, çünkü mevcut kayıtlı imzaları etkiler. Backend'in imzayı nasıl karşılaştırdığı teyit edilmeli. Öneri: sabit sıralama (`a < b ? -1 : 1`, yani karakter kodu) ya da backend tarafında normalize etme.
+- **README güncel değildi:** Docker portu `4006` yazıyordu, compose `4008` kullanıyor. Düzeltildi.
+
+### Değişiklik Günlüğü
+
+#### 1.1 — Unit testler
+- `vitest@3`, `@vitest/coverage-v8`, `jsdom`, `@testing-library/{react,jest-dom,user-event}` eklendi. Vitest yapılandırması `vite.config.ts` içinde (jsdom, `src/test/setup.ts`, coverage). Script'ler: `test`, `test:watch`, `test:coverage`.
+- `Register.tsx` içindeki saf fonksiyonlar (`generateMatchSignature`, `parseFullName`) davranış değişmeden `src/pages/auth/registration.ts`'e taşındı (ROADMAP 4.4'ün ilk adımı).
+- Testler:
+  - `api/apiFetch.test.ts`: token header, `skipAuth`/`skipRefresh`, 401 → refresh → retry, eşzamanlı 401'lerde tek refresh, refresh hatasında token temizleme, hata eşleme, JSON olmayan yanıtlar.
+  - `contexts/AuthContext.test.tsx`: refresh cookie ile oturum geri yükleme, token yoksa/refresh başarısızsa çıkış, `/me` hatası, login, API hata verse de logout.
+  - `api/status.test.ts`: tüm fazlar için `getNextPhaseInfo`.
+  - `pages/auth/registration.test.ts`: imza birleştirme, doldurma, kırpma, girdiyi değiştirmeme; isim ayrıştırma.
+- Mutasyon kontrolü: `apiFetch`'teki refresh dedupe geçici olarak bozulunca ilgili test kırıldı (sonra geri alındı).
+
+#### 1.4 — ESLint
+- `tseslint.configs.recommendedTypeChecked` (`projectService`), `jsx-a11y` recommended, `ecmaVersion: 'latest'`. Kök dizindeki `.js` config dosyaları için ayrı Node bloğu.
+- `no-misused-promises`: JSX attribute'larında kapatıldı (React handler'ların dönüş değerini yok sayar).
+- jsx-a11y kuralları `warn` seviyesinde (32 uyarı: tıklanabilir `div`/`span`'ler, `autoFocus`, modal backdrop'ları). Düzeltmek markup ve stil değişikliği gerektiriyor → Faz 4.3.
+- Düzeltilen 47 tip hatası:
+  - 21 floating promise: bilinçli fire-and-forget çağrılara `void` eklendi (`navigate`, effect içi fetch'ler).
+  - `apiFetch.ts`'te `any` yerine `RefreshResponse`/`ApiError`/`Promise<T>`.
+  - `src/vite-env.d.ts` ile `VITE_API_BASE_URL` tiplendi.
+  - `NextPhaseInfo.nextPhase` gereksiz union'dan arındırıldı, `Countdown`'daki gereksiz cast kaldırıldı.
+  - `Chat.handleSendMessage` gereksiz `async`'ten arındırıldı.
+- `npm audit fix` (dev): `typescript-eslint` 8.74.0 → typescript-eslint/minimatch açıkları kapandı.
+
+#### 1.5 / 1.6 — Doküman ve altyapı
+- `src/pages/auth/authDevNotes.md` silindi. Aralık 2025 branch günlüğüydü ve yanlış bilgi içeriyordu. İçindeki hata kodu tablosu README'ye taşındı.
+- README: test script'leri, Node 22, port 4008, kaldırılan `getStatistics` notu.
+- `Dockerfile`: `node:20-slim` → `node:22-slim`. `.nvmrc` = 22.
+- `docker-compose.yml` healthcheck'i Dockerfile ile birleştirildi: `wget -qO- http://localhost/health`.

@@ -7,6 +7,7 @@ import PersonalInfoStep from './steps/PersonalInfoStep';
 import CredentialsStep from './steps/CredentialsStep';
 import QuestionStep from './steps/QuestionStep';
 import MultiSelectStep from './steps/MultiSelectStep';
+import { generateMatchSignature, parseFullName } from './registration';
 import './Register.css';
 
 // 10 single-choice questions (questions 2-11)
@@ -84,52 +85,6 @@ const STEP_MULTI_SELECT = 2; // Hobbies (multi-select)
 const STEP_QUESTIONS_START = 3; // Single-choice questions start here
 const STEP_QUESTIONS_END = STEP_QUESTIONS_START + QUESTIONS.length - 1;
 
-// Sort selected options alphabetically (case-sensitive: uppercase before lowercase)
-const sortCaseSensitiveAlphabetically = (options: string[]): string[] => {
-  return [...options].sort((a, b) => {
-    // JavaScript's default string comparison is case-sensitive
-    // and sorts by char code (A-Z: 65-90, a-z: 97-122)
-    return a.localeCompare(b);
-  });
-};
-
-// Generate 15-character matchSignature (dynamic based on question/option counts)
-// Format: [multi-select chars] + [single-choice chars] + [zeros filler] = 15 total
-const generateMatchSignature = (
-  multiSelectAnswers: string[],
-  singleChoiceAnswers: number[]
-): string => {
-  // Sort multi-select answers alphabetically (case-sensitive)
-  const sortedMultiSelect = sortCaseSensitiveAlphabetically(multiSelectAnswers);
-  const multiSelectPart = sortedMultiSelect.join('');
-
-  // Convert single-choice answers to string
-  const singleChoicePart = singleChoiceAnswers.map((a) => String(a)).join('');
-
-  // Calculate filler length to ensure total is exactly 15 characters
-  const totalLength = multiSelectPart.length + singleChoicePart.length;
-  const fillerLength = 15 - totalLength;
-
-  if (fillerLength < 0) {
-    // This should never happen if validation is correct, but handle it gracefully
-    console.error('⚠️ Match signature exceeds 15 characters:', {
-      multiSelectPart,
-      singleChoicePart,
-      totalLength,
-    });
-    // Truncate if necessary (shouldn't happen in normal flow)
-    const truncated = (multiSelectPart + singleChoicePart).slice(0, 15);
-    return truncated;
-  }
-
-  // Fill remaining characters with zeros
-  const suffix = '0'.repeat(fillerLength);
-
-  const signature = multiSelectPart + singleChoicePart + suffix; // Total: 15 characters
-
-  return signature;
-};
-
 const Register = () => {
   // Step state
   const [step, setStep] = useState(0);
@@ -143,17 +98,6 @@ const Register = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [kvkkAccepted, setKvkkAccepted] = useState(false);
-
-  // Parse fullName into firstName and lastName
-  const parseFullName = (name: string): { firstName: string; lastName: string } => {
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) {
-      return { firstName: parts[0], lastName: '' };
-    }
-    const lastName = parts.pop() || '';
-    const firstName = parts.join(' ');
-    return { firstName, lastName };
-  };
 
   // Multi-select question state (first question)
   const [multiSelectAnswers, setMultiSelectAnswers] = useState<string[]>([]);
@@ -236,7 +180,7 @@ const Register = () => {
     try {
       await login({ email, password });
       // Login successful - redirect to home
-      navigate('/', { replace: true });
+      void navigate('/', { replace: true });
       return;
     } catch (loginErr) {
       // Login failed - check if it's invalid credentials (account might not exist or wrong password)
@@ -368,7 +312,7 @@ const Register = () => {
         department: department as Department,
         matchSignature,
       });
-      navigate('/', { replace: true });
+      void navigate('/', { replace: true });
     } catch (err) {
       if (err instanceof ApiException) {
         if (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE')) {

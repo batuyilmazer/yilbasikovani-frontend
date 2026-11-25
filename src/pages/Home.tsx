@@ -32,7 +32,7 @@ function Home() {
         setStatusLoading(false);
       }
     };
-    fetchStatus();
+    void fetchStatus();
   }, []);
 
   const handleSendVerificationEmail = async () => {

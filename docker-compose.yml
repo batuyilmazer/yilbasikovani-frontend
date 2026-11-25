@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:4008:80"
 
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost/"]
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
       interval: 30s
       timeout: 5s
       retries: 5

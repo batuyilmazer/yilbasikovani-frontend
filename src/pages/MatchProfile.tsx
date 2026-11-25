@@ -41,7 +41,7 @@ function MatchProfile() {
         setLoading(false);
       }
     };
-    fetchData();
+    void fetchData();
   }, []);
 
   if (loading) {

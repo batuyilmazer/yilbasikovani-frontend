@@ -47,7 +47,7 @@ const Login = () => {
 
     try {
       await login({ email, password });
-      navigate(from, { replace: true });
+      void navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof ApiException) {
         // Handle specific error codes

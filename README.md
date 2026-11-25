@@ -204,6 +204,16 @@ Bağlantı Akışı:
 
 **Önemli Not:** Access token'lar güvenlik için bellekte (memory) saklanır, localStorage'da değil. Sayfa yenilendiğinde refresh token (HTTP-only cookie) kullanılarak yeni access token alınır.
 
+**Backend hata kodları (frontend'de karşılananlar):**
+
+| Kod | Status | Kullanıcıya gösterilen mesaj |
+|-----|--------|------------------------------|
+| `INVALID_CREDENTIALS` | 401 | E-posta veya şifre hatalı |
+| `EMAIL_IN_USE` | 409 | Bu e-posta zaten kullanılıyor |
+| `VALIDATION_ERROR` | 400 | Zod'dan gelen alan bazlı mesajlar |
+| `FORBIDDEN` | 403 | Kayıtlar şu anda kapalı |
+| `UNAUTHORIZED` | 401 | Oturum süreniz doldu / token geçersiz |
+
 ### 📧 E-posta Doğrulama
 
 Kullanıcılar kayıt olduktan sonra e-posta adreslerini doğrulamalıdır:
@@ -435,7 +445,10 @@ proxy: {
 | `npm run dev` | Development sunucusunu başlatır (HMR aktif) |
 | `npm run build` | Production build oluşturur |
 | `npm run preview` | Production build'i önizler |
-| `npm run lint` | ESLint ile kod kalitesi kontrolü |
+| `npm run lint` | ESLint ile kod kalitesi kontrolü (type-aware + jsx-a11y) |
+| `npm test` | Vitest unit testlerini bir kez çalıştırır |
+| `npm run test:watch` | Vitest'i izleme modunda çalıştırır |
+| `npm run test:coverage` | Testleri coverage raporu ile çalıştırır (`coverage/`) |
 | `npm run clean` | Build çıktılarını temizler |
 | `npm run clean:all` | Tüm bağımlılıkları ve build çıktılarını temizler |
 | `npm run clean:docker` | Docker container ve image'ları temizler |
@@ -452,7 +465,7 @@ proxy: {
 docker-compose up -d
 ```
 
-Bu komut frontend'i `http://localhost:4006` adresinde çalıştırır.
+Bu komut frontend'i `http://127.0.0.1:4008` adresinde çalıştırır.
 
 **Not:** Production build Nginx ile serve edilir.
 
@@ -460,14 +473,14 @@ Bu komut frontend'i `http://localhost:4006` adresinde çalıştırır.
 
 ```bash
 docker build -t itu-tree-frontend .
-docker run -p 4006:80 itu-tree-frontend
+docker run -p 4008:80 itu-tree-frontend
 ```
 
 ### Docker Yapısı
 
-- **Build Stage**: Node.js 20-slim ile Vite build
+- **Build Stage**: Node.js 22-slim ile Vite build
 - **Runtime Stage**: Nginx Alpine ile static dosya servisi
-- **Port**: 80 (container içi) → 4006 (host)
+- **Port**: 80 (container içi) → 4008 (host, sadece 127.0.0.1)
 - **Health Check**: `/health` endpoint'i ile container sağlığı kontrol edilir
 
 ---
@@ -745,7 +758,6 @@ Public landing sayfası (`/`) özellikleri:
 **status.ts:**
 - `getStatus()`: Uygulama durumu ve faz bilgisi
 - `getNextPhaseInfo()`: Sonraki faz ve hedef tarih hesaplama
-- `getStatistics()`: İstatistik verileri (henüz UI'da kullanılmıyor)
 
 **Faz Geçiş Mantığı:**
 - `REGISTRATION_OPEN` → `REGISTRATION_CLOSED` (registrationDeadline)
@@ -817,12 +829,7 @@ socket.on("error", (error) => { ... });
 
 ### 3. 📊 İstatistik Görüntüleme
 
-**Durum:** API hazır (`getStatistics()` fonksiyonu mevcut), UI yok
-
-**Mevcut API:**
-- `GET /status/statistics` endpoint'i hazır
-- `getStatistics()` fonksiyonu `src/api/status.ts` içinde tanımlı
-- Types tanımlı: `InterestAreaStatistic`, `TestAnswerStatistic`, `TestQuestionStatistic`, `Statistics`, `StatisticsResponse`
+**Durum:** Backend endpoint'i hazır (`GET /status/statistics`), frontend'de istemci fonksiyonu ve UI yok. (Kullanılmayan `getStatistics()` ve tipleri refactor2601 Faz 0'da kaldırıldı; gerektiğinde git geçmişinden geri alınabilir.)
 
 **Potansiyel Kullanım:**
 - Admin paneli için istatistik sayfası

@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './config';
+import type { RefreshResponse } from './types';
 
 export interface ApiError {
   Error?: string;
@@ -68,7 +69,7 @@ async function refreshAccessToken(): Promise<boolean> {
         return false;
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as RefreshResponse;
       if (data.access) {
         setAccessToken(data.access);
         return true;
@@ -141,7 +142,7 @@ export async function apiFetch<T>(
   if (!response.ok) {
     let errorData: ApiError = {};
     try {
-      errorData = await response.json();
+      errorData = (await response.json()) as ApiError;
     } catch {
       // Response might not be JSON
     }
@@ -155,7 +156,7 @@ export async function apiFetch<T>(
   // Handle empty responses
   const contentType = response.headers.get('content-type');
   if (contentType?.includes('application/json')) {
-    return response.json();
+    return response.json() as Promise<T>;
   }
 
   return {} as T;

@@ -38,7 +38,7 @@ function DiscoveryQuestions() {
   }, []);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
   }, [fetchData]);
 
   // Get questions I haven't answered yet (for asking new questions)

@@ -53,22 +53,22 @@ const VerifyEmail = () => {
       }
     };
 
-    verifyEmail();
+    void verifyEmail();
   }, [token]);
 
   // Refresh the cached user so emailVerified updates, also when auth finishes loading after verification.
   useEffect(() => {
     if (status === 'success' && isAuthenticated) {
-      refreshUser();
+      void refreshUser();
     }
   }, [status, isAuthenticated, refreshUser]);
 
   const handleGoHome = () => {
-    navigate(isAuthenticated ? '/home' : '/');
+    void navigate(isAuthenticated ? '/home' : '/');
   };
 
   const handleGoLogin = () => {
-    navigate('/auth/login');
+    void navigate('/auth/login');
   };
 
   return (

@@ -64,7 +64,7 @@ const ResetPassword = () => {
       setStatus('success');
       // Redirect to login after 3 seconds
       setTimeout(() => {
-        navigate('/auth/login', { replace: true });
+        void navigate('/auth/login', { replace: true });
       }, 3000);
     } catch (err) {
       setStatus('error');
@@ -90,11 +90,11 @@ const ResetPassword = () => {
   };
 
   const handleGoLogin = () => {
-    navigate('/auth/login', { replace: true });
+    void navigate('/auth/login', { replace: true });
   };
 
   const handleGoForgotPassword = () => {
-    navigate('/auth/forgot-password', { replace: true });
+    void navigate('/auth/forgot-password', { replace: true });
   };
 
   if (!token) {

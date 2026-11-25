@@ -61,7 +61,7 @@ function Chat() {
         }
     };
 
-    fetchData();
+    void fetchData();
   }, [user]);
 
   // Load initial messages
@@ -79,7 +79,7 @@ function Chat() {
     };
 
     if (participantId) {
-      loadMessages();
+      void loadMessages();
     }
   }, [participantId]);
 
@@ -292,7 +292,7 @@ function Chat() {
     }
   }, [newMessage]);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!newMessage.trim() || sending || !socketRef.current || !connected) {
