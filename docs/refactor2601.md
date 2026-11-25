@@ -14,7 +14,7 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - [ ] **matchSignature locale bağımlılığı — karar gerekli.** Aşağıdaki "Yeni bulgular" bölümüne bakın.
 - [ ] **PWA'yı gerçek cihazda doğrula.** Uygulama içi tarayıcı service worker kaydını desteklemediği için SW çalışırken test edilemedi (ayrıntılar Faz 3 bölümünde). Android Chrome + iOS Safari kontrol listesi Faz 3'te.
 - [ ] **API origin kararı (ROADMAP 3.9).** iOS'ta kurulu PWA'nın cookie deposu Safari'den ayrı ve API ayrı subdomain'de. Refresh cookie'si için `SameSite=None; Secure` gerekiyor, ITP yine de engelleyebilir. Önerilen çözüm `/api` aynı-origin proxy, backend/DevOps koordinasyonu gerektiriyor.
-- [ ] **Offline oturum kararı.** Access token bellekte tutuluyor. Kurulu uygulama çevrimdışıyken yeniden açılırsa refresh yapılamıyor ve kullanıcı landing'e düşüyor; kişisel cache sadece uygulama açıkken bağlantı koparsa işe yarıyor. Bkz. Faz 3 "Yeni bulgular".
+- [x] **Offline oturum kararı.** (b) seçildi ve uygulandı: salt-okunur "son görülen" modu. Bkz. "Faz 3b".
 
 ---
 
@@ -251,3 +251,58 @@ Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölç
   - `InstallPrompt` (olay, kurulum, kapatmanın hatırlanması, standalone)
   - `AuthContext` ve `apiFetch`'te cache temizleme davranışı (offline'da temizlememe dahil)
 - **README:** PWA bölümü ve `npm run assets` script'i eklendi.
+
+---
+
+## Faz 3b — Offline salt-okunur "son görülen" modu
+
+**Karar:** Seçenek (b). Kurulu uygulama çevrimdışıyken açılırsa kullanıcı landing'e düşmüyor. Son bilinen kullanıcı ve cache'teki veriler salt-okunur olarak gösteriliyor.
+
+**Backend değişikliği gerekmedi, issue açılmadı.**
+- Mod tamamen istemci tarafında çalışıyor.
+- Tek olası backend bağımlılığı, kişisel yanıtlarda `Vary: Authorization` header'ıydı (çevrimdışı istekler token taşımadığı için cache eşleşmesi kaçardı). Bu, istemcide `ignoreVary: true` ile giderildi.
+- Workbox `Cache-Control`'e bakmadığı için backend'in cache header'ları da etkilemiyor.
+
+### Nasıl çalışıyor
+1. Her başarılı `/me` yanıtında (login, register, oturum geri yükleme, `refreshUser`) kullanıcı profili `localStorage`'a yazılıyor (`offline_user_snapshot_v1`). Sadece `User` (id, e-posta, doğrulama durumu, katılımcı bilgisi) yazılıyor, **token asla yazılmıyor**.
+2. Açılışta `resolveSession()`:
+   - Refresh veya `/me` başarılı → normal oturum.
+   - Sunucu reddederse (`ApiException`) → token, snapshot ve kişisel cache silinip çıkış.
+   - Ağ hatası (`TypeError`) ve snapshot varsa → `isOfflineSession: true` ile salt-okunur oturum.
+   - Ağ hatası ve snapshot yoksa → çıkış.
+3. `refreshAccess()` artık ağ hatasını yeniden fırlatıyor (önceden her hatada `null` dönüyordu, "çevrimdışı" ile "çıkış yapılmış" ayırt edilemiyordu).
+4. Salt-okunur modda istekler token'sız gidiyor. Ağ olmadığı için service worker `api-personal-v1` / `api-status-v1` cache'inden yanıt veriyor.
+5. `online` olayı gelince `resolveSession()` tekrar çalışıyor ve normal oturuma (ya da sunucu reddederse çıkışa) geçiliyor.
+
+### Salt-okunur modda kapatılanlar (çevrimdışıyken genel olarak)
+- **Profile:** hesap silme linki gizleniyor.
+- **Keşif Soruları:** "Yeni Soru Sor" gizleniyor, "Cevapla" ve "Gönder" devre dışı.
+- **Home:** doğrulama e-postası butonu devre dışı.
+- **Chat:** offline oturumda socket hiç kurulmuyor (token yok). Cache'teki mesaj geçmişi gösteriliyor, giriş alanı zaten bağlantı olmadan devre dışı.
+- **Banner metni:** "Son görülen bilgiler gösteriliyor; değişiklik yapmak için bağlantı gerekiyor."
+
+### Gizlilik notu
+Snapshot, kişisel veriyi (ad, soyad, bölüm, e-posta) cihazda kalıcı olarak tutuyor. Şu durumlarda siliniyor: logout, hesap silme, sunucunun refresh'i reddetmesi (hem `AuthContext` hem `apiFetch` içinde), `/me`'nin reddedilmesi. KVKK metninde "cihazda yerel olarak saklanan veriler" ifadesinin olup olmadığına bakılmalı; gerekirse bir cümle eklenmeli (hukuki/içerik kararı).
+
+### Doğrulama
+`eslint .` → 0 hata ✅ · `tsc -b` ✅ · `vitest run` → **51/51** ✅ (+12) · `vite build` ✅ (`sw.js`'te `matchOptions:{ignoreVary:!0}` görüldü).
+
+Uygulama içi tarayıcı service worker desteklemediği için uçtan uca offline akışı **cihazda test edilmedi**. Cihaz kontrol listesine madde eklendi:
+
+7. Kurulu uygulamada giriş yap, Eşleşme ve Keşif Soruları sayfalarını aç, uygulamayı kapat. Uçak modunda yeniden aç → Home açılmalı (landing değil), eşleşme ve sorular cache'ten görünmeli, yazma aksiyonları kapalı olmalı. Bağlantıyı aç → banner kaybolmalı, aksiyonlar açılmalı.
+
+### Değişiklik Günlüğü
+- **Yeni:** `src/pwa/userSnapshot.ts` (save/load/clear, bozuk veriye karşı doğrulama).
+- **`api/auth.ts`:** `refreshAccess` → `ApiException` için `null`, diğer hatalar için rethrow.
+- **`api/apiFetch.ts`:** sunucu refresh'i reddedince snapshot da siliniyor.
+- **`contexts/AuthContext.tsx`:**
+  - `resolveSession()` saf async fonksiyon (state döndürüyor). Effect'lerde `.then(setState)` kullanılıyor (React Compiler lint uyumlu).
+  - Ortak `clearLocalSession()`.
+  - `online` dinleyicisi sadece offline oturumdayken aktif.
+- **`contexts/useAuth.ts`:** `AuthState.isOfflineSession` eklendi.
+- **Sayfalar:** Profile, Home, DiscoveryQuestions (`useOnlineStatus` ile), Chat (`isOfflineSession` ile).
+- **`vite.config.ts`:** kişisel cache'e `matchOptions: { ignoreVary: true }`.
+- **Testler:**
+  - `pwa/userSnapshot.test.ts`
+  - `api/auth.test.ts` (refresh: başarı, red, ağ hatası)
+  - `AuthContext.test.tsx`'e +7 senaryo: snapshot yazma, offline soğuk başlatma (snapshot var/yok), sunucu reddinde ve `/me` reddinde temizlik, bağlantı gelince çıkış, logout'ta temizlik. Login testi "cache login'den önce temizleniyor" sıralamasını doğrulayacak şekilde güncellendi.

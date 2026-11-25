@@ -85,6 +85,9 @@ const pwa = VitePWA({
         options: {
           cacheName: API_PERSONAL_CACHE,
           networkTimeoutSeconds: 4,
+          // Offline read-only mode sends no Authorization header; a `Vary: Authorization`
+          // response would then never match. Safe because this cache is cleared per user.
+          matchOptions: { ignoreVary: true },
           expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 60 * 60 },
           cacheableResponse: { statuses: [200] },
         },

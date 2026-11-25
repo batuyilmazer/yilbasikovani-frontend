@@ -3,7 +3,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../api/auth';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
-import { clearAccessToken, setAccessToken } from '../api/apiFetch';
+import { loadUserSnapshot, saveUserSnapshot } from '../pwa/userSnapshot';
+import { ApiException, clearAccessToken, setAccessToken } from '../api/apiFetch';
 import type { MeResponse, User } from '../api/types';
 import { AuthProvider } from './AuthContext';
 import { useAuth, type AuthContextType } from './useAuth';
@@ -38,7 +39,11 @@ function Probe() {
   });
   return (
     <p data-testid="state">
-      {auth.isLoading ? 'loading' : auth.isAuthenticated ? `in:${auth.user?.email}` : 'out'}
+      {auth.isLoading
+        ? 'loading'
+        : auth.isAuthenticated
+          ? `in:${auth.user?.email}${auth.isOfflineSession ? ':offline' : ''}`
+          : 'out'}
     </p>
   );
 }
@@ -52,9 +57,12 @@ const renderProvider = () =>
 
 const state = () => screen.getByTestId('state').textContent;
 
+const networkError = () => new TypeError('Failed to fetch');
+
 beforeEach(() => {
   vi.resetAllMocks();
   clearAccessToken();
+  localStorage.clear();
 });
 
 describe('AuthProvider', () => {
@@ -106,7 +114,9 @@ describe('AuthProvider', () => {
     await act(() => latest.auth!.login({ email: user.email, password: 'secret123' }));
 
     expect(api.loginApi).toHaveBeenCalledWith({ email: user.email, password: 'secret123' });
-    expect(clearPersonalCache).toHaveBeenCalledOnce();
+    // The previous user's cached data is dropped before signing in.
+    const lastClear = vi.mocked(clearPersonalCache).mock.invocationCallOrder.at(-1)!;
+    expect(lastClear).toBeLessThan(api.loginApi.mock.invocationCallOrder[0]);
     expect(state()).toBe('in:ayse@itu.edu.tr');
   });
 
@@ -121,5 +131,81 @@ describe('AuthProvider', () => {
 
     expect(state()).toBe('out');
     expect(clearPersonalCache).toHaveBeenCalledOnce();
+  });
+
+  it('remembers the signed-in user for offline use', async () => {
+    api.refreshAccess.mockResolvedValue({ access: 'fresh' });
+    api.getMe.mockResolvedValue(meResponse);
+
+    renderProvider();
+
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr'));
+    expect(loadUserSnapshot()).toEqual(user);
+  });
+
+  it('opens read-only with the last user when starting offline', async () => {
+    saveUserSnapshot(user);
+    api.refreshAccess.mockRejectedValue(networkError());
+
+    renderProvider();
+
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr:offline'));
+    expect(clearPersonalCache).not.toHaveBeenCalled();
+  });
+
+  it('signs out when starting offline without a stored user', async () => {
+    api.refreshAccess.mockRejectedValue(networkError());
+
+    renderProvider();
+
+    await waitFor(() => expect(state()).toBe('out'));
+  });
+
+  it('drops the stored user and cache when the server rejects the session', async () => {
+    saveUserSnapshot(user);
+    api.refreshAccess.mockResolvedValue(null);
+
+    renderProvider();
+
+    await waitFor(() => expect(state()).toBe('out'));
+    expect(loadUserSnapshot()).toBeNull();
+    expect(clearPersonalCache).toHaveBeenCalledOnce();
+  });
+
+  it('drops the stored user when /me is rejected', async () => {
+    saveUserSnapshot(user);
+    api.refreshAccess.mockResolvedValue({ access: 'fresh' });
+    api.getMe.mockRejectedValue(new ApiException(401, 'UNAUTHORIZED', 'expired'));
+
+    renderProvider();
+
+    await waitFor(() => expect(state()).toBe('out'));
+    expect(loadUserSnapshot()).toBeNull();
+  });
+
+  it('leaves read-only mode when the connection comes back', async () => {
+    saveUserSnapshot(user);
+    api.refreshAccess.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ access: 'fresh' });
+    api.getMe.mockResolvedValue(meResponse);
+    renderProvider();
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr:offline'));
+
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr'));
+  });
+
+  it('clears the stored user on logout', async () => {
+    setAccessToken('existing');
+    api.getMe.mockResolvedValue(meResponse);
+    api.logoutApi.mockResolvedValue({ msg: 'ok' });
+    renderProvider();
+    await waitFor(() => expect(state()).toBe('in:ayse@itu.edu.tr'));
+
+    await act(() => latest.auth!.logout());
+
+    expect(loadUserSnapshot()).toBeNull();
   });
 });

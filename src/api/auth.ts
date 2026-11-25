@@ -1,4 +1,4 @@
-import { apiFetch, setAccessToken, clearAccessToken } from './apiFetch';
+import { apiFetch, setAccessToken, clearAccessToken, ApiException } from './apiFetch';
 import type {
   LoginRequest,
   LoginResponse,
@@ -54,7 +54,8 @@ export async function getMe(): Promise<MeResponse> {
 
 /**
  * Refresh access token
- * Sets new access token on success
+ * Sets new access token on success. Returns null when the server rejects the
+ * session; rethrows network errors so callers can tell "offline" from "logged out".
  */
 export async function refreshAccess(): Promise<RefreshResponse | null> {
   try {
@@ -69,9 +70,10 @@ export async function refreshAccess(): Promise<RefreshResponse | null> {
     }
     
     return response;
-  } catch {
+  } catch (error) {
     clearAccessToken();
-    return null;
+    if (error instanceof ApiException) return null;
+    throw error;
   }
 }
 

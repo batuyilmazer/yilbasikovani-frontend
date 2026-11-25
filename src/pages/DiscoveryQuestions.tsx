@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getQuestions, getMyAnswers, getPartnerAnswers, answerQuestion } from '../api/questions';
 import type { DiscoveryQuestion, QuestionAnswer } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import './DiscoveryQuestions.css';
 
 function DiscoveryQuestions() {
@@ -18,6 +19,8 @@ function DiscoveryQuestions() {
   const [selectedQuestion, setSelectedQuestion] = useState<DiscoveryQuestion | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Read-only while offline: answers cannot be sent, cached ones are still shown.
+  const online = useOnlineStatus();
 
   const fetchData = useCallback(async () => {
     try {
@@ -185,7 +188,7 @@ function DiscoveryQuestions() {
             })
           )}
 
-          {unansweredQuestions.length > 0 && (
+          {unansweredQuestions.length > 0 && online && (
             <FramedButton onClick={handleOpenAskModal} variant="secondary">
               + Yeni Soru Sor
             </FramedButton>
@@ -213,6 +216,7 @@ function DiscoveryQuestions() {
                   <p className="discovery-pending">Karşı taraf soru sordu!</p>
                   <button
                     className="discovery-answer-btn"
+                    disabled={!online}
                     onClick={() =>
                       handleOpenAnswerModal(questions.find((q) => q.id === pa.questionId)!)
                     }
@@ -300,7 +304,7 @@ function DiscoveryQuestions() {
               <button
                 className="discovery-modal-submit"
                 onClick={handleSubmit}
-                disabled={!selectedQuestion || !answerText.trim() || submitting}
+                disabled={!selectedQuestion || !answerText.trim() || submitting || !online}
               >
                 {submitting ? 'Gönderiliyor...' : 'Gönder'}
               </button>

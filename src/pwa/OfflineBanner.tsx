@@ -7,7 +7,7 @@ export function OfflineBanner() {
   if (online) return null;
   return (
     <div className="pwa-offline-banner" role="status">
-      Çevrimdışısın. Son kaydedilen bilgiler gösteriliyor, bazı işlemler bağlantı gelince çalışır.
+      Çevrimdışısın. Son görülen bilgiler gösteriliyor; değişiklik yapmak için bağlantı gerekiyor.
     </div>
   );
 }

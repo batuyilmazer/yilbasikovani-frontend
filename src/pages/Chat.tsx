@@ -12,7 +12,7 @@ import './Chat.css';
 const MAX_MESSAGE_LENGTH = 5000;
 
 function Chat() {
-  const { user } = useAuth();
+  const { user, isOfflineSession } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -86,7 +86,8 @@ function Chat() {
   // Setup Socket.IO connection
   // createChatSocket() automatically sends token via socket.handshake.auth.accessToken
   useEffect(() => {
-    if (!participantId) return;
+    // In offline read-only mode there is no token; show cached history without a live socket.
+    if (!participantId || isOfflineSession) return;
 
     let socket: Socket | null = null;
 
@@ -139,7 +140,7 @@ function Chat() {
           setError(errorMessage);
           setLoading(false);
         }
-  }, [participantId]);
+  }, [participantId, isOfflineSession]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {

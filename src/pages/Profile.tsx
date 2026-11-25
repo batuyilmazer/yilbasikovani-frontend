@@ -5,10 +5,12 @@ import { getStatus } from '../api/status';
 import { Link } from 'react-router-dom';
 import { FramedButton } from '../components/ui/FramedButton';
 import { Modal } from '../components/ui/Modal';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import './Profile.css';
 
 function Profile() {
   const { user, logout, deleteAccount, isLoading } = useAuth();
+  const online = useOnlineStatus();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -112,7 +114,7 @@ function Profile() {
           </div>
 
           {/* Delete Account Section - Only visible during registration phase */}
-          {isRegistrationOpen && (
+          {isRegistrationOpen && online && (
             <div className="profile-delete-section">
               <p className="profile-delete-text">
                 Eşleşmeye katılmaktan vazgeçtiysen{' '}
