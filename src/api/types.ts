@@ -6,17 +6,6 @@ export type AppState =
   | 'DELIVERY_AND_CHAT_PHASE'
   | 'OVER';
 
-
-// TODO: Edit Labels
-// AppState display names for UI
-export const APP_STATE_LABELS: Record<AppState, string> = {
-  REGISTRATION_OPEN: 'Kayıt Açık',
-  REGISTRATION_CLOSED: 'Kayıt Kapandı',
-  MATCHED_PHASE: 'Eşleşme Tamamlandı',
-  DELIVERY_AND_CHAT_PHASE: 'Hediyeleşme Dönemi',
-  OVER: 'Etkinlik Sona Erdi',
-};
-
 // App Status response
 export interface AppStatus {
   currentState: AppState;
@@ -37,15 +26,6 @@ export const GENDER_LABELS: Record<Gender, string> = {
 
 // Campus enum - mirrors backend
 export type Campus = 'AYAZAGA' | 'TASKSILA' | 'MACKA' | 'TUZLA' | 'GUMUSSUYU';
-
-// Campus display names for UI
-export const CAMPUS_LABELS: Record<Campus, string> = {
-  AYAZAGA: 'Ayazağa',
-  TASKSILA: 'Taşkışla',
-  MACKA: 'Maçka',
-  TUZLA: 'Tuzla',
-  GUMUSSUYU: 'Gümüşsuyu',
-};
 
 // Department enum - mirrors backend
 export type Department =
@@ -227,33 +207,6 @@ export interface RegisterRequest {
   gender: Gender;
   department: Department;
   matchSignature: string;
-}
-
-// Statistics types
-export interface InterestAreaStatistic {
-  area: string;
-  count: number;
-  percentage: number;
-}
-
-export interface TestAnswerStatistic {
-  answer: string;
-  count: number;
-  percentage: number;
-}
-
-export interface TestQuestionStatistic {
-  questionOrder: string;
-  answers: TestAnswerStatistic[];
-}
-
-export interface Statistics {
-  interestAreas: InterestAreaStatistic[];
-  testAnswerStatistics: TestQuestionStatistic[];
-}
-
-export interface StatisticsResponse {
-  statistics: Statistics;
 }
 
 // Match types

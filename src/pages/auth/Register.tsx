@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import { ApiException } from '../../api/apiFetch';
 import { type Department, type Gender } from '../../api/types';
 import PersonalInfoStep from './steps/PersonalInfoStep';
@@ -447,7 +447,6 @@ const Register = () => {
           onBack={handleMultiSelectBack}
           isSubmitting={isSubmitting}
           error={error}
-          totalQuestions={TOTAL_QUESTIONS}
         />
       )}
 

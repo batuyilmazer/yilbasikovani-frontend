@@ -72,7 +72,6 @@ interface MultiSelectStepProps {
   onBack: () => void;
   isSubmitting: boolean;
   error: string;
-  totalQuestions: number;
 }
 
 const MultiSelectStep = ({
@@ -82,7 +81,6 @@ const MultiSelectStep = ({
   onBack,
   isSubmitting,
   error,
-  totalQuestions: _totalQuestions,
 }: MultiSelectStepProps) => {
   const selectionCount = selectedOptions.length;
   const isMaxSelected = selectionCount >= 5;
@@ -222,5 +220,4 @@ const MultiSelectStep = ({
   );
 };
 
-export { MULTI_SELECT_OPTIONS };
 export default MultiSelectStep;

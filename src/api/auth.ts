@@ -90,19 +90,6 @@ export async function logoutApi(): Promise<LogoutResponse> {
 }
 
 /**
- * Logout from all devices
- */
-export async function logoutAllApi(): Promise<LogoutResponse> {
-  const response = await apiFetch<LogoutResponse>('/auth/logout-all', {
-    method: 'POST',
-  });
-  
-  clearAccessToken();
-  
-  return response;
-}
-
-/**
  * Request email verification
  * Sends a verification email to the user's email address
  */

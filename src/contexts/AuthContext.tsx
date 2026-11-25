@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  type ReactNode,
-} from 'react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import {
   loginApi,
   registerApi,
@@ -15,23 +8,8 @@ import {
   deleteAccountApi,
 } from '../api/auth';
 import { getAccessToken, clearAccessToken } from '../api/apiFetch';
-import type { User, LoginRequest, RegisterRequest } from '../api/types';
-
-interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-}
-
-interface AuthContextType extends AuthState {
-  login: (data: LoginRequest) => Promise<void>;
-  register: (data: RegisterRequest) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType | null>(null);
+import type { LoginRequest, RegisterRequest } from '../api/types';
+import { AuthContext, type AuthContextType, type AuthState } from './useAuth';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -118,12 +96,3 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-export function useAuth(): AuthContextType {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}
-

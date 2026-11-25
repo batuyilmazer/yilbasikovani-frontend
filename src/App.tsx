@@ -13,7 +13,7 @@ import ResetPassword from "./pages/auth/ResetPassword";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { AnnouncementModal } from "./components/AnnouncementModal";
-import { useAuth } from "./contexts/AuthContext";
+import { useAuth } from "./contexts/useAuth";
 import "./App.css";
 
 // Component to redirect authenticated users away from auth pages

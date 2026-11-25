@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { createChatSocket, getChatMessages } from '../api/chat';
 import { getMe } from '../api/auth';
 import { getStatus } from '../api/status';
@@ -55,7 +55,7 @@ function Chat() {
             setLoading(false);
           }
         }
-        } catch (err) {
+        } catch {
           setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
           setLoading(false);
         }
@@ -312,7 +312,7 @@ function Chat() {
 
       socketRef.current.emit('sendMessage', messageData);
       setNewMessage('');
-        } catch (err) {
+        } catch {
           setError('Mesaj gönderilemedi. Lütfen tekrar deneyin.');
         } finally {
       setSending(false);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { requestVerificationEmail } from '../api/auth';
 import { getStatus } from '../api/status';
 import { type AppStatus } from '../api/types';

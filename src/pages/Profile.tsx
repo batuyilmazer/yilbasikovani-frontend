@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { DEPARTMENT_LABELS, type AppStatus } from '../api/types';
 import { getStatus } from '../api/status';
 import { Link } from 'react-router-dom';
@@ -62,7 +62,7 @@ function Profile() {
     try {
       await deleteAccount();
       // User will be redirected to login page automatically due to auth state change
-    } catch (error) {
+    } catch {
       setDeleteError('Hesap silinemedi. Lütfen tekrar deneyin.');
       setIsDeleting(false);
     }
