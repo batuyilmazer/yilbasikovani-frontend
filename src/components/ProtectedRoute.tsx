@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
+import { PageLoader } from './PageLoader';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -10,19 +11,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const location = useLocation();
 
   if (isLoading) {
-    // Show loading spinner while checking auth
-    return (
-      <div style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: '100vh',
-        fontSize: '1.2rem',
-        color: '#666',
-      }}>
-        Yükleniyor...
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!isAuthenticated) {

@@ -1,12 +1,8 @@
 import { Link } from 'react-router-dom';
-import ReactMarkdown from 'react-markdown';
 import './Landing.css';
-import './Showcase.css';
 import { FramedButton } from '../components/ui/FramedButton';
 import Countdown from '../components/Countdown';
-import showcaseWhat from '../contents/showcase_What.md?raw';
-import showcaseHow from '../contents/showcase_How.md?raw';
-import showcaseExtras from '../contents/showcase_Extras.md?raw';
+import { Showcase } from '../components/Showcase';
 
 const Landing = () => {
   const scrollToShowcase = () => {
@@ -21,12 +17,12 @@ const Landing = () => {
       <div id="landing-container">
         {/* Logo */}
         <div id="landing-logo">
-          <img src="/images/Logo.png" alt="ITU Tree Logo" />
+          <img src="/images/Logo.webp" width={903} height={324} alt="ITU Tree Logo" />
         </div>
 
         {/* Center Image */}
         <div id="landing-image">
-          <img src="/images/Image.svg" alt="ITU Tree" />
+          <img src="/images/hero.svg" width={402} height={457} fetchPriority="high" alt="ITU Tree" />
         </div>
 
         {/* Auth Buttons */}
@@ -50,35 +46,12 @@ const Landing = () => {
 
       {/* Showcase Content */}
       <div id="landing-showcase">
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
-          </div>
-        </section>
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
-          </div>
-        </section>
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
-          </div>
-        </section>
+        <Showcase />
       </div>
 
       {/* Footer */}
       <footer id="landing-footer">
-        <img src="/images/imageItuacm.png" alt="ITU ACM" />
+        <img src="/images/imageItuacm.webp" width={1069} height={593} loading="lazy" decoding="async" alt="ITU ACM" />
         <p>Coded by ITU ACM, with <em>la passion</em></p>
       </footer>
     </>

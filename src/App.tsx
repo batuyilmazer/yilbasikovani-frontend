@@ -1,40 +1,32 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import Home from "./pages/Home";
-import Profile from "./pages/Profile";
-import MatchProfile from "./pages/MatchProfile";
-import DiscoveryQuestions from "./pages/DiscoveryQuestions";
-import Chat from "./pages/Chat";
 import Landing from "./pages/Landing";
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
-import VerifyEmail from "./pages/auth/VerifyEmail";
-import ForgotPassword from "./pages/auth/ForgotPassword";
-import ResetPassword from "./pages/auth/ResetPassword";
+import { PageLoader } from "./components/PageLoader";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { AnnouncementModal } from "./components/AnnouncementModal";
 import { useAuth } from "./contexts/useAuth";
 import "./App.css";
 
+// Landing is the entry page for new visitors, so it stays in the main chunk.
+// Every other route is split out; Chat alone pulls in socket.io-client.
+const Home = lazy(() => import("./pages/Home"));
+const Profile = lazy(() => import("./pages/Profile"));
+const MatchProfile = lazy(() => import("./pages/MatchProfile"));
+const DiscoveryQuestions = lazy(() => import("./pages/DiscoveryQuestions"));
+const Chat = lazy(() => import("./pages/Chat"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const Register = lazy(() => import("./pages/auth/Register"));
+const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
+
 // Component to redirect authenticated users away from auth pages
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          height: "100vh",
-          fontSize: "1.2rem",
-          color: "#666",
-        }}
-      >
-        Yükleniyor...
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (isAuthenticated) {
@@ -49,6 +41,7 @@ function App() {
     <>
       <ScrollToTop />
       <AnnouncementModal />
+      <Suspense fallback={<PageLoader />}>
       <Routes>
       {/* Landing page - public, redirects to /home if authenticated */}
       <Route
@@ -136,6 +129,7 @@ function App() {
       {/* Catch all - redirect to landing */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+      </Suspense>
     </>
   );
 }

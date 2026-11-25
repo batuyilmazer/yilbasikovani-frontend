@@ -113,3 +113,66 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 - README: test script'leri, Node 22, port 4008, kaldırılan `getStatistics` notu.
 - `Dockerfile`: `node:20-slim` → `node:22-slim`. `.nvmrc` = 22.
 - `docker-compose.yml` healthcheck'i Dockerfile ile birleştirildi: `wget -qO- http://localhost/health`.
+
+---
+
+## Faz 2 — Performans ve asset diyeti
+
+| # | İş | Durum | Not |
+|---|---|---|---|
+| 2.1 | Hero görseli (`Image.svg` 6.2 MB) | ✅ | `hero.svg` 226 KB (gzip ile 168 KB). Vektör yollar ve doğal boyut (402×457) aynı; sadece gömülü PNG'ler 640px WebP oldu |
+| 2.2 | `text_*.png` başlıkları | ✅ | WebP'ye çevrildi (~%50). Fontla gerçek metne çevirme ertelendi, tasarım onayı gerekiyor |
+| 2.3 | `fatihTerim`, `etkinlik4x5` | ✅ | 2 MB → 84 KB, 2 MB → 182 KB |
+| 2.4 | Görsel pipeline'ı | ✅ | `npm run assets`: `design/` → `public/` |
+| 2.5 | Route bazlı code splitting | ✅ | Landing dışındaki tüm sayfalar lazy |
+| 2.6 | `react-markdown` kaldırıldı | ✅ | Markdown build-time'da HTML'e derleniyor |
+| 2.7 | `<img>` boyutları, font woff2 + preload | ✅ | |
+| 2.8 | Tailwind kararı | ✅ | Kalıyor. ROADMAP PERF-9 bulgusu yanlıştı, düzeltildi |
+| 2.9 | Lighthouse CI | ⏸️ | CI hatırlatmasına bağlı |
+
+### Ölçümler (önce → sonra)
+
+| Metrik | Faz 1 sonu | Faz 2 sonu |
+|---|---|---|
+| Ana JS chunk | 491 KB (155 KB gzip) | **261 KB (84 KB gzip)** |
+| Ana CSS | 72 KB (11 KB gzip) | **24 KB (5.6 KB gzip)**, kalanı sayfa chunk'larında |
+| Landing ilk yükleme (aktarılan) | **5.2 MB** (11 istek) | **286 KB** (7 istek) |
+| `public/` görselleri | 12 MB | 1.3 MB |
+| Chat chunk (socket.io dahil) | ana bundle'da | ayrı, 51 KB (16 KB gzip) |
+
+Hedef "ilk JS ≤80 KB gzip" 4 KB farkla tutmadı. Kalan ana chunk büyük ölçüde React, ReactDOM ve React Router. Daha fazla küçültme için Landing'in de lazy olması gerekir; bu da LCP'yi geciktirir, değmez.
+
+**Faz 2 doğrulaması (2026-11-25):** `eslint .` → 0 hata / 32 uyarı ✅ · `tsc -b` ✅ · `vitest run` → 27/27 ✅ · `vite build` ✅ · `npm audit --omit=dev` → 0 ✅
+
+**Görsel karşılaştırma:** Önceki commit (`18fa969`) ile yeni build yan yana servis edilip karşılaştırıldı.
+- Hero SVG ve örnek metin/fotoğraf görselleri: orijinal ve WebP aynı ölçekte görsel olarak ayırt edilemiyor ✅
+- Landing üst kısmı: birebir aynı ✅
+- Showcase markdown çıktısı: DOM karşılaştırması birebir aynı (sadece render'ı etkilemeyen etiketler arası boşluklar farklı) ✅
+- KVKK modalı: aynı etiket seti, e-posta autolink'lenmiyor ✅
+- **Kontrol edilemeyenler:** Giriş gerektiren sayfalar (Home, Profile, MatchProfile, DiscoveryQuestions, Chat) backend olmadan açılamadığı için görsel olarak kontrol edilmedi. Bu sayfalarda sadece görsel uzantıları ve `width/height` değişti, değerler doğal boyutla aynı. Yine de backend'li ortamda bir göz atılmalı.
+
+### Değişiklik Günlüğü
+
+#### 2.1–2.4 — Asset'ler
+- Orijinaller `design/` altına taşındı (`git mv`; kaynak olarak duruyor, Docker context'ine girmiyor). `metadata.png` (OG görseli, bazı tarayıcılar ve crawler'lar WebP desteklemiyor) ve favicon'lar `public/`'te kaldı.
+- `scripts/optimize-assets.mjs` (`npm run assets`, sharp + wawoff2):
+  - PNG → WebP (q82, alpha q90). **Piksel boyutları korunuyor**, böylece CSS ile boyutlanmamış görsellerde bile layout değişmiyor.
+  - SVG içindeki gömülü PNG'ler → 640px WebP.
+  - TTF → WOFF2.
+  - Çıktılar commit'leniyor, Docker build script'i çalıştırmıyor.
+- Dosya adları değişti (`.png` → `.webp`, `Image.svg` → `hero.svg`). Eski URL'leri 1 yıllık `immutable` cache'te tutan tarayıcılar yeni dosyaları alacak.
+- `nginx.conf`: 1 yıllık `immutable` cache artık sadece hash'li `/assets/` için. `public/` dosyaları için `max-age=604800, stale-while-revalidate=86400` (hash'siz bir dosya değişirse bir haftada yayılır).
+- `.dockerignore`: `design`, `scripts` eklendi.
+
+#### 2.5 — Code splitting
+- `App.tsx`: Landing hariç tüm sayfalar `React.lazy`, `Suspense` fallback'i `PageLoader`.
+- Yeni `components/PageLoader.tsx`: `App.tsx` (`PublicOnlyRoute`) ve `ProtectedRoute`'taki birebir kopya loading blokları buna taşındı (CC-3'ün bir kısmı). `role="status"` eklendi.
+
+#### 2.6 — Markdown
+- `vite.config.ts`'e `markdown-to-html` plugin'i eklendi: `.md` import'ları build-time'da `marked` (dev dependency) ile HTML string'e derleniyor. `gfm: false` ile eski `react-markdown` (CommonMark) çıktısıyla eşdeğer kalıyor.
+- Yeni `components/Showcase.tsx`: Landing ve Home'daki birebir kopya 3 bölüm (CC-2) birleştirildi. Başlık görselleri `loading="lazy"`.
+- `CredentialsStep`: KVKK içeriği aynı yolla render ediliyor. `react-markdown` (76 paket) kaldırıldı.
+
+#### 2.7 — Görseller ve font
+- Tüm `/images/` görsellerine doğal boyutlarıyla `width`/`height` eklendi (Countdown faz görseli ve MatchProfile kampüs görseli için veri map'leri). Logo ve hero dışındakilere `decoding="async"`, footer'a `loading="lazy"` eklendi. Hero'ya `fetchPriority="high"` verildi.
+- Font: `blackhood.woff2` (13 KB, önceden 32 KB TTF) ve `index.html`'de `<link rel="preload">`.

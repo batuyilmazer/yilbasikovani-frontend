@@ -60,7 +60,7 @@ Uygulama küçük ve okunabilir bir React 19 + Vite 7 + TypeScript SPA (~5.3k sa
 | PERF-6 | 🟡 | `getStatus()` aynı sayfada birden çok kez çağrılıyor (Home + Countdown, Chat, Profile, MatchProfile). Cache ya da paylaşım yok. | Tek bir `StatusProvider` ya da TanStack Query (stale-while-revalidate). PWA offline senaryosuna da zemin hazırlar. |
 | PERF-7 | 🟡 | `<img>`'lerde `width`/`height`, `loading="lazy"`, `decoding="async"` yok, bu da CLS'e yol açıyor. | Tüm görsellere boyut ver. Fold altındakilere lazy ekle. |
 | PERF-8 | 🟡 | Font `.ttf` olarak ve preload edilmeden yükleniyor. | `woff2`'ye çevir ve `<link rel="preload" as="font" crossorigin>` ekle. |
-| PERF-9 | 🟡 | Tailwind kurulu ama **hiçbir TSX'te utility class kullanılmıyor**. Sadece preflight reset'i işe yarıyor. | Tailwind + PostCSS + autoprefixer'ı kaldırıp küçük bir reset kullan, ya da Tailwind'i bilinçli olarak benimse. |
+| PERF-9 | ~~🟡~~ | ~~Tailwind kurulu ama hiçbir TSX'te utility class kullanılmıyor.~~ **Düzeltme (Faz 2):** Bu bulgu yanlıştı. Tailwind 22 CSS dosyasında `@apply` ile kullanılıyor. | Tailwind kalıyor. |
 | PERF-10 | ⚪ | `Chat.tsx` her tuş vuruşunda `getComputedStyle` çağırıyor, `!important` inline stiller ve çift `requestAnimationFrame` kullanıyor (buton boyutunu senkronlamak için). | CSS (`align-items: stretch`, `aspect-ratio: 1`) veya `field-sizing: content` ile çöz. |
 | PERF-11 | ⚪ | Chat ilk 100 mesajı çekiyor, sonrası için "daha fazla yükle" yok. Liste sanallaştırılmamış. | Sayfalama (API zaten `hasMore` dönüyor). |
 
@@ -163,7 +163,7 @@ Sıralamanın mantığı: önce güvenlik ağı ve kritik düzeltmeler gelir. Ar
 | 2.5 | Route-level `React.lazy` + `Suspense` (Chat, DiscoveryQuestions, Register, auth sayfaları) | PERF-2 | İlk JS ≤80 KB gzip |
 | 2.6 | `react-markdown`'ı kaldır, markdown'ı build-time'da derle | PERF-3 | |
 | 2.7 | `<img>`'lere `width/height/loading/decoding` ekle, fontu woff2'ye çevirip preload et | PERF-7, PERF-8 | CLS < 0.1 |
-| 2.8 | Tailwind'i kaldır ya da benimse (karar gerekiyor) | PERF-9 | |
+| 2.8 | ~~Tailwind'i kaldır ya da benimse~~ — gerek yok, `@apply` ile kullanılıyor | PERF-9 | |
 | 2.9 | Lighthouse CI'ı pipeline'a ekle (mobil, performans ≥ 90) | — | |
 
 ### Faz 3 — PWA *(~3–4 gün)*
@@ -209,7 +209,7 @@ Sıralamanın mantığı: önce güvenlik ağı ve kritik düzeltmeler gelir. Ar
 | Karar | Seçenekler | Öneri |
 |---|---|---|
 | API origin | Ayrı subdomain (mevcut) / aynı origin proxy | **Aynı origin proxy.** PWA, iOS cookie ve CSP için en temiz yol. |
-| Tailwind | Kaldır / benimse | **Kaldır.** Hiç kullanılmıyor, tüm stil BEM-vari CSS'te. |
+| Tailwind | Kaldır / benimse | **Kalıyor.** CSS'te `@apply` ile kullanılıyor (ilk analizdeki bulgu yanlıştı). |
 | Veri katmanı | TanStack Query / custom hook | Offline + PWA hedefi varsa **TanStack Query** (persist eklentisi ile). |
 | Başlık görselleri | Fontla metin / WebP | Tasarım uygunsa **fontla metin.** |
 | Push bildirimleri | Şimdi / sonra | **Sonra.** Backend maliyeti var, etkinlik kısa süreli. |

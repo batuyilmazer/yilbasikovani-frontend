@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
 import FramedInput from '../../../components/ui/FramedInput/FramedInput';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 import FramedCheckbox from '../../../components/ui/FramedCheckbox/FramedCheckbox';
 import Modal from '../../../components/ui/Modal/Modal';
-import kvkkContent from '../../../contents/kvkk.md?raw';
+import kvkkHtml from '../../../contents/kvkk.md';
 
 interface CredentialsStepProps {
   email: string;
@@ -44,7 +43,7 @@ const CredentialsStep = ({
   return (
     <>
       <img
-        src="/images/text_hesapolustur.png"
+        src="/images/text_hesapolustur.webp" width={1373} height={972} decoding="async"
         alt="Hesap Oluştur"
         className="register-title-image"
       />
@@ -93,7 +92,8 @@ const CredentialsStep = ({
         </FramedButton>
       </form>
       <Modal isOpen={isKvkkModalOpen} onClose={() => setIsKvkkModalOpen(false)} title="KVKK Aydınlatma Metni">
-        <ReactMarkdown>{kvkkContent}</ReactMarkdown>
+        {/* Build-time HTML from repo markdown (trusted content) */}
+        <div dangerouslySetInnerHTML={{ __html: kvkkHtml }} />
       </Modal>
     </>
   );

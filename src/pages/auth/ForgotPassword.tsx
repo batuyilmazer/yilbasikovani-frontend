@@ -75,7 +75,7 @@ const ForgotPassword = () => {
 
       {status === 'form' && (
         <>
-          <img id="forgot-password-title" src="/images/text_sifremiUnuttum.png" alt="Şifremi Unuttum" />
+          <img id="forgot-password-title" src="/images/text_sifremiUnuttum.webp" width={1209} height={779} decoding="async" alt="Şifremi Unuttum" />
           <p className="forgot-password-description">
             Şifreni sıfırlamak için İTÜ e-posta adresini gir. Sana şifre sıfırlama
             bağlantısı göndereceğiz.

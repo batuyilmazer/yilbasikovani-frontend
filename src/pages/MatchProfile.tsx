@@ -6,16 +6,15 @@ import { type MatchedParticipant, type Campus, type AppStatus } from '../api/typ
 import { FramedButton } from '../components/ui/FramedButton';
 import './MatchProfile.css';
 
-const getCampusImage = (campus: Campus): string => {
-  const campusImageMap: Record<Campus, string> = {
-    AYAZAGA: '/images/text_ayazaga.png',
-    TASKSILA: '/images/text_taskisla.png',
-    MACKA: '/images/text_macka.png',
-    TUZLA: '/images/text_tuzla.png',
-    GUMUSSUYU: '/images/text_gumussuyu.png',
-  };
-  return campusImageMap[campus] || '/images/text_ayazaga.png';
+const CAMPUS_IMAGES: Record<Campus, { src: string; width: number; height: number }> = {
+  AYAZAGA: { src: '/images/text_ayazaga.webp', width: 1280, height: 469 },
+  TASKSILA: { src: '/images/text_taskisla.webp', width: 1176, height: 450 },
+  MACKA: { src: '/images/text_macka.webp', width: 1000, height: 442 },
+  TUZLA: { src: '/images/text_tuzla.webp', width: 896, height: 435 },
+  GUMUSSUYU: { src: '/images/text_gumussuyu.webp', width: 1544, height: 476 },
 };
+
+const getCampusImage = (campus: Campus) => CAMPUS_IMAGES[campus] ?? CAMPUS_IMAGES.AYAZAGA;
 
 function MatchProfile() {
   const [matchedParticipant, setMatchedParticipant] = useState<MatchedParticipant | null>(null);
@@ -74,7 +73,7 @@ function MatchProfile() {
         <div className="match-profile-body">
           <div className="match-profile-content">
             <img 
-              src="/images/text_matchininIsmi.png" 
+              src="/images/text_matchininIsmi.webp" width={2796} height={480} decoding="async" 
               alt="İsim" 
               className="match-profile-label"
             />
@@ -83,19 +82,20 @@ function MatchProfile() {
             </p>
             
             <img 
-              src="/images/text_matchininKampusu.png" 
+              src="/images/text_matchininKampusu.webp" width={2796} height={525} decoding="async" 
               alt="Kampüs" 
               className="match-profile-label"
             />
             <img 
-              src={getCampusImage(matchedParticipant.campus)} 
+              {...getCampusImage(matchedParticipant.campus)}
+              decoding="async" 
               alt={matchedParticipant.campus} 
               className="match-profile-campus"
             />
             
             <div className="match-profile-blend">
               <img 
-                src="/images/text_blendSkorunuz.png" 
+                src="/images/text_blendSkorunuz.webp" width={2796} height={443} decoding="async" 
                 alt="Blend Skorunuz" 
                 className="match-profile-blend-label"
               />

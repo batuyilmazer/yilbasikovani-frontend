@@ -58,7 +58,7 @@ export function AnnouncementModal() {
         }}
       >
         <img 
-          src="/images/etkinlik4x5.png" 
+          src="/images/etkinlik4x5.webp" width={2000} height={2500} decoding="async" 
           alt="Modal frame" 
           className="announcement-modal-frame"
           onClick={handleModalClick}

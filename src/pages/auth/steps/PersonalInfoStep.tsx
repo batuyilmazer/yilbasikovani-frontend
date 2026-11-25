@@ -39,7 +39,7 @@ const PersonalInfoStep = ({
   return (
     <>
       <img
-        src="/images/text_seninhakkinda.png"
+        src="/images/text_seninhakkinda.webp" width={1492} height={897} decoding="async"
         alt="Senin Hakkında"
         className="register-title-image mb-8"
       />

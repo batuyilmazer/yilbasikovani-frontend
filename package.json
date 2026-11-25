@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "assets": "node scripts/optimize-assets.mjs",
     "clean": "rm -rf dist node_modules/.tmp",
     "clean:all": "rm -rf dist node_modules/.tmp node_modules package-lock.json",
     "clean:docker": "docker-compose down && docker rmi itu_tree_frontend:latest 2>/dev/null || true",
@@ -20,7 +21,6 @@
   "dependencies": {
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.9.6",
     "socket.io-client": "^4.8.1"
   },
@@ -42,11 +42,14 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "jsdom": "^29.1.1",
+    "marked": "^18.3.0",
     "postcss": "^8.5.6",
+    "sharp": "^0.35.5",
     "tailwindcss": "^3.4.18",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "wawoff2": "^2.0.1"
   }
 }

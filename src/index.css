@@ -10,7 +10,7 @@
 /* Custom Fonts */
 @font-face {
   font-family: 'Blackhood';
-  src: url('/fonts/blackhood.ttf') format('truetype');
+  src: url('/fonts/blackhood.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;

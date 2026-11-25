@@ -78,7 +78,7 @@ const Login = () => {
         &lt; Geri
       </button>
 
-      <img id="login-title" src="/images/text_girisyap.png" alt="Giriş Yap" />
+      <img id="login-title" src="/images/text_girisyap.webp" width={912} height={944} decoding="async" alt="Giriş Yap" />
       {error && <p id="login-error">{error}</p>}
       <form id="login-form" onSubmit={handleSubmit}>
         <div className="login-field">

@@ -87,7 +87,7 @@ function Profile() {
 
       {user && (
         <div className="profile-body">
-          <img className="profile-title" src="/images/text_Profil.png" alt="Profil Bilgilerin" />
+          <img className="profile-title" src="/images/text_Profil.webp" width={820} height={376} decoding="async" alt="Profil Bilgilerin" />
           <div className="profile-card">
             {user.participant && (
               <>

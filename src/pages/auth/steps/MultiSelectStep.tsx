@@ -180,7 +180,7 @@ const MultiSelectStep = ({
 
       <div className="multi-select-card">
         <img
-          src="/images/text_hobilerin.png"
+          src="/images/text_hobilerin.webp" width={1312} height={941} decoding="async"
           alt="Hobilerin"
           className="register-title-image"
         />

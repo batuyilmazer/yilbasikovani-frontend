@@ -7,3 +7,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+// Markdown files are compiled to HTML strings by the markdown-to-html plugin (vite.config.ts).
+declare module '*.md' {
+  const html: string;
+  export default html;
+}

@@ -74,17 +74,17 @@ function Countdown() {
     return () => window.clearInterval(timer);
   }, [targetDate]);
 
-  const getNextPhaseImage = (phase: AppState | null): string | null => {
+  const getNextPhaseImage = (phase: AppState | null) => {
     if (!phase) return null;
     
     switch (phase) {
       case 'REGISTRATION_CLOSED':
       case 'MATCHED_PHASE':
-        return '/images/text_eslesmeyeKalan.png';
+        return { src: '/images/text_eslesmeyeKalan.webp', width: 2388, height: 491 };
       case 'DELIVERY_AND_CHAT_PHASE':
-        return '/images/text_hediyelesmeyeKalan.png';
+        return { src: '/images/text_hediyelesmeyeKalan.webp', width: 3068, height: 518 };
       case 'OVER':
-        return '/images/text_etkinliginBitimine.png';
+        return { src: '/images/text_etkinliginBitimine.webp', width: 2676, height: 524 };
       default:
         return null;
     }
@@ -183,7 +183,10 @@ function Countdown() {
     <>
       {phaseImage && (
         <img 
-          src={phaseImage} 
+          src={phaseImage.src}
+          width={phaseImage.width}
+          height={phaseImage.height}
+          decoding="async"
           alt="" 
           className="countdown-countdown-label"
         />

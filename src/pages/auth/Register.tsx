@@ -50,12 +50,12 @@ const QUESTIONS = [
     id: 8,
     text: 'Favori fatih terimin?',
     options: [
-      { image: '/images/fatihTerim/1.png' },
-      { image: '/images/fatihTerim/2.png' },
-      { image: '/images/fatihTerim/3.png' },
-      { image: '/images/fatihTerim/4.png' },
-      { image: '/images/fatihTerim/5.png' },
-      { image: '/images/fatihTerim/6.png' },
+      { image: '/images/fatihTerim/1.webp' },
+      { image: '/images/fatihTerim/2.webp' },
+      { image: '/images/fatihTerim/3.webp' },
+      { image: '/images/fatihTerim/4.webp' },
+      { image: '/images/fatihTerim/5.webp' },
+      { image: '/images/fatihTerim/6.webp' },
     ],
   },
   {

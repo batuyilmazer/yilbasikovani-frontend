@@ -147,7 +147,7 @@ function DiscoveryQuestions() {
         {/* My Questions Section */}
         <div className="discovery-section">
           <img 
-            src="/images/text_seninSorularin.png" 
+            src="/images/text_seninSorularin.webp" width={2636} height={508} decoding="async" 
             alt="Senin Soruların" 
             className="discovery-section-title"
           />
@@ -197,7 +197,7 @@ function DiscoveryQuestions() {
         {/* Partner's Questions Section */}
         <div className="discovery-section">
           <img 
-            src="/images/text_matchininSorulari.png" 
+            src="/images/text_matchininSorulari.webp" width={2638} height={532} decoding="async" 
             alt="Karşı Tarafın Soruları" 
             className="discovery-section-title"
           />

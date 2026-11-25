@@ -125,7 +125,7 @@ const ResetPassword = () => {
       <div className="reset-password-card">
         {status === 'form' && (
           <>
-            <img id="reset-password-title" src="/images/text_yeniSifreBelirle.png" alt="Yeni Şifre Belirle" />
+            <img id="reset-password-title" src="/images/text_yeniSifreBelirle.webp" width={1440} height={791} decoding="async" alt="Yeni Şifre Belirle" />
             <p className="reset-password-description">
               Yeni şifreni belirle. Şifren en az 8 karakter olmalıdır.
             </p>

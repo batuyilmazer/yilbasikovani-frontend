@@ -6,12 +6,8 @@ import { getStatus } from '../api/status';
 import { type AppStatus } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import Countdown from '../components/Countdown';
-import ReactMarkdown from 'react-markdown';
-import showcaseWhat from '../contents/showcase_What.md?raw';
-import showcaseHow from '../contents/showcase_How.md?raw';
-import showcaseExtras from '../contents/showcase_Extras.md?raw';
+import { Showcase } from '../components/Showcase';
 import './Home.css';
-import './Showcase.css';
 
 function Home() {
   const { user, isLoading } = useAuth();
@@ -70,7 +66,7 @@ function Home() {
       <div className="home-container">
         {/* Logo */}
         <div className="home-logo">
-          <img src="/images/Logo.png" alt="ITU Tree Logo" />
+          <img src="/images/Logo.webp" width={903} height={324} alt="ITU Tree Logo" />
         </div>
 
         <div className="home-body">
@@ -92,7 +88,7 @@ function Home() {
               <div className="home-matched-section">
                 <div className="home-matched-emoji">🎁</div>
                 <img 
-                  src="/images/text_biriyleEslestin.png" 
+                  src="/images/text_biriyleEslestin.webp" width={1104} height={696} decoding="async" 
                   alt="Biriyle Eşleştin!" 
                   className="home-matched-image"
                 />
@@ -156,35 +152,12 @@ function Home() {
 
       {/* Showcase Content */}
       <div id="home-showcase">
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
-          </div>
-        </section>
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
-          </div>
-        </section>
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
-          </div>
-        </section>
+        <Showcase />
       </div>
 
       {/* Footer */}
       <footer id="home-footer">
-        <img src="/images/imageItuacm.png" alt="ITU ACM" />
+        <img src="/images/imageItuacm.webp" width={1069} height={593} loading="lazy" decoding="async" alt="ITU ACM" />
         <p>Coded by ITU ACM Student Chapter, with <em>la passion</em></p>
       </footer>
     </>
