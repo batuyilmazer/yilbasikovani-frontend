@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
-import { createChatSocket, getChatMessages } from '../api/chat';
+import { createChatSocket, getChatMessages, isChatAuthError, normalizeChatError } from '../api/chat';
 import { getMe } from '../api/auth';
 import { getStatus } from '../api/status';
 import { ChatAnnouncementModal } from '../components/ChatAnnouncementModal';
@@ -17,6 +17,18 @@ import type {
 import './Chat.css';
 
 const MAX_MESSAGE_LENGTH = 5000;
+
+const CHAT_ERROR_MESSAGES: Record<string, string> = {
+  PHASE_NOT_OPEN: 'Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.',
+  MATCH_NOT_FOUND: 'Sana ait bir eşleşme bulunamadı, bu yüzden chat odası yok.',
+  INVALID_MESSAGE_DATA: 'Mesaj gönderilemedi: içerik geçersiz.',
+  DB_SAVE_ERROR: 'Mesaj kaydedilemedi. Lütfen tekrar deneyin.',
+  INVALID_SOCKET_STATE: 'Bağlantı sorunu. Sayfayı yenileyip tekrar deneyin.',
+  // Token errors that remain after one refresh-and-reconnect attempt.
+  UNAUTHORIZED: 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.',
+  NO_ACCESS_TOKEN: 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.',
+  INTERNAL_SERVER_ERROR: 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.',
+};
 
 function Chat() {
   const { user, isOfflineSession } = useAuth();
@@ -97,6 +109,8 @@ function Chat() {
     if (!participantId || isOfflineSession) return;
 
     let socket: Socket | null = null;
+    // Set after a token error, while createChatSocket refreshes and reconnects.
+    let reconnectingAfterAuthError = false;
 
     try {
       // createChatSocket() automatically gets token from getAccessToken()
@@ -115,6 +129,7 @@ function Chat() {
       });
 
       socket.on('joinedRoom', () => {
+        reconnectingAfterAuthError = false;
         setConnected(true);
         setError(''); // Clear any previous errors
       });
@@ -123,14 +138,23 @@ function Chat() {
         setMessages((prev) => [...prev, message]);
       });
 
-      socket.on('error', (error: ChatErrorEvent) => {
-        setError(error.message || 'Bir hata oluştu.');
-        setConnected(false);
+      socket.on('error', (event: ChatErrorEvent) => {
+        const chatError = normalizeChatError(event);
+        // createChatSocket refreshes the session and reconnects after a token error.
+        if (isChatAuthError(chatError) && !reconnectingAfterAuthError) {
+          reconnectingAfterAuthError = true;
+          setError('Bağlantı yenileniyor...');
+          return;
+        }
+        // Message errors (e.g. invalid content) keep the connection open; the server
+        // disconnects by itself for connection errors, which the disconnect handler shows.
+        setError(CHAT_ERROR_MESSAGES[chatError.code] ?? (chatError.message || 'Bir hata oluştu.'));
       });
 
       socket.on('disconnect', (reason) => {
         setConnected(false);
         // If disconnected due to server error, show error message
+        if (reconnectingAfterAuthError) return;
         if (reason === 'io server disconnect' || reason === 'transport close') {
           setError('Bağlantı kesildi. Sayfayı yenileyip tekrar deneyin.');
         }

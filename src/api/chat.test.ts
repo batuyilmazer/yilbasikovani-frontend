@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { io } from 'socket.io-client';
 import { clearAccessToken, refreshSession, setAccessToken } from './apiFetch';
-import { createChatSocket } from './chat';
+import { createChatSocket, normalizeChatError } from './chat';
 
-type Handler = () => void;
+type Handler = (...args: unknown[]) => void;
 type AuthCallback = (cb: (data: object) => void) => void;
 
 const handlers: Record<string, Handler> = {};
@@ -12,7 +12,9 @@ const fakeSocket = {
   on: vi.fn((event: string, handler: Handler) => {
     handlers[event] = handler;
   }),
+  connected: false,
   connect: vi.fn(),
+  disconnect: vi.fn(),
 };
 
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => fakeSocket) }));
@@ -27,6 +29,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   vi.clearAllMocks();
   fakeSocket.active = false;
+  fakeSocket.connected = false;
   clearAccessToken();
 });
 
@@ -71,5 +74,61 @@ describe('createChatSocket', () => {
     await flush();
 
     expect(refreshSession).not.toHaveBeenCalled();
+  });
+
+  it('refreshes once and reconnects when the server rejects the token after connecting', async () => {
+    setAccessToken('expired');
+    vi.mocked(refreshSession).mockResolvedValue(true);
+    createChatSocket();
+
+    handlers.connect();
+    handlers.error({ code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' });
+    await flush();
+    handlers.connect();
+    handlers.error({ code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' });
+    await flush();
+
+    expect(refreshSession).toHaveBeenCalledOnce();
+    expect(fakeSocket.connect).toHaveBeenCalledOnce();
+  });
+
+  it('retries again after a successful join', async () => {
+    setAccessToken('token');
+    vi.mocked(refreshSession).mockResolvedValue(true);
+    createChatSocket();
+
+    handlers.error({ code: 'UNAUTHORIZED', message: 'x' });
+    await flush();
+    handlers.joinedRoom();
+    handlers.connect();
+    handlers.error({ code: 'UNAUTHORIZED', message: 'x' });
+    await flush();
+
+    expect(refreshSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refresh for phase or message errors', async () => {
+    setAccessToken('token');
+    createChatSocket();
+
+    handlers.error({ code: 'PHASE_NOT_OPEN', message: 'closed' });
+    handlers.joinedRoom();
+    handlers.error({ code: 'UNAUTHORIZED', message: 'x' });
+    await flush();
+
+    expect(refreshSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('normalizeChatError', () => {
+  it('swaps a code sent in the message field', () => {
+    expect(normalizeChatError({ code: 'No access token provided', message: 'NO_ACCESS_TOKEN' })).toEqual({
+      code: 'NO_ACCESS_TOKEN',
+      message: 'No access token provided',
+    });
+    expect(normalizeChatError({ code: 'DB_SAVE_ERROR', message: 'Message not saved.' })).toEqual({
+      code: 'DB_SAVE_ERROR',
+      message: 'Message not saved.',
+    });
   });
 });
