@@ -18,6 +18,14 @@ describe('describeApiError', () => {
     expect(describeApiError(error)).toBe('E-posta geçersiz. Şifre kısa.');
   });
 
+  it('words known backend codes in Turkish unless the page overrides them', () => {
+    const error = new ApiException(400, 'PHASE_NOT_OPEN', 'MATCHED_PHASE phases are not open');
+    expect(describeApiError(error)).toBe('Bu işlem etkinliğin şu anki aşamasında kullanılamıyor.');
+    expect(describeApiError(error, { PHASE_NOT_OPEN: 'Kayıtlar şu anda kapalı.' })).toBe(
+      'Kayıtlar şu anda kapalı.'
+    );
+  });
+
   it('falls back to the backend message, then to a generic one', () => {
     expect(describeApiError(new ApiException(500, 'X', 'Sunucu hatası.'))).toBe('Sunucu hatası.');
     expect(describeApiError(new ApiException(500, 'X', ''))).toBe(GENERIC_ERROR_MESSAGE);

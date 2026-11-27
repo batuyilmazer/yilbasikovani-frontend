@@ -248,16 +248,18 @@ const Register = () => {
       });
       void navigate('/', { replace: true });
     } catch (err) {
-      if (
-        err instanceof ApiException &&
-        (err.code === 'EMAIL_IN_USE' || err.message.includes('EMAIL_IN_USE'))
-      ) {
+      if (err instanceof ApiException && err.code === 'EMAIL_IN_USE') {
         setError('Bu eposta zaten kullanılıyor');
         setErrorSubMessage(
           'Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.'
         );
       } else {
-        setError(describeApiError(err, { FORBIDDEN: 'Kayıtlar şu anda kapalı.' }));
+        setError(
+          describeApiError(err, {
+            PHASE_NOT_OPEN: 'Kayıtlar şu anda kapalı.',
+            FORBIDDEN: 'Kayıtlar şu anda kapalı.',
+          })
+        );
         setErrorSubMessage('');
       }
     } finally {

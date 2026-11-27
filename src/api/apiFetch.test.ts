@@ -135,6 +135,38 @@ describe('apiFetch', () => {
     });
   });
 
+  it('upper-cases the lower-case validation_error code from body validation', async () => {
+    const details = [{ path: ['email'], message: 'Sadece @itu.edu.tr' }];
+    fetchMock.mockResolvedValueOnce(json({ error: 'validation_error', details }, 400));
+
+    await expect(apiFetch('/auth/register', { skipAuth: true })).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details,
+    });
+  });
+
+  it('swaps code and message when the backend sends them the wrong way round', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ Error: 'REGISTRATION_OPEN phases are not open', message: 'PHASE_NOT_OPEN' }, 400)
+    );
+
+    await expect(apiFetch('/auth/register', { skipAuth: true })).rejects.toMatchObject({
+      code: 'PHASE_NOT_OPEN',
+      message: 'REGISTRATION_OPEN phases are not open',
+    });
+  });
+
+  it('keeps correctly ordered HttpError payloads', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ Error: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' }, 401)
+    );
+
+    await expect(apiFetch('/auth/login', { skipAuth: true, skipRefresh: true })).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+      message: 'Email or password is incorrect.',
+    });
+  });
+
   it('falls back to a default message when the error body is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 500 }));
 

@@ -169,8 +169,7 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
       // Response might not be JSON
     }
 
-    const code = errorData.Error || errorData.error || 'UNKNOWN_ERROR';
-    const message = errorData.message || getDefaultErrorMessage(response.status);
+    const { code, message } = normalizeErrorPayload(errorData, response.status);
 
     throw new ApiException(response.status, code, message, errorData.details);
   }
@@ -182,6 +181,33 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   }
 
   return {} as T;
+}
+
+const ERROR_CODE_PATTERN = /^[A-Za-z]+(?:_[A-Za-z]+)*$/;
+const isErrorCode = (value: string | undefined): value is string =>
+  !!value && ERROR_CODE_PATTERN.test(value) && value === value.toUpperCase();
+
+/**
+ * Turns a backend error body into a code and a message.
+ * Works around two backend quirks:
+ * - body validation answers `error: "validation_error"` (lower case), Zod errors `VALIDATION_ERROR`;
+ * - many HttpError calls pass (code, message) to a (message, code) constructor, so the code
+ *   arrives in `message` and the description in `Error`.
+ */
+export function normalizeErrorPayload(data: ApiError, status: number): { code: string; message: string } {
+  let code = data.Error || data.error || '';
+  let message = data.message || '';
+
+  if (/^[a-z]+(?:_[a-z]+)*$/.test(code)) code = code.toUpperCase();
+
+  if (!isErrorCode(code) && isErrorCode(message)) {
+    [code, message] = [message, code];
+  }
+
+  return {
+    code: code || 'UNKNOWN_ERROR',
+    message: message || getDefaultErrorMessage(status),
+  };
 }
 
 function getDefaultErrorMessage(status: number): string {
