@@ -8,6 +8,7 @@ export interface AppStatus {
   registrationDeadline: string;
   matchingDate: string;
   revealDate: string;
+  verifiedUserCount?: number;
 }
 
 // Gender enum - mirrors backend
@@ -206,11 +207,12 @@ export interface RegisterRequest {
 }
 
 // Match types
+// GET /match sends firstName/lastName masked (e.g. "A***") and no gender or department.
 export interface MatchedParticipant {
   firstName: string;
   lastName: string;
-  gender: Gender;
-  department: Department;
+  gender?: Gender;
+  department?: Department;
   matchSignature: string;
   campus: Campus;
 }
