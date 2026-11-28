@@ -22,6 +22,25 @@ function markdownToHtml(): Plugin {
   };
 }
 
+// Serves MSW's worker script in dev only (for `npm run dev:mock`), straight from node_modules,
+// so no generated file is committed to public/ or shipped in the build.
+function mswWorker(): Plugin {
+  return {
+    name: 'msw-worker',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/mockServiceWorker.js', (_req, res) => {
+        void readFile(new URL('./node_modules/msw/lib/mockServiceWorker.js', import.meta.url)).then(
+          (file) => {
+            res.setHeader('Content-Type', 'text/javascript');
+            res.end(file);
+          }
+        );
+      });
+    },
+  };
+}
+
 // Service worker + manifest. Strategy (docs/ROADMAP.md §3.2):
 // - app shell (hashed JS/CSS, index.html, font) is precached
 // - images: cache-first; public status: network-first (polled for phase changes);
@@ -106,6 +125,7 @@ const pwa = VitePWA({
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
+    mswWorker(),
     markdownToHtml(),
     react({
       babel: {

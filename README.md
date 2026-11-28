@@ -367,6 +367,17 @@ Uygulama `vite-plugin-pwa` (Workbox) ile kurulabilir bir PWA'dır. Yapılandırm
 
    Uygulama varsayılan olarak `http://localhost:5173` adresinde çalışır.
 
+5. **Backend olmadan çalıştırma (mock)**
+
+   ```bash
+   npm run dev:mock
+   ```
+
+   API ve chat socket'i tarayıcıda MSW ile taklit edilir (`src/mocks/`); sadece dev'de yüklenir, production build'e girmez.
+   - Giriş: herhangi bir e-posta ve şifre (`wrongpass` hata döner). Kayıtta `taken@itu.edu.tr` `EMAIL_IN_USE` döner.
+   - Faz: sol alttaki seçici ya da `?mockPhase=MATCHED_PHASE`. Faz ve oturum localStorage'da kalır, diğer veriler yenilemede sıfırlanır.
+   - Chat'e yazılan her mesaja eşleşilen kişi otomatik cevap verir; sorduğun keşif sorusu birkaç saniye sonra cevaplanır.
+
 ---
 
 ## 📁 Proje Yapısı
@@ -457,6 +468,7 @@ proxy: {
 | Script                     | Açıklama                                                                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run dev`              | Development sunucusunu başlatır (HMR aktif)                                                                                     |
+| `npm run dev:mock`         | Backend olmadan, MSW mock API ile başlatır                                                                                      |
 | `npm run build`            | Production build oluşturur                                                                                                      |
 | `npm run preview`          | Production build'i önizler                                                                                                      |
 | `npm run assets`           | `design/` altındaki orijinal görsel/fontlardan `public/` için WebP/WOFF2 ve PWA maskable ikonunu üretir (çıktılar commit'lenir) |

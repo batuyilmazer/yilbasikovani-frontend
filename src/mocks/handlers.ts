@@ -1,0 +1,201 @@
+import { http, HttpResponse, delay, type HttpResponseResolver } from 'msw';
+import type { AppState, AppStatus, ChatMessage, MatchInfoResponse } from '../api/types';
+import { ACCESS_TOKEN, PHASES, db, getPhase, makeAnswer, session } from './state';
+
+const fail = (status: number, error: string, message: string) =>
+  HttpResponse.json({ error, message }, { status });
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Dates that fit the phase: past milestones are behind, upcoming ones ahead. */
+function statusFor(phase: AppState): AppStatus {
+  const step = PHASES.indexOf(phase);
+  const at = (milestone: number) => new Date(Date.now() + (milestone - step) * 3 * DAY + DAY).toISOString();
+  return {
+    currentState: phase,
+    registrationDeadline: at(0),
+    matchingDate: at(1),
+    revealDate: at(3),
+    verifiedUserCount: 1234,
+  };
+}
+
+const phaseAtLeast = (phase: AppState) => PHASES.indexOf(getPhase()) >= PHASES.indexOf(phase);
+
+/** Wraps a resolver so it answers 401 without the mock access token, like the real API. */
+const authed =
+  (resolver: HttpResponseResolver): HttpResponseResolver =>
+  (info) =>
+    info.request.headers.get('Authorization') === `Bearer ${ACCESS_TOKEN}`
+      ? resolver(info)
+      : fail(401, 'UNAUTHORIZED', 'Oturum bulunamadı');
+
+const signIn = () => {
+  session.start();
+  return { access: ACCESS_TOKEN };
+};
+
+export const handlers = [
+  // Small latency so loading states are visible.
+  http.all('*', async ({ request }) => {
+    if (new URL(request.url).origin === location.origin) await delay(150);
+  }),
+
+  http.get('/status', () => HttpResponse.json({ status: statusFor(getPhase()) })),
+  http.get('/status/statistics', () => HttpResponse.json({ participants: 1234, matches: 617 })),
+
+  // --- auth ---
+  http.post('/auth/login', async ({ request }) => {
+    const { email, password } = (await request.json()) as { email: string; password: string };
+    if (password === 'wrongpass') return fail(401, 'INVALID_CREDENTIALS', 'E-posta veya şifre hatalı');
+    db.user.email = email;
+    return HttpResponse.json(signIn());
+  }),
+  http.post('/auth/register', async ({ request }) => {
+    if (getPhase() !== 'REGISTRATION_OPEN') return fail(403, 'REGISTRATION_CLOSED', 'Kayıtlar kapandı');
+    const body = (await request.json()) as Record<string, string>;
+    if (body.email === 'taken@itu.edu.tr') return fail(409, 'EMAIL_IN_USE', 'Bu e-posta kullanımda');
+    db.user = {
+      id: db.user.id,
+      email: body.email,
+      emailVerified: false,
+      participant: {
+        firstName: body.firstName,
+        lastName: body.lastName,
+        gender: body.gender as never,
+        department: body.department as never,
+        matchSignature: body.matchSignature,
+      },
+    };
+    return HttpResponse.json({ newUser: db.user, ...signIn() }, { status: 201 });
+  }),
+  http.post('/auth/refresh', () =>
+    session.active ? HttpResponse.json({ access: ACCESS_TOKEN }) : fail(401, 'INVALID_REFRESH', 'Oturum yok')
+  ),
+  http.post('/auth/logout', () => {
+    session.end();
+    return HttpResponse.json({ msg: 'Çıkış yapıldı' });
+  }),
+  http.post('/auth/logout-all', () => {
+    session.end();
+    return HttpResponse.json({ msg: 'Tüm oturumlar kapatıldı' });
+  }),
+  http.post('/auth/2fa', () => HttpResponse.json({ msg: 'Doğrulama e-postası gönderildi (mock)' })),
+  http.post('/auth/verify-email', () => {
+    db.user.emailVerified = true;
+    return HttpResponse.json({ msg: 'E-posta doğrulandı' });
+  }),
+  http.post('/auth/reset-password-2fa', () =>
+    HttpResponse.json({ msg: 'Sıfırlama e-postası gönderildi (mock)' })
+  ),
+  http.post('/auth/reset-password', () => HttpResponse.json({ msg: 'Şifre güncellendi' })),
+  http.post(
+    '/auth/delete-account',
+    authed(() => {
+      if (getPhase() !== 'REGISTRATION_OPEN') {
+        return fail(403, 'ACCOUNT_DELETION_NOT_ALLOWED', 'Bu fazda hesap silinemez');
+      }
+      session.end();
+      return HttpResponse.json({ msg: 'Hesap silindi' });
+    })
+  ),
+
+  http.get(
+    '/me',
+    authed(() =>
+      HttpResponse.json({
+        user: db.user,
+        sessions: [
+          {
+            userAgent: navigator.userAgent,
+            ip: '127.0.0.1',
+            deviceId: 'mock-device',
+            createdAt: new Date(Date.now() - DAY).toISOString(),
+            expiresAt: new Date(Date.now() + 7 * DAY).toISOString(),
+          },
+        ],
+      })
+    )
+  ),
+
+  // --- match & discovery questions ---
+  http.get(
+    '/match',
+    authed(() => {
+      if (!phaseAtLeast('MATCHED_PHASE')) return fail(403, 'PHASE_NOT_OPEN', 'Eşleşmeler henüz açıklanmadı');
+      const body: MatchInfoResponse = {
+        matchedParticipant: {
+          firstName: 'A***',
+          lastName: 'Y***',
+          matchSignature: 'ABCFG214312341300000',
+          campus: 'AYAZAGA',
+        },
+        blend: 0.82,
+      };
+      return HttpResponse.json(body);
+    })
+  ),
+  http.post(
+    '/match/report',
+    authed(() => HttpResponse.json({ msg: 'Şikayet alındı' }))
+  ),
+  http.get(
+    '/questions',
+    authed(() => HttpResponse.json({ questions: db.questions }))
+  ),
+  http.get(
+    '/questions/my-answers',
+    authed(() => HttpResponse.json({ answers: db.myAnswers }))
+  ),
+  http.get(
+    '/questions/partner-answers',
+    // Like the backend: the partner's text stays hidden until you answer the same question.
+    authed(() => {
+      const mine = new Set(db.myAnswers.map((a) => a.questionId));
+      const answers = db.partnerAnswers.map((a) => (mine.has(a.questionId) ? a : { ...a, answerText: null }));
+      return HttpResponse.json({ answers });
+    })
+  ),
+  http.post(
+    '/questions/answer',
+    authed(async ({ request }) => {
+      const { questionId, answer } = (await request.json()) as { questionId: string; answer: string };
+      if (!db.questions.some((q) => q.id === questionId)) return fail(404, 'QUESTION_NOT_FOUND', 'Soru yok');
+      if (db.myAnswers.some((a) => a.questionId === questionId)) {
+        return fail(409, 'ANSWER_ALREADY_EXISTS', 'Bu soruyu zaten cevapladın');
+      }
+      db.myAnswers.push(makeAnswer(db.user.id, questionId, answer));
+      // A question you ask first gets a partner answer a few seconds later (seen on the next poll).
+      if (!db.partnerAnswers.some((a) => a.questionId === questionId)) {
+        setTimeout(
+          () => db.partnerAnswers.push(makeAnswer(db.partnerId, questionId, 'Güzel soru! 😊')),
+          3000
+        );
+      }
+      return HttpResponse.json({ success: true, message: 'Cevap kaydedildi' });
+    })
+  ),
+
+  // --- chat history (live messages: ./socket.ts) ---
+  http.get(
+    '/chat/messages',
+    authed(({ request }) => {
+      if (!phaseAtLeast('DELIVERY_AND_CHAT_PHASE')) return fail(403, 'PHASE_NOT_OPEN', 'Chat henüz açılmadı');
+      const params = new URL(request.url).searchParams;
+      const limit = Number(params.get('limit') ?? 50);
+      const offset = Number(params.get('offset') ?? 0);
+      // Newest first, like the backend's paging.
+      const newestFirst: ChatMessage[] = [...db.messages].reverse();
+      const page = newestFirst.slice(offset, offset + limit);
+      return HttpResponse.json({
+        messages: page,
+        pagination: {
+          total: db.messages.length,
+          limit,
+          offset,
+          hasMore: offset + limit < db.messages.length,
+        },
+      });
+    })
+  ),
+];
