@@ -1,6 +1,18 @@
 import { http, HttpResponse, delay, type HttpResponseResolver } from 'msw';
 import type { AppState, AppStatus, ChatMessage, MatchInfoResponse } from '../api/types';
-import { ACCESS_TOKEN, PHASES, db, getPhase, makeAnswer, session } from './state';
+import type { User } from '../api/types';
+import {
+  ACCESS_TOKEN,
+  PHASES,
+  SEED_EMAIL,
+  accounts,
+  db,
+  getPhase,
+  makeAnswer,
+  saveUser,
+  seedUser,
+  session,
+} from './state';
 
 const fail = (status: number, error: string, message: string) =>
   HttpResponse.json({ error, message }, { status });
@@ -30,8 +42,8 @@ const authed =
       ? resolver(info)
       : fail(401, 'UNAUTHORIZED', 'Oturum bulunamadı');
 
-const signIn = () => {
-  session.start();
+const signIn = (user: User) => {
+  session.start(user);
   return { access: ACCESS_TOKEN };
 };
 
@@ -47,15 +59,21 @@ export const handlers = [
   // --- auth ---
   http.post('/auth/login', async ({ request }) => {
     const { email, password } = (await request.json()) as { email: string; password: string };
-    if (password === 'wrongpass') return fail(401, 'INVALID_CREDENTIALS', 'E-posta veya şifre hatalı');
-    db.user.email = email;
-    return HttpResponse.json(signIn());
+    // The register form tries to sign in first, so unknown emails must fail here.
+    if (email.toLowerCase() === SEED_EMAIL) return HttpResponse.json(signIn(seedUser));
+    const account = accounts.get(email);
+    if (!account || account.password !== password) {
+      return fail(401, 'INVALID_CREDENTIALS', 'E-posta veya şifre hatalı');
+    }
+    return HttpResponse.json(signIn(account.user));
   }),
   http.post('/auth/register', async ({ request }) => {
     if (getPhase() !== 'REGISTRATION_OPEN') return fail(403, 'REGISTRATION_CLOSED', 'Kayıtlar kapandı');
     const body = (await request.json()) as Record<string, string>;
-    if (body.email === 'taken@itu.edu.tr') return fail(409, 'EMAIL_IN_USE', 'Bu e-posta kullanımda');
-    db.user = {
+    if (body.email.toLowerCase() === SEED_EMAIL || accounts.get(body.email)) {
+      return fail(409, 'EMAIL_IN_USE', 'Bu e-posta kullanımda');
+    }
+    const user: User = {
       id: db.user.id,
       email: body.email,
       emailVerified: false,
@@ -67,7 +85,8 @@ export const handlers = [
         matchSignature: body.matchSignature,
       },
     };
-    return HttpResponse.json({ newUser: db.user, ...signIn() }, { status: 201 });
+    accounts.save(body.password, user);
+    return HttpResponse.json({ newUser: user, ...signIn(user) }, { status: 201 });
   }),
   http.post('/auth/refresh', () =>
     session.active ? HttpResponse.json({ access: ACCESS_TOKEN }) : fail(401, 'INVALID_REFRESH', 'Oturum yok')
@@ -83,6 +102,7 @@ export const handlers = [
   http.post('/auth/2fa', () => HttpResponse.json({ msg: 'Doğrulama e-postası gönderildi (mock)' })),
   http.post('/auth/verify-email', () => {
     db.user.emailVerified = true;
+    saveUser();
     return HttpResponse.json({ msg: 'E-posta doğrulandı' });
   }),
   http.post('/auth/reset-password-2fa', () =>
@@ -95,6 +115,7 @@ export const handlers = [
       if (getPhase() !== 'REGISTRATION_OPEN') {
         return fail(403, 'ACCOUNT_DELETION_NOT_ALLOWED', 'Bu fazda hesap silinemez');
       }
+      accounts.remove(db.user.email);
       session.end();
       return HttpResponse.json({ msg: 'Hesap silindi' });
     })

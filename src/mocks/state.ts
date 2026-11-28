@@ -25,17 +25,52 @@ export function setPhase(phase: AppState): void {
   localStorage.setItem(PHASE_KEY, phase);
 }
 
+/** The ready-made account: signs in with any password. */
+export const SEED_EMAIL = 'test@itu.edu.tr';
+
+const ACCOUNTS_KEY = 'mock:accounts';
+type Account = { password: string; user: User };
+
+/** Accounts created through the register form, kept across reloads so you can sign in again. */
+export const accounts = {
+  all(): Record<string, Account> {
+    return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) ?? '{}') as Record<string, Account>;
+  },
+  get(email: string): Account | undefined {
+    return this.all()[email.toLowerCase()];
+  },
+  save(password: string, user: User) {
+    localStorage.setItem(
+      ACCOUNTS_KEY,
+      JSON.stringify({ ...this.all(), [user.email.toLowerCase()]: { password, user } })
+    );
+  },
+  remove(email: string) {
+    const all = this.all();
+    delete all[email.toLowerCase()];
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(all));
+  },
+};
+
+/** The signed-in email; `db.user` follows it. */
 export const session = {
   get active() {
-    return localStorage.getItem(SESSION_KEY) === '1';
+    return localStorage.getItem(SESSION_KEY) !== null;
   },
-  start() {
-    localStorage.setItem(SESSION_KEY, '1');
+  start(user: User) {
+    db.user = user;
+    localStorage.setItem(SESSION_KEY, user.email);
   },
   end() {
     localStorage.removeItem(SESSION_KEY);
   },
 };
+
+/** Saves changes to the signed-in user (e.g. email verified) to its registered account. */
+export function saveUser(): void {
+  const account = accounts.get(db.user.email);
+  if (account) accounts.save(account.password, db.user);
+}
 
 export const ACCESS_TOKEN = 'mock-access-token';
 
@@ -49,7 +84,7 @@ export const db: {
 } = {
   user: {
     id: 'user-me',
-    email: 'test@itu.edu.tr',
+    email: SEED_EMAIL,
     emailVerified: true,
     participant: {
       firstName: 'Test',
@@ -65,6 +100,13 @@ export const db: {
   partnerAnswers: [],
   messages: [],
 };
+
+export const seedUser: User = structuredClone(db.user);
+
+// After a reload, sign back in as the registered account the session belongs to.
+const sessionEmail = localStorage.getItem(SESSION_KEY);
+const restored = sessionEmail ? accounts.get(sessionEmail) : undefined;
+if (restored) db.user = restored.user;
 
 const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 
