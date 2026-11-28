@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from './apiFetch';
-import { getNextPhaseInfo, getStatus, resetStatusCache } from './status';
+import { getNextPhaseInfo, getStatus, refreshStatus, resetStatusCache } from './status';
 import type { AppState, AppStatus } from './types';
 
 vi.mock('./apiFetch', () => ({ apiFetch: vi.fn() }));
@@ -70,5 +70,41 @@ describe('getStatus', () => {
   it('rejects responses without a status', async () => {
     apiFetchMock.mockResolvedValue({});
     await expect(getStatus()).rejects.toThrow('Unexpected /status response');
+  });
+});
+
+describe('refreshStatus', () => {
+  const status = statusFor('MATCHED_PHASE');
+
+  beforeEach(() => {
+    resetStatusCache();
+    apiFetchMock.mockReset();
+  });
+
+  it('bypasses a fresh cache and becomes the cached value', async () => {
+    apiFetchMock
+      .mockResolvedValueOnce({ status: statusFor('REGISTRATION_CLOSED') })
+      .mockResolvedValueOnce({ status });
+
+    await getStatus();
+    await expect(refreshStatus()).resolves.toEqual(status);
+    await expect(getStatus()).resolves.toEqual(status);
+
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reuses a request already in flight', async () => {
+    apiFetchMock.mockResolvedValue({ status });
+
+    await Promise.all([refreshStatus(), refreshStatus(), getStatus()]);
+
+    expect(apiFetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('does not cache failures', async () => {
+    apiFetchMock.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce({ status });
+
+    await expect(refreshStatus()).rejects.toBeInstanceOf(TypeError);
+    await expect(getStatus()).resolves.toEqual(status);
   });
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { io } from 'socket.io-client';
 import { clearAccessToken, refreshSession, setAccessToken } from './apiFetch';
-import { createChatSocket, normalizeChatError } from './chat';
+import { createChatSocket, mergeChatMessages, normalizeChatError } from './chat';
 
 type Handler = (...args: unknown[]) => void;
 type AuthCallback = (cb: (data: object) => void) => void;
@@ -130,5 +130,21 @@ describe('normalizeChatError', () => {
       code: 'DB_SAVE_ERROR',
       message: 'Message not saved.',
     });
+  });
+});
+
+describe('mergeChatMessages', () => {
+  const message = (id: string, createdAt: string) => ({ id, content: id, senderId: 's', createdAt });
+  const a = message('a', '2026-12-21T10:00:00.000Z');
+  const b = message('b', '2026-12-21T10:01:00.000Z');
+  const c = message('c', '2026-12-21T10:02:00.000Z');
+
+  it('adds new messages in send order and drops duplicates', () => {
+    expect(mergeChatMessages([a, c], [b, c]).map((m) => m.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('returns the same array when nothing is new', () => {
+    const current = [a, b];
+    expect(mergeChatMessages(current, [b])).toBe(current);
   });
 });

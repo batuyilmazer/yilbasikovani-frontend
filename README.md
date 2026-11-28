@@ -493,7 +493,7 @@ docker run -p 4008:80 itu-tree-frontend
 
 ### Docker Yapısı
 
-- **Build Stage**: Node.js 22-slim ile Vite build
+- **Build Stage**: Node.js 24-slim ile Vite build
 - **Runtime Stage**: Nginx Alpine ile static dosya servisi
 - **Port**: 80 (container içi) → 4008 (host, sadece 127.0.0.1)
 - **Health Check**: `/health` endpoint'i ile container sağlığı kontrol edilir

@@ -1,8 +1,11 @@
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { onAppResume } from '../live/appResume';
 import './pwa.css';
 
 // Long-lived tabs (e.g. open during a phase change) should still learn about new releases.
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+// An installed app is often resumed rather than reopened; check then too, but not on every focus.
+const RESUME_CHECK_MIN_GAP_MS = 10 * 60 * 1000;
 
 /** Registers the service worker and asks the user to reload when a new version is ready. */
 export function UpdatePrompt() {
@@ -12,9 +15,18 @@ export function UpdatePrompt() {
   } = useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      setInterval(() => {
-        if (navigator.onLine) void registration.update();
-      }, UPDATE_CHECK_INTERVAL_MS);
+      let lastCheck = Date.now();
+      const check = () => {
+        if (!navigator.onLine) return;
+        lastCheck = Date.now();
+        registration.update().catch(() => {
+          // Offline or server error: the next check retries.
+        });
+      };
+      setInterval(check, UPDATE_CHECK_INTERVAL_MS);
+      onAppResume(() => {
+        if (Date.now() - lastCheck > RESUME_CHECK_MIN_GAP_MS) check();
+      });
     },
   });
 

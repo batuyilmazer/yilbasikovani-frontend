@@ -8,9 +8,9 @@ Durum: ⬜ Bekliyor · 🔄 Devam ediyor · ✅ Tamamlandı · ⏸️ Ertelendi
 
 ## ⏰ Hatırlatmalar
 
-- [ ] **CI/CD ekle (ertelendi).** `.github/workflows/testbuild` dosyası uzantısız olduğu için GitHub Actions tarafından çalıştırılmıyor. Şimdilik bilerek dokunulmadı. Yapılacaklar: dosyayı `.github/workflows/ci.yml` olarak yeniden adlandır, `npm run lint` + `npx tsc -b` + `npm test` + `npm run build` adımlarını ekle, bundle boyutu bütçesi koy, `node-version`'ı 20'den 22'ye çek (`.nvmrc` mevcut). Deploy (CD) adımı ayrıca planlanacak. (ROADMAP: TD-1, Faz 0.3, Faz 1.3)
+- [ ] **CI/CD ekle (ertelendi).** `.github/workflows/testbuild` dosyası uzantısız olduğu için GitHub Actions tarafından çalıştırılmıyor. Şimdilik bilerek dokunulmadı. Yapılacaklar: dosyayı `.github/workflows/ci.yml` olarak yeniden adlandır, `npm run lint` + `npx tsc -b` + `npm test` + `npm run build` adımlarını ekle, bundle boyutu bütçesi koy, `node-version`'ı 20'den 24'e çek (`.nvmrc` = 24). Deploy (CD) adımı ayrıca planlanacak. (ROADMAP: TD-1, Faz 0.3, Faz 1.3)
 - [ ] **E2E testleri (ertelendi).** Playwright, Chromium indirmesi (~150 MB) gerektirdiği için ertelendi. Kapsam: landing → kayıt adımları, login → home, API mock'lu (ROADMAP Faz 1.2).
-- [ ] **Vitest 5'e yükselt.** Vitest 3 zincirinde dev-only açıklar var (2 critical: `vitest`/`tinypool`; moderate: `@vitest/mocker`, `glob`, `minimatch`). Yükseltme, yerel npm 10.8.2'deki arborist hatası (`Cannot read properties of null (reading 'edgesOut')`) yüzünden yapılamadı. Node 22 (npm ≥10.9) kurulunca `vitest` ve `@vitest/coverage-v8` için `^5.1.1` ile tekrar dene.
+- [x] **Vitest 5'e yükseltildi.** Makinede zaten Homebrew ile kurulu Node 24.16 / npm 11.13 kullanıldı, yeni Node kurulmadı. npm 11'de arborist hatası yok. `vitest`/`@vitest/coverage-v8` 5.1.2. 2 critical dev açığı kapandı; kalan 4 moderate (`typescript-eslint` → `minimatch@11`, `vite-plugin-pwa` → `workbox-build` → `glob@11`) sadece `--force` ile kapanıyor, upstream güncellemesi bekleniyor.
 - [ ] **matchSignature locale bağımlılığı — karar gerekli.** Aşağıdaki "Yeni bulgular" bölümüne bakın.
 - [ ] **PWA'yı gerçek cihazda doğrula.** Uygulama içi tarayıcı service worker kaydını desteklemediği için SW çalışırken test edilemedi (ayrıntılar Faz 3 bölümünde). Android Chrome + iOS Safari kontrol listesi Faz 3'te.
 - [ ] **API origin kararı (ROADMAP 3.9).** iOS'ta kurulu PWA'nın cookie deposu Safari'den ayrı ve API ayrı subdomain'de. Refresh cookie'si için `SameSite=None; Secure` gerekiyor, ITP yine de engelleyebilir. Önerilen çözüm `/api` aynı-origin proxy, backend/DevOps koordinasyonu gerektiriyor.
@@ -561,3 +561,17 @@ ROADMAP Faz 5 maddelerinden **sadece CSP** frontend tarafında ve karar gerektir
 
 - `nginx/security-headers.conf`: Report-Only CSP ve açıklaması.
 - `.git-blame-ignore-revs`: Prettier commit'i (`e6b699a`).
+
+---
+
+## Node 24'e geçiş (2026-11-25)
+
+- **Karar:** Yerelde zaten Homebrew `node@24` (24.16.0, npm 11.13.0) kurulu olduğu için Node 22 indirilmedi. Proje hedefi 24'e (güncel LTS) hizalandı. Vite 7 (`^20.19 || >=22.12`) ve Vitest 5 (`@types/node ^22 || >=24`) ile uyumlu.
+- **Değişenler:**
+  - `.nvmrc`: 22 → 24
+  - `Dockerfile`: `node:22-slim` → `node:24-slim`
+  - README'deki Docker bölümü
+  - `package.json`/lock: `vitest` ve `@vitest/coverage-v8` `^5.1.1` (kurulu 5.1.2)
+- **Doğrulama (Node 24.16):** `vitest run` → 88/88 ✅ · coverage ✅ · `eslint .` → 0 ✅ · `tsc -b` ✅ · `vite build` ✅ · `prettier --check` ✅ · `npm audit --omit=dev` → 0 ✅ · `npm audit` (dev) → 4 moderate (critical yok).
+- **Kontrol edilmedi:** `docker build`. Yerelde Docker yok; `node:24-slim` imajıyla build deploy öncesi denenmeli.
+- **Yerel ortam notu:** nvm'in Node 20'si PATH'te Homebrew'den önce geliyor. Global ayarlara dokunulmadı; bu projede `nvm use system` ile Homebrew Node 24'e geçilebilir.

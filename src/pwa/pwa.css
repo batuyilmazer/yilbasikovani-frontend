@@ -57,3 +57,55 @@
   text-align: center;
   font-size: 0.85rem;
 }
+
+/* Notification settings (profile page) */
+.pwa-notifications {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 320px;
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.pwa-notifications__title {
+  margin: 0;
+  color: #f5e2cf;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pwa-notifications__text,
+.pwa-notifications__note {
+  margin: 0;
+  color: rgba(245, 226, 207, 0.75);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.pwa-notifications__note {
+  font-size: 0.8rem;
+  color: rgba(245, 226, 207, 0.6);
+}
+
+.pwa-notifications__button {
+  border: 1px solid rgba(245, 226, 207, 0.5);
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: transparent;
+  color: #f5e2cf;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pwa-notifications__button[aria-pressed='true'] {
+  background: rgba(245, 226, 207, 0.12);
+}
+
+.pwa-notifications__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

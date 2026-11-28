@@ -9,6 +9,7 @@ import {
 } from '../api/apiFetch';
 import type { LoginRequest, RegisterRequest, User } from '../api/types';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
+import { removePushSubscription } from '../pwa/notifications';
 import { clearUserSnapshot, loadUserSnapshot, saveUserSnapshot } from '../pwa/userSnapshot';
 import { AuthContext, type AuthContextType, type AuthState } from './useAuth';
 
@@ -127,6 +128,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const logout = useCallback(async () => {
+    // While the session is still valid: stop this device from receiving this user's pushes.
+    await removePushSubscription();
     try {
       await logoutApi();
     } catch {
@@ -147,6 +150,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const deleteAccount = useCallback(async () => {
+    await removePushSubscription();
     await deleteAccountApi();
     await clearLocalSession();
     setState(SIGNED_OUT);

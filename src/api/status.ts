@@ -20,7 +20,7 @@ async function fetchStatus(): Promise<AppStatus> {
 
 /** Current phase and dates. Concurrent and repeated calls within 30 s share one request. */
 export function getStatus(): Promise<AppStatus> {
-  if (statusCache && Date.now() - statusCache.fetchedAt < STATUS_CACHE_MS) {
+  if (statusCache && (statusCache.fetchedAt === -1 || Date.now() - statusCache.fetchedAt < STATUS_CACHE_MS)) {
     return statusCache.promise;
   }
   const promise = fetchStatus();
@@ -29,6 +29,28 @@ export function getStatus(): Promise<AppStatus> {
   promise.catch(() => {
     if (statusCache?.promise === promise) statusCache = null;
   });
+  return promise;
+}
+
+/**
+ * Fetches the status from the server even if a cached one is still fresh, and makes it the
+ * cached value for later {@link getStatus} calls. A request already on its way is reused.
+ * Used by the status store (src/status/statusStore.ts), which decides when to refetch.
+ */
+export function refreshStatus(): Promise<AppStatus> {
+  if (statusCache && statusCache.fetchedAt === -1) return statusCache.promise;
+  const promise = fetchStatus();
+  // fetchedAt -1 marks the request as in flight; it gets its real time once it resolves.
+  const entry = { promise, fetchedAt: -1 };
+  statusCache = entry;
+  promise.then(
+    () => {
+      if (statusCache === entry) entry.fetchedAt = Date.now();
+    },
+    () => {
+      if (statusCache === entry) statusCache = null;
+    }
+  );
   return promise;
 }
 

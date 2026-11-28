@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { apiFetch, getAccessToken, refreshSession } from './apiFetch';
 import { API_BASE_URL } from './config';
-import type { ChatErrorEvent, ChatMessagesResponse } from './types';
+import type { ChatErrorEvent, ChatMessage, ChatMessagesResponse } from './types';
 
 /**
  * REST API  --- geçmiş mesajları getirir
@@ -10,6 +10,20 @@ import type { ChatErrorEvent, ChatMessagesResponse } from './types';
  */
 export async function getChatMessages(limit: number = 50, offset: number = 0): Promise<ChatMessagesResponse> {
   return apiFetch<ChatMessagesResponse>(`/chat/messages?limit=${limit}&offset=${offset}`);
+}
+
+/**
+ * Adds `incoming` messages to `current`, dropping duplicates by id and keeping the list in
+ * send order. Used when history is refetched after a reconnect, which overlaps with
+ * messages already received on the socket. Returns `current` itself if nothing is new.
+ */
+export function mergeChatMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const known = new Set(current.map((message) => message.id));
+  const added = incoming.filter((message) => !known.has(message.id));
+  if (added.length === 0) return current;
+  return [...current, ...added].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || a.id.localeCompare(b.id)
+  );
 }
 
 /** Socket error codes the backend sends when the access token is missing, invalid or expired. */

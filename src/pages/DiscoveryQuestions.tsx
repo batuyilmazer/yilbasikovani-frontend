@@ -4,8 +4,16 @@ import { getQuestions, getMyAnswers, getPartnerAnswers, answerQuestion } from '.
 import type { DiscoveryQuestion, QuestionAnswer } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import { useCanWrite } from '../hooks/useCanWrite';
+import { useLiveRefresh } from '../live/useLiveRefresh';
+import { notifyInBackground } from '../pwa/attention';
+import { isFeatureOpen } from '../status/phaseConfig';
+import { useAppStatus } from '../status/useAppStatus';
+import { countPartnerUpdates } from './discoveryUpdates';
 import { closeOnBackdropClick, useModalBehavior } from '../hooks/useModalBehavior';
 import './DiscoveryQuestions.css';
+
+/** How often the partner's questions and answers are refetched while the page is visible. */
+const DISCOVERY_POLL_INTERVAL_MS = 30_000;
 
 function DiscoveryQuestions() {
   const [questions, setQuestions] = useState<DiscoveryQuestion[]>([]);
@@ -21,29 +29,62 @@ function DiscoveryQuestions() {
   const [answerText, setAnswerText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   // Read-only while answers cannot reach the server; cached ones are still shown.
+  // Also pauses live refresh: offline, the service worker would only return the cache.
   const canWrite = useCanWrite();
 
-  const fetchData = useCallback(async () => {
+  const { phase, loading: statusLoading } = useAppStatus();
+  // See MatchProfile: null until the first status, so the data is not fetched twice on open.
+  const phaseKey = statusLoading ? null : (phase ?? 'unknown');
+  const questionsOpen = isFeatureOpen('discoveryQuestions', phase);
+  // Partner answers seen so far, to tell what is new after a background refresh.
+  const partnerAnswersRef = useRef<QuestionAnswer[] | null>(null);
+
+  /**
+   * Loads questions and both sides' answers. A `quiet` refresh (polling, resume, push) keeps
+   * the page as it is on failure; only the first load shows an error.
+   */
+  const fetchData = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
     try {
       const [questionsData, myAnswersData, partnerAnswersData] = await Promise.all([
         getQuestions(),
         getMyAnswers(),
         getPartnerAnswers(),
       ]);
+      const previousPartner = partnerAnswersRef.current;
+      partnerAnswersRef.current = partnerAnswersData;
       setQuestions(questionsData);
       setMyAnswers(myAnswersData);
       setPartnerAnswers(partnerAnswersData);
+      setError('');
+      if (previousPartner && countPartnerUpdates(previousPartner, partnerAnswersData) > 0) {
+        notifyInBackground({
+          title: 'Keşif sorularında yenilik var ❓',
+          body: 'Eşleştiğin kişi yeni bir soru sordu ya da cevap verdi.',
+          tag: 'questions',
+          url: '/discovery-questions',
+        });
+      }
     } catch (err) {
       console.error('Veri alınamadı:', err);
-      setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
+      if (!quiet) setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // Reloaded when the phase changes, e.g. questions open at MATCHED_PHASE.
   useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+    if (phaseKey) void fetchData();
+  }, [fetchData, phaseKey]);
+
+  // The backend has no socket event for questions yet (docs/backend/live-updates.md), so the
+  // partner's new questions and answers come in by polling, on resume and on push signals.
+  // Paused while a dialog is open so the lists do not shift under the user.
+  useLiveRefresh(() => fetchData({ quiet: true }), {
+    intervalMs: DISCOVERY_POLL_INTERVAL_MS,
+    events: ['questions'],
+    enabled: questionsOpen && canWrite && !showModal,
+  });
 
   // Get questions I haven't answered yet (for asking new questions)
   const myAnsweredQuestionIds = new Set(myAnswers.map((a) => a.questionId));
@@ -104,8 +145,7 @@ function DiscoveryQuestions() {
     try {
       await answerQuestion(selectedQuestion.id, answerText.trim());
       handleCloseModal();
-      // Refresh data
-      setLoading(true);
+      // Refresh in place, without the full-page loader
       await fetchData();
     } catch (err) {
       console.error('Cevap gönderilemedi:', err);

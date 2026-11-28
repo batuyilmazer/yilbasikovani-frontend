@@ -7,6 +7,7 @@ import { ScrollToTop } from './components/ScrollToTop';
 import { AnnouncementModal } from './components/AnnouncementModal';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
+import { LiveBridge } from './pwa/LiveBridge';
 import { useAuth } from './contexts/useAuth';
 import './App.css';
 
@@ -48,6 +49,7 @@ function App() {
       <AnnouncementModal />
       <OfflineBanner />
       <UpdatePrompt />
+      <LiveBridge />
       <Suspense key={isOfflineSession ? 'last-seen' : 'live'} fallback={<PageLoader />}>
         <Routes>
           {/* Landing page - public, redirects to /home if authenticated */}

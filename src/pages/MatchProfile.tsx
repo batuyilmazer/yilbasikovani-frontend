@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getMatchInfo } from '../api/match';
-import { getStatus } from '../api/status';
-import { type MatchedParticipant, type Campus, type AppStatus } from '../api/types';
+import { type MatchedParticipant, type Campus } from '../api/types';
+import { isFeatureOpen } from '../status/phaseConfig';
+import { useAppStatus } from '../status/useAppStatus';
 import { FramedButton } from '../components/ui/FramedButton';
 import './MatchProfile.css';
 
@@ -21,24 +22,40 @@ function MatchProfile() {
   const [blend, setBlend] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState<AppStatus | null>(null);
+  const { phase, loading: statusLoading } = useAppStatus();
+  // Changes when the phase does; null while the first status is loading, so the match is
+  // not fetched twice on open. 'unknown' if the status could not be loaded at all.
+  const phaseKey = statusLoading ? null : (phase ?? 'unknown');
+  const chatOpen = isFeatureOpen('chat', phase);
+  const loadedRef = useRef(false);
 
+  // Refetched whenever the phase changes: the backend may reveal more of the match
+  // (e.g. at DELIVERY_AND_CHAT_PHASE), and a first failure gets another chance.
   useEffect(() => {
+    if (!phaseKey) return;
+    let cancelled = false;
     const fetchData = async () => {
       try {
-        const [matchInfo, appStatus] = await Promise.all([getMatchInfo(), getStatus()]);
+        const matchInfo = await getMatchInfo();
+        if (cancelled) return;
         setMatchedParticipant(matchInfo.matchedParticipant);
         setBlend(matchInfo.blend);
-        setStatus(appStatus);
+        setError('');
+        loadedRef.current = true;
       } catch (err) {
+        if (cancelled) return;
         console.error('Eşleşme bilgisi alınamadı:', err);
-        setError('Eşleşme bilgisi alınamadı. Lütfen tekrar deneyin.');
+        // Keep showing an already loaded match; only a first load shows the error.
+        if (!loadedRef.current) setError('Eşleşme bilgisi alınamadı. Lütfen tekrar deneyin.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     void fetchData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [phaseKey]);
 
   if (loading) {
     return (
@@ -114,14 +131,14 @@ function MatchProfile() {
 
           <div className="match-profile-buttons">
             {/* Chat Button - Only in DELIVERY_AND_CHAT_PHASE, primary variant, shown first */}
-            {status && status.currentState === 'DELIVERY_AND_CHAT_PHASE' && (
+            {chatOpen && (
               <FramedButton to="/chat" variant="primary" className="match-profile-chat-button">
                 Mesajlaş
               </FramedButton>
             )}
 
             {/* Discovery Questions Button */}
-            {status && status.currentState === 'DELIVERY_AND_CHAT_PHASE' ? (
+            {chatOpen ? (
               // In DELIVERY_AND_CHAT_PHASE: Discovery Questions is secondary
               <FramedButton to="/discovery-questions" variant="secondary">
                 Keşif Soruları

@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { requestVerificationEmail } from '../api/auth';
-import { getStatus } from '../api/status';
-import { type AppStatus } from '../api/types';
+import { useAppStatus } from '../status/useAppStatus';
+import { isFeatureOpen } from '../status/phaseConfig';
 import { FramedButton } from '../components/ui/FramedButton';
 import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
@@ -17,22 +17,9 @@ function Home() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [emailError, setEmailError] = useState('');
-  const [status, setStatus] = useState<AppStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const appStatus = await getStatus();
-        setStatus(appStatus);
-      } catch (error) {
-        console.error('Status alınamadı:', error);
-      } finally {
-        setStatusLoading(false);
-      }
-    };
-    void fetchStatus();
-  }, []);
+  // Live: re-renders when the phase changes (StatusProvider polls and times phase dates).
+  const { phase, loading: statusLoading } = useAppStatus();
+  const showMatch = !!user?.emailVerified && isFeatureOpen('matchProfile', phase);
 
   const handleSendVerificationEmail = async () => {
     setSendingEmail(true);
@@ -71,7 +58,7 @@ function Home() {
         <div className="home-body">
           <div className="home-body-content">
             {/* Success Message for Verified Users in Registration Open Phase */}
-            {user && user.emailVerified && status && status.currentState === 'REGISTRATION_OPEN' && (
+            {user && user.emailVerified && phase === 'REGISTRATION_OPEN' && (
               <div className="email-verify-success-banner">
                 <div className="email-verify-content">
                   <span className="email-verify-icon">🎉</span>
@@ -86,23 +73,19 @@ function Home() {
             )}
 
             {/* Matched Phase Success Message */}
-            {user &&
-              user.emailVerified &&
-              status &&
-              (status.currentState === 'MATCHED_PHASE' ||
-                status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
-                <div className="home-matched-section">
-                  <div className="home-matched-emoji">🎁</div>
-                  <img
-                    src="/images/text_biriyleEslestin.webp"
-                    width={1104}
-                    height={696}
-                    decoding="async"
-                    alt="Biriyle Eşleştin!"
-                    className="home-matched-image"
-                  />
-                </div>
-              )}
+            {showMatch && (
+              <div className="home-matched-section">
+                <div className="home-matched-emoji">🎁</div>
+                <img
+                  src="/images/text_biriyleEslestin.webp"
+                  width={1104}
+                  height={696}
+                  decoding="async"
+                  alt="Biriyle Eşleştin!"
+                  className="home-matched-image"
+                />
+              </div>
+            )}
 
             {/* Email Verification Banner */}
             {user && !user.emailVerified && (
@@ -140,13 +123,7 @@ function Home() {
           <div className="home-body-bottom">
             <div className="home-nav-buttons">
               {/* Match Profile Button - Only in MATCHED_PHASE and DELIVERY_AND_CHAT_PHASE */}
-              {user &&
-                user.emailVerified &&
-                status &&
-                (status.currentState === 'MATCHED_PHASE' ||
-                  status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
-                  <FramedButton to="/match-profile">Arkadaşının Profili</FramedButton>
-                )}
+              {showMatch && <FramedButton to="/match-profile">Arkadaşının Profili</FramedButton>}
               <p className="home-profile-text">
                 <Link to="/profile">Kendi Profilin</Link>
               </p>

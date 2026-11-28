@@ -1,18 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../contexts/useAuth';
-import { DEPARTMENT_LABELS, type AppStatus } from '../api/types';
-import { getStatus } from '../api/status';
+import { DEPARTMENT_LABELS } from '../api/types';
+import { useAppStatus } from '../status/useAppStatus';
 import { Link } from 'react-router-dom';
 import { FramedButton } from '../components/ui/FramedButton';
 import { Modal } from '../components/ui/Modal';
 import { useCanWrite } from '../hooks/useCanWrite';
+import { NotificationSettings } from '../pwa/NotificationSettings';
 import './Profile.css';
 
 function Profile() {
   const { user, logout, deleteAccount, isLoading } = useAuth();
   const canWrite = useCanWrite();
-  const [status, setStatus] = useState<AppStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(true);
+  const { phase, loading: statusLoading } = useAppStatus();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -40,20 +40,6 @@ function Profile() {
   const CONFIRM_PHRASE = 'Hesabımı Silmek İstiyorum';
   const isConfirmValid = normalizeTurkish(confirmText) === normalizeTurkish(CONFIRM_PHRASE);
 
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const appStatus = await getStatus();
-        setStatus(appStatus);
-      } catch (error) {
-        console.error('Status alınamadı:', error);
-      } finally {
-        setStatusLoading(false);
-      }
-    };
-    void fetchStatus();
-  }, []);
-
   const handleLogout = async () => {
     await logout();
   };
@@ -74,7 +60,7 @@ function Profile() {
     return <div style={{ textAlign: 'center', padding: '2rem' }}>Yükleniyor...</div>;
   }
 
-  const isRegistrationOpen = status?.currentState === 'REGISTRATION_OPEN';
+  const isRegistrationOpen = phase === 'REGISTRATION_OPEN';
 
   return (
     <div className="profile-container">
@@ -116,6 +102,8 @@ function Profile() {
             <FramedButton onClick={handleLogout}>Çıkış Yap</FramedButton>
           </div>
 
+          <NotificationSettings />
+
           {/* Delete Account Section - Only visible during registration phase */}
           {isRegistrationOpen && canWrite && (
             <div className="profile-delete-section">
@@ -137,7 +125,8 @@ function Profile() {
 
       {/* Delete Confirmation Modal */}
       <Modal
-        isOpen={showDeleteModal}
+        // Closes by itself if registration closes while the dialog is open.
+        isOpen={showDeleteModal && isRegistrationOpen}
         onClose={() => {
           if (!isDeleting) {
             setShowDeleteModal(false);

@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react';
-import { getStatus, getNextPhaseInfo } from '../api/status';
-import { type AppStatus, type AppState } from '../api/types';
+import { getNextPhaseInfo } from '../api/status';
+import { type AppState } from '../api/types';
+import { useAppStatus } from '../status/useAppStatus';
 import './Countdown.css';
 
 function Countdown() {
-  const [status, setStatus] = useState<AppStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [nextPhase, setNextPhase] = useState<AppState | null>(null);
-  const [targetDate, setTargetDate] = useState<Date | null>(null);
+  // Live status: when the target date passes, the StatusProvider refetches and the
+  // countdown moves on to the next phase by itself.
+  const { status, loading: statusLoading } = useAppStatus();
+  const nextPhaseInfo = status ? getNextPhaseInfo(status) : null;
+  const nextPhase: AppState | null = nextPhaseInfo?.nextPhase ?? null;
+  // A number, not the Date: the timer effect must not restart on every render.
+  const targetTime = nextPhaseInfo?.targetDate?.getTime() ?? null;
   const [countdownText, setCountdownText] = useState<string | null>(null);
   const [countdownValues, setCountdownValues] = useState<{
     days: number;
@@ -17,34 +21,14 @@ function Countdown() {
   } | null>(null);
 
   useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const appStatus = await getStatus();
-        setStatus(appStatus);
-
-        const { nextPhase, targetDate } = getNextPhaseInfo(appStatus);
-        setNextPhase(nextPhase);
-        setTargetDate(targetDate);
-      } catch (error) {
-        console.error('Status alınamadı:', error);
-      } finally {
-        setStatusLoading(false);
-      }
-    };
-    void fetchStatus();
-  }, []);
-
-  useEffect(() => {
-    if (!targetDate) {
-      setCountdownText(null);
-      return;
-    }
+    if (targetTime === null || Number.isNaN(targetTime)) return;
 
     const updateCountdown = () => {
       const now = new Date();
-      const diffMs = targetDate.getTime() - now.getTime();
+      const diffMs = targetTime - now.getTime();
 
       if (diffMs <= 0) {
+        // Shown only until the refetched status reports the new phase.
         setCountdownText('Süre doldu');
         setCountdownValues(null);
         return;
@@ -72,7 +56,7 @@ function Countdown() {
     updateCountdown();
     const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
-  }, [targetDate]);
+  }, [targetTime]);
 
   const getNextPhaseImage = (phase: AppState | null) => {
     if (!phase) return null;
@@ -99,7 +83,9 @@ function Countdown() {
   }
 
   // Don't render if no status or nextPhase, but allow rendering even if countdownValues is null (for "Süre doldu" case)
-  if (!status || !nextPhase || !countdownText) {
+  // No target (chat phase, over): nothing to count down to, whatever the last tick showed.
+  const hasTarget = targetTime !== null && !Number.isNaN(targetTime);
+  if (!status || !nextPhase || !hasTarget || !countdownText) {
     return null;
   }
 

@@ -3,6 +3,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
+  /** "true" once the backend serves the Web Push endpoints (docs/backend/live-updates.md). */
+  readonly VITE_PUSH_ENABLED?: string;
 }
 
 interface ImportMeta {

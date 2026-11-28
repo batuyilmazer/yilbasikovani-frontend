@@ -24,7 +24,7 @@ function markdownToHtml(): Plugin {
 
 // Service worker + manifest. Strategy (docs/ROADMAP.md §3.2):
 // - app shell (hashed JS/CSS, index.html, font) is precached
-// - images: cache-first; public status: stale-while-revalidate;
+// - images: cache-first; public status: network-first (polled for phase changes);
 //   personal API reads: network-first with offline fallback
 // - auth endpoints, /me and every non-GET request are never cached (no route matches them)
 // Matcher functions are serialized into sw.js, so they must not use outside variables.
@@ -56,6 +56,8 @@ const pwa = VitePWA({
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/health$/],
     cleanupOutdatedCaches: true,
+    // Push and notification-click handlers (docs/backend/live-updates.md).
+    importScripts: ['/push-sw.js'],
     runtimeCaching: [
       {
         urlPattern: ({ request, sameOrigin }) =>
@@ -69,9 +71,12 @@ const pwa = VitePWA({
       {
         urlPattern: ({ request, url }) =>
           request.method === 'GET' && request.mode !== 'navigate' && /\/status$/.test(url.pathname),
-        handler: 'StaleWhileRevalidate',
+        // Network first: the status store polls it to notice phase changes, and a stale
+        // copy would hide the change until the next poll. The cache is the offline fallback.
+        handler: 'NetworkFirst',
         options: {
           cacheName: API_STATUS_CACHE,
+          networkTimeoutSeconds: 4,
           expiration: { maxEntries: 5, maxAgeSeconds: 7 * 24 * 60 * 60 },
           cacheableResponse: { statuses: [200] },
         },

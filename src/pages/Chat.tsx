@@ -1,22 +1,27 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
-import { createChatSocket, getChatMessages, isChatAuthError, normalizeChatError } from '../api/chat';
+import {
+  createChatSocket,
+  getChatMessages,
+  isChatAuthError,
+  mergeChatMessages,
+  normalizeChatError,
+} from '../api/chat';
 import { getMe } from '../api/auth';
-import { getStatus } from '../api/status';
+import { onAppResume } from '../live/appResume';
+import { useLiveRefresh } from '../live/useLiveRefresh';
+import { notifyInBackground } from '../pwa/attention';
+import { isFeatureOpen } from '../status/phaseConfig';
+import { useAppStatus } from '../status/useAppStatus';
 import { ChatAnnouncementModal } from '../components/ChatAnnouncementModal';
 import { CHAT_NOTICE } from '../config/event';
 import type { Socket } from 'socket.io-client';
-import type {
-  ChatMessage,
-  NewMessageEvent,
-  SendMessageRequest,
-  ChatErrorEvent,
-  AppStatus,
-} from '../api/types';
+import type { ChatMessage, NewMessageEvent, SendMessageRequest, ChatErrorEvent } from '../api/types';
 import './Chat.css';
 
 const MAX_MESSAGE_LENGTH = 5000;
+const HISTORY_LIMIT = 100;
 
 const CHAT_ERROR_MESSAGES: Record<string, string> = {
   PHASE_NOT_OPEN: 'Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.',
@@ -39,7 +44,9 @@ function Chat() {
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
   const [participantId, setParticipantId] = useState<string | null>(null);
-  const [status, setStatus] = useState<AppStatus | null>(null);
+  // Live phase: the page opens or closes by itself when the chat phase starts or ends.
+  const { phase, loading: statusLoading, error: statusError } = useAppStatus();
+  const chatOpen = isFeatureOpen('chat', phase);
 
   const socketRef = useRef<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -47,68 +54,82 @@ function Chat() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sendButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Load status and participant ID
+  // Load the participant ID once the chat phase is open
   useEffect(() => {
+    if (!chatOpen) return;
+    let cancelled = false;
     const fetchData = async () => {
       try {
-        const appStatus = await getStatus();
-        setStatus(appStatus);
-
-        // Check phase - Chat only available in DELIVERY_AND_CHAT_PHASE
-        if (appStatus.currentState !== 'DELIVERY_AND_CHAT_PHASE') {
-          setError('Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.');
-          setLoading(false);
-          return;
-        }
-
-        // Get participant ID
         if (user?.participant) {
           setParticipantId(user.id); // User ID is the participant ID
+          return;
+        }
+        // Fetch user data if not available
+        const { user: meUser } = await getMe();
+        if (cancelled) return;
+        if (meUser?.participant) {
+          setParticipantId(meUser.id);
         } else {
-          // Fetch user data if not available
-          const { user: meUser } = await getMe();
-          if (meUser?.participant) {
-            setParticipantId(meUser.id);
-          } else {
-            setError('Katılımcı bilgisi bulunamadı.');
-            setLoading(false);
-          }
+          setError('Katılımcı bilgisi bulunamadı.');
+          setLoading(false);
         }
       } catch {
+        if (cancelled) return;
         setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
         setLoading(false);
       }
     };
 
     void fetchData();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, chatOpen]);
 
   // Load initial messages
   useEffect(() => {
+    let cancelled = false;
     const loadMessages = async () => {
       try {
-        const response = await getChatMessages(100, 0);
-        setMessages(response.messages);
+        const response = await getChatMessages(HISTORY_LIMIT, 0);
+        if (cancelled) return;
+        setMessages((current) => mergeChatMessages(current, response.messages));
         setLoading(false);
       } catch (err) {
+        if (cancelled) return;
         console.error('Mesajlar yüklenemedi:', err);
         setError('Mesajlar yüklenemedi. Lütfen tekrar deneyin.');
         setLoading(false);
       }
     };
 
-    if (participantId) {
+    if (participantId && chatOpen) {
       void loadMessages();
     }
-  }, [participantId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [participantId, chatOpen]);
+
+  // Catch up on messages missed while the socket was down or the app was in the
+  // background, and on a push signal for a new message. Failures keep the current list.
+  useLiveRefresh(
+    async () => {
+      const response = await getChatMessages(HISTORY_LIMIT, 0);
+      setMessages((current) => mergeChatMessages(current, response.messages));
+    },
+    { events: ['chat'], enabled: !!participantId && chatOpen }
+  );
 
   // Setup Socket.IO connection
   // createChatSocket() automatically sends token via socket.handshake.auth.accessToken
   useEffect(() => {
     // In offline read-only mode there is no token; show cached history without a live socket.
-    if (!participantId || isOfflineSession) return;
+    if (!participantId || isOfflineSession || !chatOpen) return;
 
     let socket: Socket | null = null;
+    let stopResume: (() => void) | null = null;
+    let hasConnectedBefore = false;
     // Set after a token error, while createChatSocket refreshes and reconnects.
     let reconnectingAfterAuthError = false;
 
@@ -121,6 +142,15 @@ function Chat() {
       socket.on('connect', () => {
         setConnected(true);
         setError(''); // Clear any previous errors
+        // After a reconnect, fetch what was sent while the socket was down.
+        if (hasConnectedBefore) {
+          getChatMessages(HISTORY_LIMIT, 0)
+            .then((response) => setMessages((current) => mergeChatMessages(current, response.messages)))
+            .catch(() => {
+              // The next resume or reconnect tries again.
+            });
+        }
+        hasConnectedBefore = true;
       });
 
       socket.on('connect_error', () => {
@@ -135,7 +165,16 @@ function Chat() {
       });
 
       socket.on('newMessage', (message: NewMessageEvent) => {
-        setMessages((prev) => [...prev, message]);
+        setMessages((prev) => mergeChatMessages(prev, [message]));
+        if (message.senderId !== participantId) {
+          // Only a hint without the content, which could show on a lock screen.
+          notifyInBackground({
+            title: 'Yeni mesaj 💬',
+            body: 'Eşleştiğin kişi sana mesaj gönderdi.',
+            tag: 'chat',
+            url: '/chat',
+          });
+        }
       });
 
       socket.on('error', (event: ChatErrorEvent) => {
@@ -160,7 +199,15 @@ function Chat() {
         }
       });
 
+      // socket.io does not reconnect after the server closed the connection; try again
+      // when the user comes back to the app or the device is back online.
+      const liveSocket = socket;
+      stopResume = onAppResume(() => {
+        if (!liveSocket.connected && !liveSocket.active) liveSocket.connect();
+      });
+
       return () => {
+        stopResume?.();
         if (socket) {
           socket.disconnect();
         }
@@ -172,7 +219,7 @@ function Chat() {
       setError(errorMessage);
       setLoading(false);
     }
-  }, [participantId, isOfflineSession]);
+  }, [participantId, isOfflineSession, chatOpen]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -277,7 +324,7 @@ function Chat() {
     return `${hours}:${minutes}`;
   };
 
-  if (loading) {
+  if (statusLoading || (chatOpen && loading)) {
     return (
       <div className="chat-container">
         <div className="chat-container-inner">
@@ -288,7 +335,8 @@ function Chat() {
   }
 
   // Phase check - Chat only available in DELIVERY_AND_CHAT_PHASE
-  if (status && status.currentState !== 'DELIVERY_AND_CHAT_PHASE') {
+  if (!chatOpen) {
+    const statusUnavailable = !phase && !!statusError;
     return (
       <div className="chat-container">
         <div className="chat-container-inner">
@@ -296,7 +344,9 @@ function Chat() {
             &lt; Geri
           </Link>
           <div className="chat-error">
-            Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.
+            {statusUnavailable
+              ? 'Veriler yüklenemedi. Bağlantı düzelince sayfa kendiliğinden güncellenecek.'
+              : 'Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.'}
           </div>
         </div>
       </div>

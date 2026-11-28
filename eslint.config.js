@@ -31,7 +31,18 @@ export default defineConfig([
     },
   },
   {
+    // Service worker scripts imported into the generated Workbox worker.
+    files: ['public/**/*.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: globals.serviceworker,
+    },
+  },
+  {
     files: ['**/*.js'],
+    ignores: ['public/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
