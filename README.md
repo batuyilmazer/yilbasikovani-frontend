@@ -375,6 +375,7 @@ Uygulama `vite-plugin-pwa` (Workbox) ile kurulabilir bir PWA'dır. Yapılandırm
 
    API ve chat socket'i tarayıcıda MSW ile taklit edilir (`src/mocks/`); sadece dev'de yüklenir, production build'e girmez.
    - Giriş: hazır hesap `test@itu.edu.tr` (şifre fark etmez) ya da kayıt formuyla açtığın hesaplar (localStorage'da saklanır). Var olan bir e-postayla kayıt `EMAIL_IN_USE` döner.
+   - "Doğrulama Epostası Gönder"e basınca 1 sn sonra doğrulama linki açılmış gibi `/auth/verify-email` sayfasına gidilir ve hesap doğrulanır.
    - Faz: sol alttaki seçici ya da `?mockPhase=MATCHED_PHASE`. Faz, oturum ve hesaplar localStorage'da kalır, diğer veriler yenilemede sıfırlanır.
    - Chat'e yazılan her mesaja eşleşilen kişi otomatik cevap verir; sorduğun keşif sorusu birkaç saniye sonra cevaplanır.
 

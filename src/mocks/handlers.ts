@@ -99,7 +99,15 @@ export const handlers = [
     session.end();
     return HttpResponse.json({ msg: 'Tüm oturumlar kapatıldı' });
   }),
-  http.post('/auth/2fa', () => HttpResponse.json({ msg: 'Doğrulama e-postası gönderildi (mock)' })),
+  http.post('/auth/2fa', async ({ request }) => {
+    const { scope } = (await request.json()) as { scope?: string };
+    // No inbox in the mock: act as if the link in the email was clicked a moment later,
+    // so the real verify page runs and refreshes the user.
+    if (scope === 'verify-email') {
+      setTimeout(() => location.assign('/auth/verify-email?token=mock-token'), 1000);
+    }
+    return HttpResponse.json({ msg: 'Doğrulama e-postası gönderildi (mock)' });
+  }),
   http.post('/auth/verify-email', () => {
     db.user.emailVerified = true;
     saveUser();
