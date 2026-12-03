@@ -1,5 +1,6 @@
 import './FramedOption.css';
 import optionFrame from '../../../assets/optionFrame.svg';
+import optionFrameSelected from '../../../assets/optionFrame_Selected.svg';
 
 interface FramedOptionProps {
   onClick?: () => void;
@@ -22,10 +23,15 @@ export const FramedOption = ({
     `framed-option ${selected ? 'framed-option--selected' : ''} ${disabled ? 'framed-option--disabled' : ''} ${image ? 'framed-option--with-image' : ''} ${className}`.trim();
 
   return (
-    <button onClick={onClick} className={baseClass} type="button" disabled={disabled}>
+    <button onClick={onClick} className={baseClass} type="button" disabled={disabled} aria-pressed={selected}>
       {image && <img src={image} alt="" className="framed-option__image" />}
-      <img src={optionFrame} alt="" className="framed-option__bg" />
+      <img src={selected ? optionFrameSelected : optionFrame} alt="" className="framed-option__bg" />
       {children && <span className="framed-option__text">{children}</span>}
+      {selected && (
+        <span className="framed-option__check" aria-hidden="true">
+          ✓
+        </span>
+      )}
     </button>
   );
 };

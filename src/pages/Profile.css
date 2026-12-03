@@ -1,11 +1,17 @@
 .profile-container {
-  @apply min-h-screen flex flex-col items-center justify-center p-6;
+  @apply flex flex-col items-center;
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: 1.5rem 1.5rem clamp(1.5rem, 8svh, 4.75rem);
   background-color: #1e351f;
   position: relative;
 }
 
 .profile-body {
-  @apply flex flex-col items-center w-full max-w-sm gap-4;
+  @apply flex flex-col items-center w-full gap-4;
+  max-width: 354px;
+  flex: 1;
 }
 
 /* Back Link */
@@ -14,6 +20,7 @@
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
+  z-index: 1;
   color: #adbaae;
   font-size: 1.5rem;
   text-decoration: none;
@@ -30,23 +37,23 @@
 }
 
 .profile-title {
-  @apply h-auto mb-12 max-w-64;
+  width: 256px;
+  max-width: 70%;
+  height: auto;
+  margin-bottom: clamp(0.5rem, 4svh, 2.5rem);
 }
 
 .profile-card {
   @apply w-full;
-  padding: 1rem;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.profile-card p {
+.profile-name,
+.profile-secondary {
   @apply font-blackhood;
-  color: #f5e2cf;
-  margin: 0.5rem 0;
-  font-size: 1.75rem;
-  letter-spacing: 0.05em;
+  margin: 0;
   text-align: center;
   font-variant-ligatures: none;
   font-feature-settings:
@@ -55,37 +62,32 @@
     'dlig' 0;
 }
 
-.profile-card p strong {
-  color: #ffffff;
+.profile-name {
+  color: #f5e2cf;
+  font-size: 1.75rem;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
 }
 
 .profile-secondary {
-  font-size: 1.25rem !important;
-  color: rgba(245, 226, 207, 0.6) !important;
-  margin-top: -0.5rem !important;
-  margin-bottom: 2rem !important;
+  color: rgba(245, 226, 207, 0.6);
+  font-size: 1.25rem;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
 }
 
-/* Email Info Box - Similar to home-countdown */
 .profile-email-info {
-  margin-top: 1rem;
-  margin-bottom: 2rem;
+  margin-top: clamp(1rem, 5svh, 3rem);
   padding: 0.75rem 1.25rem;
   border-radius: 18px;
-  border: none;
   background-color: #2e4a31;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 0.25rem;
   width: 100%;
-  max-width: 20rem;
-  margin-left: auto;
-  margin-right: auto;
-  position: relative;
+  max-width: 320px;
   box-sizing: border-box;
-  overflow: hidden;
 }
 
 .profile-email-label {
@@ -93,24 +95,14 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  text-align: center;
-  width: 100%;
 }
 
 .profile-email-value {
+  @apply font-blackhood;
   color: #f5e2cf;
   font-size: 1.3rem;
-  font-weight: 600;
-  font-family:
-    'Blackhood',
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
   text-align: center;
   word-break: break-word;
-  width: 100%;
   font-variant-ligatures: none;
   font-feature-settings:
     'liga' 0,
@@ -119,159 +111,191 @@
 }
 
 .profile-email-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   color: #9bd0a0;
   font-size: 0.875rem;
-  margin-top: 0.25rem;
-  text-align: center;
+}
+
+.profile-email-status--pending {
+  color: #eabc88;
+  font-weight: 700;
+}
+
+/* Verify-email action under the e-mail box */
+.profile-verify {
   width: 100%;
-}
-
-/* Actions */
-.profile-actions {
-  @apply w-full flex justify-center mt-5;
-}
-
-/* Delete Account Section */
-.profile-delete-section {
-  margin-top: 3rem;
-  padding-top: 2rem;
-  border-top: 1px solid rgba(245, 226, 207, 0.2);
+  max-width: 306px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  width: 100%;
+  gap: 0.5rem;
+  margin-top: -0.5rem;
 }
 
-.profile-delete-text {
-  color: rgba(245, 226, 207, 0.6);
+.profile-verify .solid-button {
+  min-height: 50px;
+}
+
+.profile-verify-note {
+  margin: 0;
+  color: #9bd0a0;
   font-size: 0.875rem;
   text-align: center;
-  max-width: 280px;
-  line-height: 1.5;
 }
 
-.profile-delete-link {
-  color: #c75050;
-  font-weight: 700;
-  cursor: pointer;
-  transition: color 0.2s ease;
+.profile-verify-note--error {
+  color: #ef8a8a;
 }
 
-.profile-delete-link:hover {
-  color: #e05555;
+.profile-settings-link.solid-button {
+  width: 222px;
+  margin-top: auto;
 }
 
-/* Delete Modal Content */
-.profile-delete-modal-content {
-  text-align: center;
+/* --- Profile settings & account management --- */
+.settings-container {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  max-width: 402px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  background-color: #1e351f;
 }
 
-.profile-delete-modal-content > p {
+.settings-back.solid-button {
+  align-self: flex-start;
+  min-height: 38px;
+  padding: 0.5rem 1.25rem;
+  font-size: 1rem;
+}
+
+.settings-title {
+  @apply font-blackhood;
+  margin: 2.25rem 0 0;
   color: #f5e2cf;
-  margin-bottom: 0.75rem;
+  font-size: 2.25rem;
+  font-weight: normal;
+  line-height: 1.2;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
-.profile-delete-warning {
-  color: #c75050 !important;
-  font-size: 0.875rem;
-  margin-bottom: 1.5rem !important;
+.settings-subtitle {
+  margin: 0.25rem 0 2rem;
+  color: #bde1bd;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
-.profile-delete-confirm-input {
+.settings-card {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin-bottom: 1rem;
-  text-align: left;
+  padding: 1rem 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid #668468;
+  border-radius: 16px;
+  background-color: #263f2a;
 }
 
-.profile-delete-confirm-input label {
-  color: rgba(245, 226, 207, 0.8);
-  font-size: 0.875rem;
-}
-
-.profile-delete-confirm-input label strong {
+.settings-card__title {
+  @apply font-blackhood;
+  margin: 0;
   color: #f5e2cf;
+  font-size: 1.25rem;
+  font-weight: normal;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
-.profile-delete-confirm-input input {
-  background: #1e351f;
-  border: 1px solid #4a7c4e;
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
-  color: #f5e2cf;
-  font-size: 0.875rem;
-  outline: none;
-  transition: border-color 0.2s ease;
+.settings-card__text {
+  margin: 0 0 1rem;
+  color: #bde1bd;
+  font-size: 0.9375rem;
+  line-height: 1.4;
 }
 
-.profile-delete-confirm-input input::placeholder {
-  color: rgba(245, 226, 207, 0.3);
-}
-
-.profile-delete-confirm-input input:focus {
-  border-color: #6a9c6e;
-}
-
-.profile-delete-confirm-input input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.profile-delete-error {
-  color: #e05555 !important;
-  font-size: 0.875rem;
-  margin-bottom: 1rem !important;
-  padding: 0.5rem;
-  background: rgba(199, 80, 80, 0.1);
-  border-radius: 4px;
-}
-
-.profile-delete-modal-actions {
+/* Leave-the-draw dialog (inside the gold-toned Modal) */
+.leave-dialog {
   display: flex;
-  gap: 1rem;
-  justify-content: center;
-  margin-top: 1rem;
+  flex-direction: column;
 }
 
-.profile-delete-cancel {
-  background: #2e4a31;
-  border: 1px solid #4a7c4e;
+.leave-dialog__text {
+  margin: 0;
   color: #f5e2cf;
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
-.profile-delete-cancel:hover:not(:disabled) {
-  background: #3a5e3e;
-  border-color: #5a9c5e;
+.leave-dialog .leave-dialog__text {
+  margin-bottom: 0;
 }
 
-.profile-delete-cancel:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.leave-dialog__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 2rem;
 }
 
-.profile-delete-confirm {
-  background: #c75050;
-  border: none;
-  color: white;
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
+.leave-dialog__actions .solid-button {
+  min-height: 46px;
+  font-size: 1rem;
 }
 
-.profile-delete-confirm:hover:not(:disabled) {
-  background: #e05555;
+.leave-dialog--progress {
+  align-items: center;
+  text-align: center;
+  padding: 1rem 0 0.75rem;
 }
 
-.profile-delete-confirm:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.leave-dialog__indicator {
+  width: 126px;
+  height: 58px;
+  animation: leave-pulse 1.4s ease-in-out infinite;
+}
+
+.leave-dialog .leave-dialog__progress-title {
+  @apply font-blackhood;
+  margin: 0.75rem 0 1rem;
+  color: #f5e2cf;
+  font-size: 1.75rem;
+  font-weight: normal;
+  line-height: 1.2;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
+}
+
+@keyframes leave-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.6;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leave-dialog__indicator {
+    animation: none;
+  }
 }

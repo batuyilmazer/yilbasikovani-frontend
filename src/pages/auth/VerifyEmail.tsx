@@ -4,6 +4,7 @@ import { verifyEmailWithToken } from '../../api/auth';
 import { useAuth } from '../../contexts/useAuth';
 import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
 import { FramedButton } from '../../components/ui/FramedButton';
+import { markVerificationAttempted } from '../../utils/verificationAttempt';
 import './VerifyEmail.css';
 
 type VerifyStatus = 'loading' | 'success' | 'error' | 'no-token';
@@ -19,7 +20,7 @@ const VerifyEmail = () => {
   const [status, setStatus] = useState<VerifyStatus>('loading');
   const [errorMessage, setErrorMessage] = useState('');
   const navigate = useNavigate();
-  const { refreshUser, isAuthenticated } = useAuth();
+  const { user, refreshUser, isAuthenticated } = useAuth();
   // Tokens are single-use: mark the request as started before sending it so
   // StrictMode's double effect run cannot fire a second (failing) request.
   const verificationStarted = useRef(false);
@@ -57,6 +58,12 @@ const VerifyEmail = () => {
       void refreshUser();
     }
   }, [status, isAuthenticated, refreshUser]);
+
+  // A failed link counts as a verification attempt ("doğrulanamadı" from now on).
+  const userEmail = user?.email;
+  useEffect(() => {
+    if (status === 'error') markVerificationAttempted(userEmail);
+  }, [status, userEmail]);
 
   const handleGoHome = () => {
     void navigate(isAuthenticated ? '/home' : '/');

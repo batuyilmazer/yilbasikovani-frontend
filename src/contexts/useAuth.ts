@@ -18,7 +18,11 @@ export interface AuthContextType extends AuthState {
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
+  /**
+   * Deletes the account and clears the local session. With `deferSignOut` the signed-out
+   * state is not applied yet, so the caller can show an outcome first and then call `logout`.
+   */
+  deleteAccount: (options?: { deferSignOut?: boolean }) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | null>(null);

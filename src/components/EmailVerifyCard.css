@@ -1,0 +1,75 @@
+/* E-mail verification cards: hand-drawn frames stretched behind the content. */
+.email-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 330px;
+  box-sizing: border-box;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  text-align: left;
+}
+
+.email-card--pending {
+  gap: 18px;
+  padding: 14px 22px 18px 24px;
+  background-image: url('../assets/cardFrame_Red.svg');
+}
+
+.email-card--verified {
+  max-width: 301px;
+  gap: 14px;
+  padding: 16px 24px 24px 22px;
+  background-image: url('../assets/cardFrame_Green.svg');
+}
+
+.email-card__title {
+  @apply font-blackhood;
+  margin: 0;
+  line-height: 0.95;
+  font-weight: normal;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
+}
+
+.email-card__title--alert {
+  color: #ef4444;
+  font-size: 1.5rem;
+  text-shadow: -2px 2px 0 rgba(239, 68, 68, 0.2);
+}
+
+.email-card__title--ok {
+  color: #b7daa9;
+  font-size: 1.375rem;
+}
+
+.email-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.email-card__text p {
+  margin: 0;
+  color: #b7b1a4;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.email-card__body {
+  margin: 0;
+  color: #ecf0e3;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.email-card__button {
+  align-self: flex-start;
+  margin-left: -6px;
+}

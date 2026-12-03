@@ -246,7 +246,8 @@ const Register = () => {
         department: department as Department,
         matchSignature,
       });
-      void navigate('/', { replace: true });
+      // Last step: the account stays out of the draw until the address is verified.
+      void navigate('/verify-pending', { replace: true });
     } catch (err) {
       if (err instanceof ApiException && err.code === 'EMAIL_IN_USE') {
         setError('Bu eposta zaten kullanılıyor');

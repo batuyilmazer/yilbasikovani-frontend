@@ -36,3 +36,21 @@
   @apply opacity-50 cursor-not-allowed;
   @apply hover:scale-100 active:scale-100;
 }
+
+/* Compact frame for buttons inside cards (e-mail verification) */
+.framed-button--compact {
+  width: 251px;
+  height: 54px;
+  max-width: 100%;
+}
+
+.framed-button--compact .framed-button__bg {
+  width: 251px;
+  height: 54px;
+}
+
+.framed-button--compact .framed-button__text {
+  font-size: 1.25rem;
+  /* the shape's top edge sits lower than its bottom shadow */
+  transform: translate(-3px, -1px);
+}
