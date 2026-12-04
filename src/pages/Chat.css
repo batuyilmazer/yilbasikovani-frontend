@@ -72,7 +72,8 @@
 }
 
 .chat-status {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 600;
   font-size: 0.875rem;
   font-variant-ligatures: none;
   font-feature-settings:
@@ -172,7 +173,8 @@
 }
 
 .chat-message-sender {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 700;
   font-size: 1.25rem;
   font-weight: bold;
   font-variant-ligatures: none;

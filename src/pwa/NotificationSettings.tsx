@@ -7,6 +7,7 @@ import {
   pushSupported,
   type NotificationState,
 } from './notifications';
+import bell from '../assets/notificationBell.svg';
 import './pwa.css';
 
 const DESCRIPTION: Record<Exclude<NotificationState, 'unsupported'>, string> = {
@@ -48,6 +49,7 @@ export function NotificationSettings() {
   return (
     <section className="pwa-notifications" aria-labelledby="pwa-notifications-title">
       <h2 id="pwa-notifications-title" className="pwa-notifications__title">
+        <img src={bell} width={30} height={30} alt="" className="pwa-notifications__bell" />
         Bildirimler
       </h2>
       <p className="pwa-notifications__text">{DESCRIPTION[state]}</p>

@@ -11,6 +11,7 @@ import type { LoginRequest, RegisterRequest, User } from '../api/types';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
 import { removePushSubscription } from '../pwa/notifications';
 import { clearUserSnapshot, loadUserSnapshot, saveUserSnapshot } from '../pwa/userSnapshot';
+import { clearVerificationAttempt } from '../utils/verificationAttempt';
 import { AuthContext, type AuthContextType, type AuthState } from './useAuth';
 
 interface AuthProviderProps {
@@ -123,6 +124,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const register = useCallback(async (data: RegisterRequest) => {
     await clearPersonalCache();
     await registerApi(data);
+    clearVerificationAttempt(data.email);
     const { user } = await getMe();
     setState(signedIn(user));
   }, []);
@@ -149,11 +151,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const deleteAccount = useCallback(async () => {
+  const deleteAccount = useCallback(async (options?: { deferSignOut?: boolean }) => {
     await removePushSubscription();
     await deleteAccountApi();
     await clearLocalSession();
-    setState(SIGNED_OUT);
+    if (!options?.deferSignOut) setState(SIGNED_OUT);
   }, []);
 
   const value: AuthContextType = {

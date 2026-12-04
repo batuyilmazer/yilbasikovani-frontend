@@ -63,7 +63,8 @@
 }
 
 .login-forgot-password-link {
-  @apply font-blackhood bg-transparent border-none cursor-pointer;
+  @apply font-label bg-transparent border-none cursor-pointer;
+  font-weight: 600;
   font-size: 1.25rem;
   letter-spacing: 0.05em;
   color: #608d64;

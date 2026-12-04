@@ -1,0 +1,31 @@
+.verify-pending-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: 3rem 1rem 1.5rem;
+  background-color: #1e351f;
+}
+
+.verify-pending-step {
+  margin: 0;
+  color: #bde1bd;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.verify-pending-title {
+  @apply font-blackhood;
+  margin: clamp(2rem, 9svh, 4.75rem) 0 clamp(1.5rem, 6svh, 3.25rem);
+  color: #f5e2cf;
+  font-size: 2.25rem;
+  font-weight: normal;
+  text-align: center;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
+}

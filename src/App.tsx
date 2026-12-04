@@ -15,17 +15,26 @@ import './App.css';
 // Every other route is split out; Chat alone pulls in socket.io-client.
 const Home = lazy(() => import('./pages/Home'));
 const Profile = lazy(() => import('./pages/Profile'));
+const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const MatchProfile = lazy(() => import('./pages/MatchProfile'));
 const DiscoveryQuestions = lazy(() => import('./pages/DiscoveryQuestions'));
 const Chat = lazy(() => import('./pages/Chat'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
 const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
+const VerifyPending = lazy(() => import('./pages/auth/VerifyPending'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 
 // Component to redirect authenticated users away from auth pages
-function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
+function PublicOnlyRoute({
+  children,
+  redirectTo = '/home',
+}: {
+  children: React.ReactNode;
+  /** Where a signed-in user goes (register: the verify step, which forwards verified users home). */
+  redirectTo?: string;
+}) {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
@@ -33,7 +42,7 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/home" replace />;
+    return <Navigate to={redirectTo} replace />;
   }
 
   return <>{children}</>;
@@ -80,6 +89,22 @@ function App() {
             }
           />
           <Route
+            path="/profile/settings"
+            element={
+              <ProtectedRoute>
+                <ProfileSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/verify-pending"
+            element={
+              <ProtectedRoute>
+                <VerifyPending />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/match-profile"
             element={
               <ProtectedRoute>
@@ -116,7 +141,7 @@ function App() {
           <Route
             path="/auth/register"
             element={
-              <PublicOnlyRoute>
+              <PublicOnlyRoute redirectTo="/verify-pending">
                 <Register />
               </PublicOnlyRoute>
             }

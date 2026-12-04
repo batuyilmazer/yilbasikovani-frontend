@@ -2,6 +2,9 @@ import { Link } from 'react-router-dom';
 import './FramedButton.css';
 import buttonFrame from '../../../assets/buttonFrame.svg';
 import buttonFrameSecondary from '../../../assets/buttonFrame_Secondary.svg';
+import buttonFrameRed from '../../../assets/buttonFrame_Red.svg';
+
+const FRAMES = { primary: buttonFrame, secondary: buttonFrameSecondary, danger: buttonFrameRed };
 
 interface FramedButtonProps {
   to?: string;
@@ -11,7 +14,10 @@ interface FramedButtonProps {
   type?: 'button' | 'submit' | 'reset';
   disabled?: boolean;
   id?: string;
-  variant?: 'primary' | 'secondary';
+  /** danger: the brighter red frame used inside the e-mail verification card */
+  variant?: 'primary' | 'secondary' | 'danger';
+  /** compact: 250×54 frame for buttons inside cards */
+  size?: 'default' | 'compact';
 }
 
 export const FramedButton = ({
@@ -23,11 +29,18 @@ export const FramedButton = ({
   disabled = false,
   id,
   variant = 'primary',
+  size = 'default',
 }: FramedButtonProps) => {
-  const variantClass = variant === 'secondary' ? 'framed-button--secondary' : '';
-  const baseClass =
-    `framed-button ${variantClass} ${disabled ? 'framed-button--disabled' : ''} ${className}`.trim();
-  const frameSrc = variant === 'secondary' ? buttonFrameSecondary : buttonFrame;
+  const baseClass = [
+    'framed-button',
+    variant !== 'primary' && `framed-button--${variant}`,
+    size === 'compact' && 'framed-button--compact',
+    disabled && 'framed-button--disabled',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const frameSrc = FRAMES[variant];
 
   if (to) {
     return (

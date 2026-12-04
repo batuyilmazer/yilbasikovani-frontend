@@ -5,6 +5,8 @@ export default {
     extend: {
       fontFamily: {
         blackhood: ['Blackhood', 'sans-serif'],
+        // small headings, labels and buttons (Blackhood gets muddy below ~22px)
+        label: ['Rubik', 'system-ui', 'sans-serif'],
       },
     },
   },

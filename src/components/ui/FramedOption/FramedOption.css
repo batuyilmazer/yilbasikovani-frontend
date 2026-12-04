@@ -44,12 +44,30 @@
   z-index: 3;
 }
 
-.framed-option--selected .framed-option__bg {
-  filter: hue-rotate(20deg) saturate(1.8) brightness(0.6);
+.framed-option--selected .framed-option__text {
+  color: #18271c;
 }
 
-.framed-option--selected .framed-option__text {
-  @apply text-white;
+/* Check badge on the selected option (top-right of the tile's face) */
+.framed-option__check {
+  position: absolute;
+  top: 18%;
+  left: 63%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20%;
+  aspect-ratio: 1;
+  max-width: 28px;
+  border-radius: 9999px;
+  background-color: #193222;
+  color: #f5e2cf;
+  font-family: system-ui, sans-serif;
+  font-size: clamp(0.7rem, 3vw, 0.9rem);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .framed-option--disabled {
@@ -90,10 +108,7 @@
   border-radius: inherit;
 }
 
-.framed-option--with-image.framed-option--selected .framed-option__image {
-  filter: brightness(0.7) saturate(1.2);
-}
-
 .framed-option--with-image.framed-option--selected .framed-option__text {
   background: rgba(0, 0, 0, 0.6);
+  color: #f5e2cf;
 }

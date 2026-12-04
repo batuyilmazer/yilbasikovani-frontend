@@ -7,9 +7,20 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
+  /** gold: compact dialog in the app's own palette */
+  tone?: 'default' | 'gold';
+  /** Hide the × button (e.g. while an action is running). */
+  showClose?: boolean;
 }
 
-export const Modal = ({ isOpen, onClose, title, children }: ModalProps) => {
+export const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+  tone = 'default',
+  showClose = true,
+}: ModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalBehavior(isOpen, onClose, dialogRef);
@@ -17,10 +28,14 @@ export const Modal = ({ isOpen, onClose, title, children }: ModalProps) => {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={closeOnBackdropClick(onClose)}>
+    <div
+      className={`modal-backdrop${tone === 'default' ? '' : ` modal-backdrop--${tone}`}`}
+      role="presentation"
+      onClick={closeOnBackdropClick(onClose)}
+    >
       <div
         ref={dialogRef}
-        className="modal-content"
+        className={`modal-content${tone === 'default' ? '' : ` modal-content--${tone}`}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
@@ -31,9 +46,11 @@ export const Modal = ({ isOpen, onClose, title, children }: ModalProps) => {
             {title}
           </h2>
         )}
-        <button className="modal-close" onClick={onClose} aria-label="Kapat">
-          ×
-        </button>
+        {showClose && (
+          <button className="modal-close" onClick={onClose} aria-label="Kapat">
+            ×
+          </button>
+        )}
         <div className="modal-body">{children}</div>
       </div>
     </div>

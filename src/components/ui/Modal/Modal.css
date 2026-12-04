@@ -96,7 +96,8 @@
 }
 
 .modal-body h3 {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 700;
   font-size: 1.25rem;
   color: #f5e2cf;
   margin-top: 1rem;
@@ -131,4 +132,37 @@
   border: none;
   border-top: 1px solid #608d64;
   margin: 1.5rem 0;
+}
+
+/* Gold tone: compact dialogs in the app's own palette (draw participation) */
+.modal-backdrop--gold {
+  background-color: rgba(16, 26, 19, 0.76);
+}
+
+.modal-content--gold {
+  max-width: 320px;
+  background-color: #263f2a;
+  border: 1.5px solid #eabc88;
+  border-radius: 18px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+.modal-content--gold .modal-title {
+  text-align: left;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  padding: 1.25rem 1rem 0;
+}
+
+.modal-content--gold .modal-close {
+  top: 0.75rem;
+  right: 0.75rem;
+  color: #bde1bd;
+}
+
+.modal-content--gold .modal-body {
+  padding: 0.75rem 1rem 1rem;
+  color: #f5e2cf;
+  font-size: 1rem;
+  line-height: 1.4;
 }
