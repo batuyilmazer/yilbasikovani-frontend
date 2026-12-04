@@ -6,6 +6,7 @@ import { useCanWrite } from '../hooks/useCanWrite';
 import { SolidButton } from '../components/ui/SolidButton';
 import { Modal } from '../components/ui/Modal';
 import { NotificationPreferences } from '../pwa/NotificationPreferences';
+import { NicknameSettings } from '../nickname/NicknameSettings';
 import processingIndicator from '../assets/processingIndicator.svg';
 import './Profile.css';
 
@@ -71,6 +72,8 @@ function ProfileSettings() {
           </SolidButton>
         </section>
       )}
+
+      <NicknameSettings />
 
       <NotificationPreferences />
 

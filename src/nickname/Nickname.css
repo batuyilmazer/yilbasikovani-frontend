@@ -1,0 +1,47 @@
+/* Nickname form (profile settings and the "choose a nickname" dialog) */
+.nickname-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.nickname-form__label {
+  font-weight: 600;
+  color: #f5e2cf;
+  font-size: 0.95rem;
+}
+
+.nickname-form__input {
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1.5px solid #eabc88;
+  background: #f5e2cf;
+  color: #1e351f;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.nickname-form__input.has-error {
+  border-color: #ff6b6b;
+}
+
+.nickname-form__hint,
+.nickname-form__saved {
+  margin: 0;
+  color: #bde1bd;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.nickname-form__error {
+  margin: 0;
+  color: #ff9a9a;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.nickname-dialog__text {
+  margin: 0 0 1rem;
+  color: #f5e2cf;
+  line-height: 1.4;
+}

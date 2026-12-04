@@ -172,6 +172,8 @@ export interface User {
   email: string;
   emailVerified: boolean;
   participant: Participant | null;
+  /** Name shown in games played with strangers; null until chosen (or reset by an admin). */
+  nickname?: string | null;
 }
 
 export interface Session {
