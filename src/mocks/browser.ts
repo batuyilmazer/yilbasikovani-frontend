@@ -2,6 +2,7 @@ import { setupWorker } from 'msw/browser';
 import type { AppState } from '../api/types';
 import { handlers } from './handlers';
 import { socketHandlers } from './socket';
+import { contentHandlers } from './content';
 import { PHASES, getPhase, setNoMatch, setPhase } from './state';
 
 /**
@@ -15,7 +16,7 @@ export async function startMockBackend(): Promise<void> {
   const noMatch = new URLSearchParams(location.search).get('mockNoMatch');
   if (noMatch !== null) setNoMatch(noMatch === '1');
 
-  await setupWorker(...handlers, ...socketHandlers).start({
+  await setupWorker(...handlers, ...contentHandlers, ...socketHandlers).start({
     onUnhandledRequest: ({ url }, print) => {
       // Only warn about API-looking calls; assets and Vite internals pass through silently.
       const { origin, pathname } = new URL(url);

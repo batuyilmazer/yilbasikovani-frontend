@@ -1,6 +1,7 @@
 /* Hero: fills one screen (svh so mobile browser bars don't push content below the fold) */
 .home-container {
   @apply flex flex-col items-center;
+  position: relative;
   min-height: 100vh;
   min-height: 100svh;
   box-sizing: border-box;

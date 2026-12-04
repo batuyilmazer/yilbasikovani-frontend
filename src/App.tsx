@@ -22,6 +22,7 @@ const MatchProfile = lazy(() => import('./pages/MatchProfile'));
 const DiscoveryQuestions = lazy(() => import('./pages/DiscoveryQuestions'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WordRace = lazy(() => import('./games/wordRace/WordRacePage'));
+const Announcements = lazy(() => import('./announcements/AnnouncementsPage'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
 const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
@@ -143,6 +144,14 @@ function App() {
             }
           />
           <Route path={GAMES_PATH} element={<Navigate to={WORD_RACE_PATH} replace />} />
+          <Route
+            path="/announcements"
+            element={
+              <ProtectedRoute>
+                <Announcements />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Public auth routes - redirect if already authenticated */}
           <Route

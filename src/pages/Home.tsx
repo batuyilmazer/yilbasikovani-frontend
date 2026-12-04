@@ -11,6 +11,7 @@ import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
 import { InstallPrompt } from '../pwa/InstallPrompt';
 import { MINIGAME_FEATURES } from '../games/registry';
+import { AnnouncementsButton } from '../announcements/AnnouncementsButton';
 import './Home.css';
 
 function Home() {
@@ -41,6 +42,7 @@ function Home() {
   return (
     <>
       <div className="home-container">
+        <AnnouncementsButton />
         <div className="home-logo">
           <img src="/images/Logo.webp" width={903} height={324} alt="ITU Tree Logo" />
         </div>
