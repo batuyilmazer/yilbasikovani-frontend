@@ -204,7 +204,7 @@ Sıralamanın mantığı: önce güvenlik ağı ve kritik düzeltmeler gelir. Ar
 
 ### Faz 5 — Sertleştirme ve opsiyoneller _(backlog)_
 
-- **Admin paneli (ayrı frontend, TODO):** backend'in `/admin/*` API'si için ayrı bir arayüz yazılacak: ayrı admin girişi (`POST /admin/login`), özellik bayrakları, faz ve ayarlar, kullanıcılar, eşleşme, raporlar, keşif soruları, duyurular, toplu e-posta, oyun konuları ve istatistik. Uç listesi: [yeni-ozellikler-2026-12.md §7](./backend/yeni-ozellikler-2026-12.md). Kelime yarışının çalışması için en az bir aktif konu (≥20 kelime) tanımlanması gerekiyor; bu panel olmadan konu eklenemiyor.
+- ✅ **Admin paneli:** `/admin` rotasında, backend'in `/admin/*` API'sinin tamamı (`place` hariç). Ayrıntı ve erişim kuralı: [yeni-ozellikler-2026-12.md §7](./backend/yeni-ozellikler-2026-12.md). Açık iş: backend'de kullanıcı hesabına bağlı admin rolü (şimdilik buton `VITE_ADMIN_EMAILS` ile gösteriliyor, giriş tek admin hesabıyla).
 
 - CSP'yi önce `Content-Security-Policy-Report-Only` ile devreye al, sonra zorunlu yap (SEC-4)
 - Token'ların query string yerine body'de gönderilmesi (backend ile, SEC-8)

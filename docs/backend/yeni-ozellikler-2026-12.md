@@ -6,16 +6,16 @@ Kaynak: `arcaerdogar/itu-secretsanta-backend` ana dalı (P5 fazı). Bu rapor fro
 
 ## 0. Özet tablo
 
-| Özellik            | Bayrak           | Faz kuralı                          | Giriş            | Takma ad     | Frontend işi               |
-| ------------------ | ---------------- | ----------------------------------- | ---------------- | ------------ | -------------------------- |
-| Özellik bayrakları | –                | –                                   | Gerekmez         | –            | Küçük, ön koşul            |
-| Web Push           | `push`           | Ayarlanabilir                       | Gerekli          | –            | Orta (bkz. sohbet)         |
-| Duyurular          | `announcements`  | Ayarlanabilir                       | Gerekli          | –            | Küçük                      |
-| Takma ad           | –                | –                                   | Gerekli          | –            | Küçük, oyun ön koşulu      |
-| İçerik raporu      | –                | –                                   | Gerekli          | –            | Küçük, ortak bileşen       |
-| Kelime yarışı      | `game.wordRace`  | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | Rastgele mod | Büyük                      |
-| Çizim zinciri      | `game.drawChain` | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | Evet         | Büyük                      |
-| Admin API          | –                | –                                   | Ayrı admin token | –            | Ayrı panel (bu repo değil) |
+| Özellik            | Bayrak           | Faz kuralı                          | Giriş            | Takma ad     | Frontend işi          |
+| ------------------ | ---------------- | ----------------------------------- | ---------------- | ------------ | --------------------- |
+| Özellik bayrakları | –                | –                                   | Gerekmez         | –            | Küçük, ön koşul       |
+| Web Push           | `push`           | Ayarlanabilir                       | Gerekli          | –            | Orta (bkz. sohbet)    |
+| Duyurular          | `announcements`  | Ayarlanabilir                       | Gerekli          | –            | Küçük                 |
+| Takma ad           | –                | –                                   | Gerekli          | –            | Küçük, oyun ön koşulu |
+| İçerik raporu      | –                | –                                   | Gerekli          | –            | Küçük, ortak bileşen  |
+| Kelime yarışı      | `game.wordRace`  | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | Rastgele mod | Büyük                 |
+| Çizim zinciri      | `game.drawChain` | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | Evet         | Büyük                 |
+| Admin API          | –                | –                                   | Ayrı admin token | –            | ✅ `/admin` (bu repo) |
 
 Bütün yeni özellikler **kapalı** geliyor: veritabanında bayrak kaydı yoksa özellik yok sayılıyor. Admin panelinden açılıyorlar.
 
@@ -86,6 +86,7 @@ Admin bir duyuruyu üç kanaldan yayınlıyor: uygulama içi, push ve e-posta. D
 - `/announcements` sayfası: liste, sayfalama ("daha fazla"), boş durum.
 - Ana sayfada son duyuru kartı ya da rozet.
 - Push bildiriminde varsayılan `url` `/announcements` olduğu için rota bu adla açılmalı.
+- ✅ Bağlandı (`src/announcements/`): `/announcements` sayfası ve ana sayfanın sağ üst köşesinde zil. Zildeki nokta, son görülen `publishedAt`'ten (localStorage, hesap başına) yeni bir duyuru varsa çıkıyor. `announcements` bayrağı kapalıyken zil gizli.
 
 ## 4. Takma ad
 
@@ -142,6 +143,8 @@ Cevap `201 { report: { id, targetType, targetId, reason, status, createdAt } }`.
 Hatalar: `REPORT_TARGET_UNKNOWN` (400), `REPORT_TARGET_NOT_FOUND` (404), `CANNOT_REPORT_SELF` (400), `REPORT_ALREADY_EXISTS` (409, aynı hedef için açık rapor var), `RATE_LIMITED` (429, saatte 10).
 
 **Frontend:** tek bir `ReportDialog` bileşeni yeterli (sebep seçimi + açıklama). Takma ad raporu oyundaki oyuncu adlarından açılmalı.
+
+- ✅ `src/reports/ReportDialog.tsx` (sebep + isteğe bağlı açıklama, "Başka bir sebep"te açıklama zorunlu). Kelime yarışında oyun sonu ekranından ("Rakibini bildir" / "Match'ini bildir") ve geçmişteki yabancı oyunlarından açılıyor. Hedef `WORD_RACE_GAME` + oyun id'si; rakibin takma adı `context`'e ekleniyor. Takma adın kendisini (`NICKNAME`) raporlamak için frontend'de rakibin kullanıcı id'si yok (#19).
 
 ## 6. Oyunlar: `/games` socket'i
 
@@ -261,9 +264,12 @@ Ayrı bir admin girişi var: `POST /admin/login` ayrı bir JWT döner ve istekle
 | Oyunlar        | `/games/topics` (konu + kelime listesi CRUD), `/games/word-race`, `/games/draw-chain` (oyun listeleri ve kayıtlar)                                                                          |
 | İstatistik     | `GET /statistics`                                                                                                                                                                           |
 
-**Frontend:** bu repo kullanıcı uygulaması; admin paneli ayrı bir arayüz. Bu repoda iş yok, ama iki noktaya dikkat:
+**Frontend:** ✅ Admin paneli bu repoda, `/admin/:section` rotasında (`src/admin/`, ayrı chunk, PWA önbelleğine alınmıyor). `place` dışındaki bütün uçları karşılıyor: genel bakış, tarihler ve faz, özellikler, kullanıcılar (filtre, askı, kilit, e-posta doğrulama, takma ad sıfırlama, silme), eşleştirme (önizleme, çalıştırma, eşleşmeyenler, elle eşleştirme), eşleşmeler ve mesajlar, eşleşme ve içerik raporları, keşif soruları, duyurular, toplu mail, oyun konuları ve kelimeler, oyun kayıtları, istatistik, işlem kaydı.
 
-- Kelime yarışının çalışması için admin'in en az bir aktif konu tanımlamış olması gerekiyor (yoksa `NO_TOPIC_AVAILABLE`).
+- **Giriş:** panel admin API'nin kendi girişini kullanıyor (`POST /admin/login`, sunucudaki tek admin hesabı); token sessionStorage'da, 401/403'te düşüyor.
+- **Buton kimde görünür:** ana sayfanın sol üst köşesindeki buton `user.isAdmin === true` ya da e-postası `VITE_ADMIN_EMAILS` (virgülle ayrılmış) listesinde olan hesaplarda çıkıyor. Backend'de kullanıcı hesabına bağlı admin rolü henüz yok; bu yalnızca butonu gizliyor, asıl koruma admin girişi.
+- **Mock:** `npm run dev:mock`'ta seed hesap admin sayılıyor; admin girişi `src/mocks/admin.ts`'deki test hesabıyla.
+- Kelime yarışının çalışması için admin'in en az bir aktif konu tanımlamış olması gerekiyor (yoksa `NO_TOPIC_AVAILABLE`). Konular panelin "Oyunlar" bölümünden ekleniyor.
 
 ## 8. Frontend için ortak altyapı işleri
 
@@ -273,7 +279,7 @@ Bu özelliklerin hepsinden önce yapılması mantıklı olan işler:
 2. **Socket altyapısı**: `src/api/chat.ts`'deki bağlantı ve token yenileme mantığını namespace'ten bağımsız bir yardımcıya çıkarmak (`/chat`, `/games`). Ack'li olaylar için `{ ok } | { error }` sarmalayıcısı.
 3. **Hata kataloğu**: `src/api/errorMessages.ts`'e bu rapordaki yeni kodların Türkçe karşılıkları. Oyun kodları sayfa bazında `byCode` ile verilmeli.
 4. **Takma ad**: ayar ekranı ve `NICKNAME_REQUIRED` modalı.
-5. **`ReportDialog`**: içerik raporu için ortak bileşen.
+5. ✅ **`ReportDialog`**: içerik raporu için ortak bileşen.
 6. **Sunucu saati farkı**: `serverNow` ile hesaplanan küçük bir yardımcı (oyun zamanlayıcıları için).
 
 ## 9. Önerilen sıra
