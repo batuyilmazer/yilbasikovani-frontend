@@ -6,9 +6,12 @@ import {
   startClearingAttentionWhenVisible,
   unseenCount,
 } from './attention';
-import { showLocalNotification } from './notifications';
+import { isNotificationWanted, showLocalNotification } from './notifications';
 
-vi.mock('./notifications', () => ({ showLocalNotification: vi.fn() }));
+vi.mock('./notifications', () => ({
+  showLocalNotification: vi.fn(),
+  isNotificationWanted: vi.fn(() => true),
+}));
 
 const setAppBadge = vi.fn(() => Promise.resolve());
 const clearAppBadge = vi.fn(() => Promise.resolve());
@@ -28,6 +31,14 @@ describe('notifyInBackground', () => {
   it('does nothing while the app is visible', () => {
     setVisibility('visible', { dispatch: false });
     notifyInBackground(notification);
+    expect(setAppBadge).not.toHaveBeenCalled();
+    expect(showLocalNotification).not.toHaveBeenCalled();
+  });
+
+  it('skips a type the user turned off: no badge, no notification', () => {
+    setVisibility('hidden', { dispatch: false });
+    vi.mocked(isNotificationWanted).mockReturnValueOnce(false);
+    notifyInBackground({ ...notification, type: 'newMessage' });
     expect(setAppBadge).not.toHaveBeenCalled();
     expect(showLocalNotification).not.toHaveBeenCalled();
   });

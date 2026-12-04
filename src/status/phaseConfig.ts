@@ -70,12 +70,14 @@ export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, LocalNotification>> =
     body: 'Secret Santa eşini görmek için uygulamayı aç.',
     tag: PUSH_TAGS.matchReady,
     url: '/match',
+    type: 'matchReady',
   },
   DELIVERY_AND_CHAT_PHASE: {
     title: 'Sohbet açıldı 💬',
     body: 'Artık eşinle mesajlaşabilirsin.',
     tag: PUSH_TAGS.chatOpened,
     url: '/chat',
+    type: 'chatOpened',
   },
   OVER: {
     title: 'Etkinlik sona erdi',

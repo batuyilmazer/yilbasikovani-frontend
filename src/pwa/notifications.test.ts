@@ -3,8 +3,10 @@ import {
   disableNotifications,
   enableNotifications,
   getNotificationState,
+  isNotificationWanted,
   showLocalNotification,
 } from './notifications';
+import { resetNotificationPreferences, setNotificationPreferences } from './preferencesStore';
 
 const showNotification = vi.fn(() => Promise.resolve());
 let permission: NotificationPermission = 'default';
@@ -74,5 +76,34 @@ describe('notifications', () => {
 
     await disableNotifications();
     expect(getNotificationState()).toBe('off');
+  });
+});
+
+describe('notification preferences', () => {
+  afterEach(() => resetNotificationPreferences());
+
+  it('does not show a local notification of a type the user turned off', async () => {
+    installNotificationApi();
+    permission = 'granted';
+    await enableNotifications();
+    setNotificationPreferences('u1', {
+      announcements: true,
+      matchReady: false,
+      chatOpened: true,
+      newMessage: true,
+      gameInvites: true,
+    });
+    const base = { title: 'x', body: 'x', tag: 'match-ready', url: '/match' };
+
+    await showLocalNotification({ ...base, type: 'matchReady' });
+    expect(showNotification).not.toHaveBeenCalled();
+
+    await showLocalNotification({ ...base, type: 'chatOpened' });
+    await showLocalNotification(base); // no type: always shown
+    expect(showNotification).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows every type until the preferences are known', () => {
+    expect(isNotificationWanted({ type: 'newMessage' })).toBe(true);
   });
 });

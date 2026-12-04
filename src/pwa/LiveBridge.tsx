@@ -7,12 +7,14 @@ import { notifyInBackground, startClearingAttentionWhenVisible } from './attenti
 import { onAppResume } from '../live/appResume';
 import { refreshServerFeatures, useServerFeature } from '../status/serverFeatures';
 import { syncPushSubscription } from './notifications';
+import { loadNotificationPreferences, resetNotificationPreferences } from './preferencesStore';
 import { listenToServiceWorker } from './swMessages';
 
 /**
  * App-wide glue between the service worker, the status store and the device:
  * - service worker messages: push → refetch signals, notification click → in-app navigation;
  * - phase change noticed while in the background → icon badge and notification;
+ * - notification preferences loaded after sign-in, forgotten on sign-out;
  * - icon badge cleared whenever the app is in the foreground;
  * - status refetched when read-only "last seen" mode ends;
  * - backend feature flags (GET /features) fetched at start, on phase change and on resume;
@@ -57,6 +59,20 @@ export function LiveBridge() {
   }, [isOfflineSession, refreshStatus]);
 
   const userId = user?.id;
+
+  // Preferences also silence the app's own notifications, so load them even without push.
+  useEffect(() => {
+    if (!isAuthenticated || isOfflineSession || !userId) return;
+    loadNotificationPreferences(userId).catch(() => {
+      // Backend without the endpoint or unreachable: every type stays on.
+    });
+  }, [isAuthenticated, isOfflineSession, userId]);
+
+  // Signed out: forget the previous user's preferences.
+  useEffect(() => {
+    if (!userId) resetNotificationPreferences();
+  }, [userId]);
+
   const pushAvailable = useServerFeature('push')?.available === true;
   useEffect(() => {
     if (!isAuthenticated || isOfflineSession || !userId || !pushAvailable) return;

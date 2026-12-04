@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import {
-  getNotificationPreferences,
-  updateNotificationPreferences,
-  type NotificationPreferences as Preferences,
-  type PushEventType,
-} from '../api/push';
+import { updateNotificationPreferences, type PushEventType } from '../api/push';
 import { describeApiError } from '../api/errorMessages';
+import { useAuth } from '../contexts/useAuth';
 import { useCanWrite } from '../hooks/useCanWrite';
 import { useServerFeature } from '../status/serverFeatures';
+import {
+  loadNotificationPreferences,
+  setNotificationPreferences,
+  useNotificationPreferencesOf,
+} from './preferencesStore';
 import './pwa.css';
 
 const OPTIONS: { type: PushEventType; label: string; hint: string }[] = [
@@ -25,7 +26,8 @@ const OPTIONS: { type: PushEventType; label: string; hint: string }[] = [
 const LOAD_ERROR = 'Bildirim tercihlerin yüklenemedi. Sayfayı yenileyip tekrar dene.';
 
 /**
- * Settings card for which notifications the server sends (account-wide, every device).
+ * Settings card for which notifications the user wants (account-wide, every device). The
+ * server's pushes and the app's own background notifications both follow it (preferencesStore).
  * Shown only while the backend's `push` feature is available; the device-level on/off
  * switch stays on the profile page (NotificationSettings).
  */
@@ -33,27 +35,25 @@ export function NotificationPreferences() {
   const push = useServerFeature('push');
   const wordRace = useServerFeature('game.wordRace');
   const canWrite = useCanWrite();
-  const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const userId = useAuth().user?.id;
+  const preferences = useNotificationPreferencesOf(userId);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<PushEventType | null>(null);
 
   const pushAvailable = push?.available === true;
 
+  // Refetched on open, in case they were changed on another device.
   useEffect(() => {
-    if (!pushAvailable) return;
+    if (!pushAvailable || !userId) return;
     let cancelled = false;
-    getNotificationPreferences()
-      .then((loaded) => {
-        if (!cancelled) setPreferences(loaded);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled)
-          setError(describeApiError(err, { INTERNAL_SERVER_ERROR: LOAD_ERROR, NOT_FOUND: LOAD_ERROR }));
-      });
+    loadNotificationPreferences(userId).catch((err: unknown) => {
+      if (!cancelled)
+        setError(describeApiError(err, { INTERNAL_SERVER_ERROR: LOAD_ERROR, NOT_FOUND: LOAD_ERROR }));
+    });
     return () => {
       cancelled = true;
     };
-  }, [pushAvailable]);
+  }, [pushAvailable, userId]);
 
   if (!pushAvailable) return null;
 
@@ -63,16 +63,16 @@ export function NotificationPreferences() {
   );
 
   const toggle = async (type: PushEventType) => {
-    if (!preferences || saving) return;
+    if (!preferences || !userId || saving) return;
     const previous = preferences;
     const value = !preferences[type];
-    setPreferences({ ...preferences, [type]: value }); // optimistic
+    setNotificationPreferences(userId, { ...preferences, [type]: value }); // optimistic
     setSaving(type);
     setError('');
     try {
-      setPreferences(await updateNotificationPreferences({ [type]: value }));
+      setNotificationPreferences(userId, await updateNotificationPreferences({ [type]: value }));
     } catch (err) {
-      setPreferences(previous);
+      setNotificationPreferences(userId, previous);
       setError(
         describeApiError(err, {
           INTERNAL_SERVER_ERROR: 'Tercihin kaydedilemedi. Birazdan tekrar dene.',

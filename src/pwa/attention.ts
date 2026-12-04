@@ -1,5 +1,5 @@
 import { isPageVisible } from '../live/appResume';
-import { showLocalNotification, type LocalNotification } from './notifications';
+import { isNotificationWanted, showLocalNotification, type LocalNotification } from './notifications';
 
 /**
  * Getting the user's attention while the app is in the background: a count on the app
@@ -27,7 +27,8 @@ function setBadge(count: number): void {
 
 /** Something new arrived: bump the icon badge and notify, unless the app is in the foreground. */
 export function notifyInBackground(notification: LocalNotification): void {
-  if (isPageVisible()) return;
+  // A type the user turned off gets neither a notification nor a badge.
+  if (isPageVisible() || !isNotificationWanted(notification)) return;
   unseen += 1;
   setBadge(unseen);
   void showLocalNotification(notification);

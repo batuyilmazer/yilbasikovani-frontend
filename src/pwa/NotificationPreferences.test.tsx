@@ -5,8 +5,10 @@ import { getNotificationPreferences, updateNotificationPreferences } from '../ap
 import { apiFetch } from '../api/apiFetch';
 import { refreshServerFeatures, resetServerFeatures } from '../status/serverFeatures';
 import { NotificationPreferences } from './NotificationPreferences';
+import { isNotificationTypeEnabled, resetNotificationPreferences } from './preferencesStore';
 
 vi.mock('../hooks/useCanWrite', () => ({ useCanWrite: () => true }));
+vi.mock('../contexts/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('../api/push', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/push')>()),
   getNotificationPreferences: vi.fn(),
@@ -36,6 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetServerFeatures();
+  resetNotificationPreferences();
   vi.clearAllMocks();
 });
 
@@ -76,6 +79,7 @@ describe('NotificationPreferences', () => {
     expect(updateNotificationPreferences).toHaveBeenCalledWith({ newMessage: false });
     await waitFor(() => expect(newMessage).toBeEnabled());
     expect(newMessage).not.toBeChecked();
+    expect(isNotificationTypeEnabled('newMessage')).toBe(false); // local notifications follow it too
 
     vi.mocked(updateNotificationPreferences).mockRejectedValueOnce(
       new ApiException(500, 'INTERNAL_SERVER_ERROR', 'boom')
@@ -83,5 +87,6 @@ describe('NotificationPreferences', () => {
     fireEvent.click(newMessage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Tercihin kaydedilemedi');
     expect(newMessage).not.toBeChecked();
+    expect(isNotificationTypeEnabled('newMessage')).toBe(false);
   });
 });

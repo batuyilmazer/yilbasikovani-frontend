@@ -1,10 +1,12 @@
 import {
+  type PushEventType,
   deletePushSubscription,
   getVapidPublicKey,
   savePushSubscription,
   type PushSubscriptionRequest,
 } from '../api/push';
 import { isServerFeatureAvailable } from '../status/serverFeatures';
+import { isNotificationTypeEnabled } from './preferencesStore';
 
 /**
  * Notification settings for this device.
@@ -33,7 +35,16 @@ export interface LocalNotification {
   tag: string;
   /** In-app path opened when the notification is clicked. */
   url: string;
+  /**
+   * The notification preference that covers it, if any. When the user turned that type off,
+   * the notification is not shown. Without a type it is always shown.
+   */
+  type?: PushEventType;
 }
+
+/** False when the user turned off the preference covering this notification. */
+export const isNotificationWanted = ({ type }: Pick<LocalNotification, 'type'>): boolean =>
+  !type || isNotificationTypeEnabled(type);
 
 export function notificationsSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator;
@@ -154,8 +165,9 @@ export async function disableNotifications(): Promise<void> {
 }
 
 /** Shows a system notification through the service worker, if the user turned them on. */
-export async function showLocalNotification({ title, body, tag, url }: LocalNotification): Promise<void> {
-  if (getNotificationState() !== 'on') return;
+export async function showLocalNotification(notification: LocalNotification): Promise<void> {
+  const { title, body, tag, url } = notification;
+  if (getNotificationState() !== 'on' || !isNotificationWanted(notification)) return;
   try {
     const registration = await navigator.serviceWorker.getRegistration();
     if (registration) {

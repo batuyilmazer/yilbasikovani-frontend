@@ -205,6 +205,7 @@ function Chat() {
             body: 'Secret Santa eşinden yeni bir mesajın var.',
             tag: PUSH_TAGS.newMessage,
             url: '/chat',
+            type: 'newMessage',
           });
         }
       });
