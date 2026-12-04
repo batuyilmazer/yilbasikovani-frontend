@@ -1,28 +1,72 @@
-import { describe, expect, it, vi } from 'vitest';
-import { MATCH_SIGNATURE_LENGTH, generateMatchSignature, parseFullName } from './registration';
+import { describe, expect, it } from 'vitest';
+import { buildRegistrationAnswers, parseFullName, registrationAnswersProblem } from './registration';
+import { HOBBIES, QUESTIONS } from './registrationQuestions';
 
-describe('generateMatchSignature', () => {
-  it('joins multi-select codes, single-choice answers and zero filler into 15 chars', () => {
-    const signature = generateMatchSignature(['H', 'D', 'F', 'N', 'P'], [1, 2, 3, 4, 1, 2, 3, 4, 1, 2]);
-    expect(signature).toBe('DFHNP1234123412');
-    expect(signature).toHaveLength(MATCH_SIGNATURE_LENGTH);
+const validAnswers = QUESTIONS.map(() => 1);
+
+describe('registration catalog', () => {
+  it('has 80 hobbies with unique keys', () => {
+    expect(HOBBIES).toHaveLength(80);
+    expect(new Set(HOBBIES.map((h) => h.key)).size).toBe(80);
   });
 
-  it('pads with zeros when answers are shorter than 15 chars', () => {
-    expect(generateMatchSignature(['B', 'A'], [3, 1])).toBe('AB3100000000000');
+  it('has the option counts the backend validates', () => {
+    expect(QUESTIONS.map((q) => q.options.length)).toEqual([5, 5, 6, 4, 5, 6, 6, 5, 5, 5]);
+  });
+});
+
+describe('buildRegistrationAnswers', () => {
+  it('orders hobbies like the catalog, drops duplicates and trims the free text', () => {
+    expect(
+      buildRegistrationAnswers(
+        ['satranc-strateji', 'film-sinema', 'futbol', 'futbol'],
+        validAnswers,
+        '  fıstık  '
+      )
+    ).toEqual({
+      interests: ['film-sinema', 'futbol', 'satranc-strateji'],
+      answers: validAnswers,
+      giftAvoidance: 'fıstık',
+    });
   });
 
-  it('does not mutate the input array', () => {
-    const answers = ['Z', 'A'];
-    generateMatchSignature(answers, []);
-    expect(answers).toEqual(['Z', 'A']);
+  it('leaves out an empty gift note', () => {
+    expect(buildRegistrationAnswers(['film-sinema'], [], '   ')).not.toHaveProperty('giftAvoidance');
   });
 
-  it('truncates and logs if the signature would exceed 15 chars', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const signature = generateMatchSignature(['A', 'B', 'C', 'D', 'E', 'F'], Array<number>(10).fill(1));
-    expect(signature).toBe('ABCDEF111111111');
-    expect(error).toHaveBeenCalledOnce();
+  it('does not mutate its input', () => {
+    const interests = ['tiyatro', 'film-sinema'];
+    buildRegistrationAnswers(interests, validAnswers, '');
+    expect(interests).toEqual(['tiyatro', 'film-sinema']);
+  });
+});
+
+describe('registrationAnswersProblem', () => {
+  const answers = (interests: string[], picks = validAnswers) =>
+    buildRegistrationAnswers(interests, picks, '');
+
+  it('accepts 3 to 7 hobbies with every question answered', () => {
+    expect(registrationAnswersProblem(answers(['film-sinema', 'futbol', 'kamp']))).toBeNull();
+    expect(registrationAnswersProblem(answers(HOBBIES.slice(0, 7).map((h) => h.key)))).toBeNull();
+  });
+
+  it('refuses too few or too many hobbies', () => {
+    expect(registrationAnswersProblem(answers(['film-sinema', 'futbol']))).toMatch(/En az 3/);
+    expect(registrationAnswersProblem(answers(HOBBIES.slice(0, 8).map((h) => h.key)))).toMatch(/en fazla 7/);
+  });
+
+  it('refuses unknown hobbies and unanswered or out-of-range questions', () => {
+    expect(registrationAnswersProblem(answers(['film-sinema', 'futbol', 'yok']))).toMatch(/Hobi/);
+    const missing = [...validAnswers];
+    missing[3] = 0;
+    expect(registrationAnswersProblem(answers(['film-sinema', 'futbol', 'kamp'], missing))).toMatch(
+      /5\. soruyu/
+    );
+    const tooHigh = [...validAnswers];
+    tooHigh[0] = 6;
+    expect(registrationAnswersProblem(answers(['film-sinema', 'futbol', 'kamp'], tooHigh))).toMatch(
+      /2\. soruyu/
+    );
   });
 });
 

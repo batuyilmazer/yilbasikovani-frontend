@@ -1,21 +1,19 @@
 import { useRef, useCallback, useEffect } from 'react';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 import { onActivationKey } from '../../../utils/a11y';
-import { MULTI_SELECT_COUNT, MULTI_SELECT_OPTIONS } from '../registrationQuestions';
+import { HOBBIES, HOBBY_MAX, HOBBY_MIN, type Hobby } from '../registrationQuestions';
 import './MultiSelectStep.css';
 
 // Each row is repeated so it can scroll "infinitely"; scrolling starts at the middle copy.
 const DUPLICATE_COUNT = 27;
 const START_COPY_INDEX = 13;
 
-// Split options into 5 rows of 10
-const ROWS = [
-  MULTI_SELECT_OPTIONS.slice(0, 10),
-  MULTI_SELECT_OPTIONS.slice(10, 20),
-  MULTI_SELECT_OPTIONS.slice(20, 30),
-  MULTI_SELECT_OPTIONS.slice(30, 40),
-  MULTI_SELECT_OPTIONS.slice(40, 50),
-];
+// Always 5 rows; more hobbies make the rows longer, not more numerous.
+const ROW_COUNT = 5;
+const ROW_LENGTH = Math.ceil(HOBBIES.length / ROW_COUNT);
+const ROWS: Hobby[][] = Array.from({ length: ROW_COUNT }, (_, row) =>
+  HOBBIES.slice(row * ROW_LENGTH, (row + 1) * ROW_LENGTH)
+);
 
 interface MultiSelectStepProps {
   selectedOptions: string[];
@@ -35,7 +33,8 @@ const MultiSelectStep = ({
   error,
 }: MultiSelectStepProps) => {
   const selectionCount = selectedOptions.length;
-  const isMaxSelected = selectionCount >= MULTI_SELECT_COUNT;
+  const isMaxSelected = selectionCount >= HOBBY_MAX;
+  const enough = selectionCount >= HOBBY_MIN;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Initialize scroll position to the middle
@@ -93,20 +92,20 @@ const MultiSelectStep = ({
 
   // Only the copy the row starts scrolled to is exposed to keyboard and screen readers;
   // the other copies exist for the infinite-scroll effect.
-  const renderOption = (option: { label: string; value: string }, copyIndex: number) => {
+  const renderOption = (option: Hobby, copyIndex: number) => {
     const isPrimaryCopy = copyIndex === START_COPY_INDEX;
-    const isSelected = selectedOptions.includes(option.value);
+    const isSelected = selectedOptions.includes(option.key);
     const isDisabled = isSubmitting || (!isSelected && isMaxSelected);
 
     const handleClick = () => {
       if (!isDisabled) {
-        onToggle(option.value);
+        onToggle(option.key);
       }
     };
 
     return (
       <div
-        key={`copy${copyIndex}-${option.value}`}
+        key={`copy${copyIndex}-${option.key}`}
         role="checkbox"
         aria-checked={isSelected}
         aria-disabled={isDisabled}
@@ -122,7 +121,7 @@ const MultiSelectStep = ({
   };
 
   // Render a single row with 27x duplicated content for seamless infinite scroll
-  const renderRow = (row: typeof MULTI_SELECT_OPTIONS, rowIndex: number) => (
+  const renderRow = (row: Hobby[], rowIndex: number) => (
     <div key={`row-${rowIndex}`} className="multi-select-row">
       {Array.from({ length: DUPLICATE_COUNT }, (_, copyIndex) =>
         row.map((option) => renderOption(option, copyIndex))
@@ -143,8 +142,10 @@ const MultiSelectStep = ({
           alt="Hobilerin"
           className="register-title-image"
         />
+        {/* Below the minimum, the count also says how many are needed. */}
         <p className="multi-select-count">
-          Seçilen: {selectionCount} / {MULTI_SELECT_COUNT}
+          Seçilen: {selectionCount} / {HOBBY_MAX}
+          {!enough && ` · en az ${HOBBY_MIN}`}
         </p>
 
         <div ref={scrollRef} className="multi-select-scroll-wrapper" onScroll={handleScroll}>
@@ -158,11 +159,7 @@ const MultiSelectStep = ({
         <button type="button" className="register-back-btn" onClick={onBack} disabled={isSubmitting}>
           &lt; Geri
         </button>
-        <FramedButton
-          onClick={onNext}
-          disabled={isSubmitting || selectionCount !== MULTI_SELECT_COUNT}
-          className="register-submit-btn"
-        >
+        <FramedButton onClick={onNext} disabled={isSubmitting || !enough} className="register-submit-btn">
           İlerle
         </FramedButton>
       </div>

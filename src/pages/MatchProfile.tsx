@@ -135,6 +135,16 @@ function MatchProfile() {
                 <span className="match-profile-blend-percent">%</span>
               </span>
             </div>
+
+            {/* Question 12 of the partner: only the gift buyer sees it. */}
+            {matchedParticipant.giftAvoidance?.trim() && (
+              <section className="match-profile-avoid" aria-labelledby="match-profile-avoid-title">
+                <h2 id="match-profile-avoid-title" className="match-profile-avoid__title">
+                  Hediyesinde kaçınman gerekenler
+                </h2>
+                <p className="match-profile-avoid__text">{matchedParticipant.giftAvoidance.trim()}</p>
+              </section>
+            )}
           </div>
 
           <div className="match-profile-buttons">

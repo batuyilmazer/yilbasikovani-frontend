@@ -143,13 +143,28 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   DIGER: 'Diğer',
 };
 
+/**
+ * Registration questionnaire (proposed backend contract, replaces the 15-character
+ * `matchSignature`): see docs/backend/kayit-sorulari-sozlesmesi.md.
+ */
+export interface RegistrationAnswers {
+  /** 3–7 distinct hobby keys (registrationQuestions.ts HOBBIES). */
+  interests: string[];
+  /** 1-based option number of each single-choice question (questions 2–11), 10 entries. */
+  answers: number[];
+  /** Question 12, optional: what the gift should avoid. Shown only to the gift buyer. */
+  giftAvoidance?: string;
+}
+
 // User types
 export interface Participant {
   firstName: string;
   lastName: string;
   gender: Gender;
   department: Department;
-  matchSignature: string;
+  interests?: string[];
+  answers?: number[];
+  giftAvoidance?: string | null;
 }
 
 export interface User {
@@ -196,14 +211,13 @@ export interface LoginRequest {
   password: string;
 }
 
-export interface RegisterRequest {
+export interface RegisterRequest extends RegistrationAnswers {
   email: string;
   password: string;
   firstName: string;
   lastName: string;
   gender: Gender;
   department: Department;
-  matchSignature: string;
 }
 
 // Match types
@@ -213,7 +227,9 @@ export interface MatchedParticipant {
   lastName: string;
   gender?: Gender;
   department?: Department;
-  matchSignature: string;
+  interests?: string[];
+  /** Question 12 of the partner: what your gift should avoid. Missing or null when left empty. */
+  giftAvoidance?: string | null;
   campus: Campus;
 }
 

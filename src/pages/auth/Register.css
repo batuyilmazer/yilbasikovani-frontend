@@ -220,3 +220,41 @@
 .question-step .register-navigation {
   margin-top: 0.5rem;
 }
+
+/* Question 12: optional free text */
+.gift-avoidance-hint {
+  @apply text-center mb-4 font-label;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #adbaae;
+}
+
+.gift-avoidance-input {
+  @apply w-full rounded-lg font-label;
+  padding: 0.85rem 1rem;
+  font-size: 1rem;
+  color: #f5e2cf;
+  background-color: #2e4931;
+  border: 2px dashed #edd1b5;
+  resize: vertical;
+  min-height: 7rem;
+  outline: none;
+}
+
+.gift-avoidance-input::placeholder {
+  color: rgba(245, 226, 207, 0.4);
+}
+
+.gift-avoidance-input:focus-visible {
+  border-style: solid;
+}
+
+.gift-avoidance-counter {
+  @apply text-right mt-1 font-label;
+  font-size: 0.8rem;
+  color: #adbaae;
+}
+
+label.question-text {
+  display: block;
+}

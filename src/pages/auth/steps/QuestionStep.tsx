@@ -23,10 +23,8 @@ interface QuestionStepProps {
   onSelect: (optionValue: number) => void;
   onNext: () => void;
   onBack: () => void;
-  isLastQuestion: boolean;
   isSubmitting: boolean;
   error: string;
-  errorSubMessage?: string;
 }
 
 const QuestionStep = ({
@@ -37,10 +35,8 @@ const QuestionStep = ({
   onSelect,
   onNext,
   onBack,
-  isLastQuestion,
   isSubmitting,
   error,
-  errorSubMessage,
 }: QuestionStepProps) => {
   return (
     <div className="question-step">
@@ -50,12 +46,7 @@ const QuestionStep = ({
         </span>
       </div>
 
-      {error && (
-        <div>
-          <p className="register-error register-error-large">{error}</p>
-          {errorSubMessage && <p className="register-error-sub">{errorSubMessage}</p>}
-        </div>
-      )}
+      {error && <p className="register-error register-error-large">{error}</p>}
 
       <div className="question-card">
         <p className="question-text">{question.text}</p>
@@ -92,7 +83,7 @@ const QuestionStep = ({
           &lt; Geri
         </button>
         <FramedButton onClick={onNext} disabled={isSubmitting} className="register-submit-btn">
-          {isLastQuestion ? (isSubmitting ? 'Kayıt yapılıyor...' : 'Hesap Oluştur') : 'İlerle'}
+          İlerle
         </FramedButton>
       </div>
     </div>

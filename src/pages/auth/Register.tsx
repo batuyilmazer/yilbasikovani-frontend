@@ -7,12 +7,13 @@ import PersonalInfoStep from './steps/PersonalInfoStep';
 import CredentialsStep from './steps/CredentialsStep';
 import QuestionStep from './steps/QuestionStep';
 import MultiSelectStep from './steps/MultiSelectStep';
-import { generateMatchSignature, parseFullName } from './registration';
-import { MULTI_SELECT_COUNT, QUESTIONS } from './registrationQuestions';
+import GiftAvoidanceStep from './steps/GiftAvoidanceStep';
+import { buildRegistrationAnswers, parseFullName, registrationAnswersProblem } from './registration';
+import { HOBBY_MAX, HOBBY_MIN, QUESTIONS } from './registrationQuestions';
 import './Register.css';
 
-// Total questions: 10 single-choice (multi-select is separate)
-const TOTAL_QUESTIONS = QUESTIONS.length;
+// Numbered after the hobby question: 10 single-choice questions + the optional free-text one.
+const TOTAL_QUESTIONS = QUESTIONS.length + 1;
 
 // Step constants
 const STEP_CREDENTIALS = 0;
@@ -20,6 +21,7 @@ const STEP_PERSONAL_INFO = 1;
 const STEP_MULTI_SELECT = 2; // Hobbies (multi-select)
 const STEP_QUESTIONS_START = 3; // Single-choice questions start here
 const STEP_QUESTIONS_END = STEP_QUESTIONS_START + QUESTIONS.length - 1;
+const STEP_GIFT_AVOIDANCE = STEP_QUESTIONS_END + 1; // Question 12, then the account is created
 
 const Register = () => {
   // Step state
@@ -42,6 +44,9 @@ const Register = () => {
   const [questionAnswers, setQuestionAnswers] = useState<number[]>(() =>
     Array<number>(QUESTIONS.length).fill(0)
   );
+
+  // Question 12 (optional free text)
+  const [giftAvoidance, setGiftAvoidance] = useState('');
 
   // UI state
   const [error, setError] = useState('');
@@ -157,7 +162,7 @@ const Register = () => {
     setMultiSelectAnswers((prev) => {
       if (prev.includes(option)) {
         return prev.filter((o) => o !== option);
-      } else if (prev.length < MULTI_SELECT_COUNT) {
+      } else if (prev.length < HOBBY_MAX) {
         return [...prev, option];
       }
       return prev;
@@ -168,8 +173,8 @@ const Register = () => {
   const handleMultiSelectNext = () => {
     setError('');
     setErrorSubMessage('');
-    if (multiSelectAnswers.length !== MULTI_SELECT_COUNT) {
-      setError('Lütfen tam olarak 5 seçenek seçin.');
+    if (multiSelectAnswers.length < HOBBY_MIN || multiSelectAnswers.length > HOBBY_MAX) {
+      setError(`Lütfen en az ${HOBBY_MIN}, en fazla ${HOBBY_MAX} hobi seç.`);
       setErrorSubMessage('');
       return;
     }
@@ -192,7 +197,7 @@ const Register = () => {
   };
 
   // Handle next from question step
-  const handleQuestionNext = async () => {
+  const handleQuestionNext = () => {
     setError('');
     setErrorSubMessage('');
     const questionIndex = step - STEP_QUESTIONS_START;
@@ -206,12 +211,13 @@ const Register = () => {
       return;
     }
 
-    // If last question, submit the form
-    if (step === STEP_QUESTIONS_END) {
-      await handleSubmit();
-    } else {
-      setStep(step + 1);
-    }
+    setStep(step + 1);
+  };
+
+  const handleGiftAvoidanceBack = () => {
+    setError('');
+    setErrorSubMessage('');
+    setStep(STEP_QUESTIONS_END);
   };
 
   // Handle back from question step
@@ -227,8 +233,15 @@ const Register = () => {
 
   // Handle form submission
   const handleSubmit = async () => {
-    // Generate matchSignature from answers
-    const matchSignature = generateMatchSignature(multiSelectAnswers, questionAnswers);
+    setError('');
+    setErrorSubMessage('');
+    const answers = buildRegistrationAnswers(multiSelectAnswers, questionAnswers, giftAvoidance);
+    // Same rules as the backend; normally unreachable because every step checks its own answer.
+    const problem = registrationAnswersProblem(answers);
+    if (problem) {
+      setError(problem);
+      return;
+    }
 
     // Parse fullName into firstName and lastName
     const { firstName, lastName } = parseFullName(fullName);
@@ -243,7 +256,7 @@ const Register = () => {
         lastName,
         gender: gender as Gender,
         department: department as Department,
-        matchSignature,
+        ...answers,
       });
       // Last step: the account stays out of the draw until the address is verified.
       void navigate('/verify-pending', { replace: true });
@@ -330,7 +343,20 @@ const Register = () => {
           onSelect={handleOptionSelect}
           onNext={handleQuestionNext}
           onBack={handleQuestionBack}
-          isLastQuestion={step === STEP_QUESTIONS_END}
+          isSubmitting={isSubmitting}
+          error={error}
+        />
+      )}
+
+      {/* Step 13: Question 12 (optional free text), then the account is created */}
+      {step === STEP_GIFT_AVOIDANCE && (
+        <GiftAvoidanceStep
+          value={giftAvoidance}
+          onChange={setGiftAvoidance}
+          questionIndex={TOTAL_QUESTIONS - 1}
+          totalQuestions={TOTAL_QUESTIONS}
+          onSubmit={handleSubmit}
+          onBack={handleGiftAvoidanceBack}
           isSubmitting={isSubmitting}
           error={error}
           errorSubMessage={errorSubMessage}

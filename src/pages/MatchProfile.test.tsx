@@ -20,7 +20,7 @@ const matchInfo = {
   matchedParticipant: {
     firstName: 'A***',
     lastName: 'B***',
-    matchSignature: 'sig',
+    giftAvoidance: 'Fıstık alerjim var.',
     campus: 'AYAZAGA' as const,
   },
   blend: 0.82,
@@ -58,6 +58,12 @@ describe('MatchProfile with live status', () => {
     expect(await screen.findByText('Mesajlaş')).toBeInTheDocument();
     // The match is refetched for the new phase.
     expect(getMatchInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the partner's gift note", async () => {
+    renderPage();
+    expect(await screen.findByText('Fıstık alerjim var.')).toBeInTheDocument();
+    expect(screen.getByText('Hediyesinde kaçınman gerekenler')).toBeInTheDocument();
   });
 
   it('keeps the loaded match when a refetch after a phase change fails', async () => {

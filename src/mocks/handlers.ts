@@ -1,6 +1,7 @@
 import { http, HttpResponse, delay, type HttpResponseResolver } from 'msw';
 import type { AppState, AppStatus, ChatMessage, MatchInfoResponse } from '../api/types';
-import type { User } from '../api/types';
+import type { RegisterRequest, User } from '../api/types';
+import { registrationAnswersProblem } from '../pages/auth/registration';
 import {
   ACCESS_TOKEN,
   PHASES,
@@ -68,10 +69,26 @@ export const handlers = [
     return HttpResponse.json(signIn(account.user));
   }),
   http.post('/auth/register', async ({ request }) => {
-    if (getPhase() !== 'REGISTRATION_OPEN') return fail(403, 'REGISTRATION_CLOSED', 'Kayıtlar kapandı');
-    const body = (await request.json()) as Record<string, string>;
+    if (getPhase() !== 'REGISTRATION_OPEN')
+      return fail(400, 'PHASE_NOT_OPEN', 'REGISTRATION_OPEN phase is not open');
+    const body = (await request.json()) as RegisterRequest;
+    // Same questionnaire rules the backend is asked to apply (docs/backend/kayit-sorulari-sozlesmesi.md).
+    const problem = registrationAnswersProblem({
+      interests: body.interests ?? [],
+      answers: body.answers ?? [],
+    });
+    if (problem) {
+      return HttpResponse.json(
+        {
+          error: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+          details: [{ path: ['interests'], message: problem }],
+        },
+        { status: 400 }
+      );
+    }
     if (body.email.toLowerCase() === SEED_EMAIL || accounts.get(body.email)) {
-      return fail(409, 'EMAIL_IN_USE', 'Bu e-posta kullanımda');
+      return fail(409, 'EMAIL_IN_USE', 'This email is already in use.');
     }
     const user: User = {
       id: db.user.id,
@@ -81,8 +98,10 @@ export const handlers = [
         firstName: body.firstName,
         lastName: body.lastName,
         gender: body.gender as never,
-        department: body.department as never,
-        matchSignature: body.matchSignature,
+        department: body.department,
+        interests: body.interests,
+        answers: body.answers,
+        giftAvoidance: body.giftAvoidance ?? null,
       },
     };
     accounts.save(body.password, user);
@@ -165,7 +184,8 @@ export const handlers = [
         matchedParticipant: {
           firstName: 'A***',
           lastName: 'Y***',
-          matchSignature: 'ABCFG214312341300000',
+          interests: ['film-sinema', 'kahve-kulturu', 'tiyatro', 'kedi'],
+          giftAvoidance: 'Fıstık alerjim var, kokulu mum da istemem.',
           campus: 'AYAZAGA',
         },
         blend: 0.82,

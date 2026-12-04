@@ -142,3 +142,31 @@
   font-size: 2rem;
   vertical-align: super;
 }
+
+/* Partner's question 12: what the gift should avoid */
+.match-profile-avoid {
+  @apply font-label rounded-lg;
+  width: 100%;
+  max-width: 20rem;
+  margin-top: 1.25rem;
+  padding: 0.85rem 1rem;
+  background-color: rgba(195, 64, 68, 0.18);
+  border: 2px dashed #c34044;
+  text-align: center;
+}
+
+.match-profile-avoid__title {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #e4bf9a;
+}
+
+.match-profile-avoid__text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: #f5e2cf;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

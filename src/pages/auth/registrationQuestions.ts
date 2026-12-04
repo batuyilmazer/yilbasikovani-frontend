@@ -1,67 +1,172 @@
-// Registration questionnaire. The answers are encoded into matchSignature
-// (see registration.ts), so the order of options and the option codes must stay
-// in sync with the backend's matching algorithm.
+// Registration questionnaire (docs: 1-kayit-sorulari.pdf). The answers are sent as
+// `interests`, `answers` and `giftAvoidance` (see registration.ts); hobby keys and the
+// order of options must stay in sync with the backend's matching algorithm.
 
 import type { QuestionOption } from './steps/QuestionStep';
 
-/** Hobbies: the user picks exactly this many. */
-export const MULTI_SELECT_COUNT = 5;
+/** Hobbies: the user picks at least MIN and at most MAX. */
+export const HOBBY_MIN = 3;
+export const HOBBY_MAX = 7;
 
-// 50 options with label -> value mapping
-export const MULTI_SELECT_OPTIONS: { label: string; value: string }[] = [
-  { label: 'Edebiyat & Kitap', value: 'A' },
-  { label: 'Fantastik/Sci-Fi', value: 'B' },
-  { label: 'Sanat & Tasarım', value: 'C' },
-  { label: 'Film & Dizi & Sinema', value: 'D' },
-  { label: 'Dizi & Streaming', value: 'E' },
-  { label: 'Video Oyunları', value: 'F' },
-  { label: 'Rock/Metal Müzik', value: 'G' },
-  { label: 'Yazılım & Kodlama', value: 'H' },
-  { label: 'Dağcılık', value: 'I' },
-  { label: 'Kahve Kültürü', value: 'J' },
-  { label: 'Mutfak & Yemek Yapmak', value: 'K' },
-  { label: 'Alternatif Müzik', value: 'L' },
-  { label: 'Klasik Müzik & Caz', value: 'M' },
-  { label: 'Spor & Fitness', value: 'N' },
-  { label: 'Doğa Yürüyüşü', value: 'O' },
-  { label: 'Fotoğrafçılık', value: 'P' },
-  { label: 'Finans & Yatırım', value: 'Q' },
-  { label: 'Gönüllülük Faaliyetleri', value: 'R' },
-  { label: 'Yoga & Meditasyon', value: 'S' },
-  { label: 'Bisiklete Binmek', value: 'T' },
-  { label: 'Satranç & Strateji Oyunları', value: 'U' },
-  { label: 'Kış Sporları', value: 'V' },
-  { label: 'Tiyatro', value: 'W' },
-  { label: 'Masa Oyunları', value: 'X' },
-  { label: 'Eskrim', value: 'Y' },
-  { label: 'Tarih & Politika', value: 'Z' },
-  { label: 'Enstrüman Çalmak', value: 'a' },
-  { label: 'Astroloji', value: 'b' },
-  { label: 'Örgü / El Sanatları', value: 'c' },
-  { label: 'Kampçılık', value: 'd' },
-  { label: 'Bahçe İşleri & Bitki Bakımı', value: 'e' },
-  { label: 'Formula 1', value: 'f' },
-  { label: 'Dans', value: 'g' },
-  { label: 'Astronomi ve Uzay', value: 'h' },
-  { label: 'Koleksiyonculuk', value: 'i' },
-  { label: 'Resim Yapmak', value: 'j' },
-  { label: 'Dijital Çizim / İllüstrasyon', value: 'k' },
-  { label: 'Futbol', value: 'l' },
-  { label: 'Borsa & Kripto', value: 'm' },
-  { label: 'Dövüş sanatları', value: 'n' },
-  { label: 'E-Spor', value: 'o' },
-  { label: 'Evcil Hayvanlar', value: 'p' },
-  { label: 'Koşulara katılmak', value: 'q' },
-  { label: 'Gurme Gezileri', value: 'r' },
-  { label: 'Moda Tasarımı', value: 's' },
-  { label: 'Basketbol', value: 't' },
-  { label: 'Çizgi Roman', value: 'u' },
-  { label: 'Yazı yazmak', value: 'v' },
-  { label: 'Tenis / Raket Sporları', value: 'w' },
-  { label: 'Komedi', value: 'x' },
+export interface Hobby {
+  /** Stable key sent to the backend. Never rename one: matching and statistics use it. */
+  key: string;
+  label: string;
+}
+
+export interface HobbyCategory {
+  key: string;
+  label: string;
+  hobbies: Hobby[];
+}
+
+/** 80 hobbies in 9 categories, shown as category tabs in this order. */
+export const HOBBY_CATEGORIES: HobbyCategory[] = [
+  {
+    key: 'kultur-medya',
+    label: 'Kültür & Medya',
+    hobbies: [
+      { key: 'film-sinema', label: 'Film & Sinema' },
+      { key: 'dizi-streaming', label: 'Dizi & Streaming' },
+      { key: 'edebiyat-kitap', label: 'Edebiyat & Kitap' },
+      { key: 'anime-manga', label: 'Anime & Manga' },
+      { key: 'fantastik-bilimkurgu', label: 'Fantastik / Bilimkurgu' },
+      { key: 'polisiye-gerilim', label: 'Polisiye & Gerilim' },
+      { key: 'cizgi-roman', label: 'Çizgi Roman' },
+      { key: 'standup-komedi', label: 'Stand-up & Komedi' },
+      { key: 'tiyatro', label: 'Tiyatro' },
+      { key: 'muze-sergi', label: 'Müze & Sergi' },
+      { key: 'podcast', label: 'Podcast' },
+      { key: 'tarih', label: 'Tarih' },
+      { key: 'psikoloji', label: 'Psikoloji' },
+      { key: 'felsefe', label: 'Felsefe' },
+      { key: 'dil-ogrenmek', label: 'Dil Öğrenmek' },
+      { key: 'yazi-yazmak', label: 'Yazı Yazmak / Blog / Günlük' },
+      { key: 'siir', label: 'Şiir' },
+    ],
+  },
+  {
+    key: 'muzik',
+    label: 'Müzik',
+    hobbies: [
+      { key: 'konser-festival', label: 'Konser & Festival' },
+      { key: 'enstruman-calmak', label: 'Enstrüman Çalmak' },
+      { key: 'rock-metal', label: 'Rock / Metal' },
+      { key: 'rap-hiphop', label: 'Rap / Hip-Hop' },
+      { key: 'turkce-pop', label: 'Türkçe Pop' },
+      { key: 'alternatif-indie', label: 'Alternatif / Indie' },
+      { key: 'elektronik-techno', label: 'Elektronik / Techno' },
+      { key: 'anadolu-rock-thm', label: 'Anadolu Rock & Türk Halk Müziği' },
+      { key: 'klasik-caz', label: 'Klasik Müzik & Caz' },
+      { key: 'kpop', label: 'K-Pop' },
+      { key: 'muzik-produksiyonu-dj', label: 'Müzik Prodüksiyonu / DJ' },
+      { key: 'plak-kaset', label: 'Plak & Kaset' },
+    ],
+  },
+  {
+    key: 'spor',
+    label: 'Spor',
+    hobbies: [
+      { key: 'fitness', label: 'Fitness' },
+      { key: 'futbol', label: 'Futbol' },
+      { key: 'basketbol', label: 'Basketbol' },
+      { key: 'voleybol', label: 'Voleybol' },
+      { key: 'kosu', label: 'Koşu & Yarışlar' },
+      { key: 'yuzme', label: 'Yüzme' },
+      { key: 'bisiklet', label: 'Bisiklet' },
+      { key: 'tenis-raket', label: 'Tenis / Raket Sporları' },
+      { key: 'yoga-pilates', label: 'Yoga & Pilates' },
+      { key: 'dans', label: 'Dans' },
+      { key: 'calisthenics', label: 'Calisthenics' },
+      { key: 'tirmanis', label: 'Tırmanış / Bouldering' },
+      { key: 'dovus-sanatlari', label: 'Dövüş Sanatları / Boks' },
+      { key: 'kis-sporlari', label: 'Kış Sporları' },
+      { key: 'yelken-kurek', label: 'Yelken & Kürek' },
+      { key: 'kaykay-paten', label: 'Kaykay / Paten' },
+      { key: 'eskrim', label: 'Eskrim' },
+      { key: 'formula1-motor', label: 'Formula 1 & Motor Sporları' },
+    ],
+  },
+  {
+    key: 'oyun-teknoloji',
+    label: 'Oyun & Teknoloji',
+    hobbies: [
+      { key: 'video-oyunlari', label: 'Video Oyunları' },
+      { key: 'yazilim', label: 'Yazılım' },
+      { key: 'espor', label: 'E-Spor' },
+      { key: 'oyun-gelistirme', label: 'Oyun Geliştirme' },
+      { key: 'elektronik-donanim', label: 'Elektronik & Donanım' },
+      { key: 'robotik', label: 'Robotik' },
+    ],
+  },
+  {
+    key: 'sanat-el-isi',
+    label: 'Sanat & El İşi',
+    hobbies: [
+      { key: 'fotografcilik', label: 'Fotoğrafçılık' },
+      { key: 'resim', label: 'Resim Yapmak' },
+      { key: 'dijital-cizim', label: 'Dijital Çizim / İllüstrasyon' },
+      { key: 'tasarim', label: 'Tasarım' },
+      { key: 'video-montaj', label: 'Video Çekimi & Montaj' },
+      { key: 'moda-stil', label: 'Moda & Stil' },
+      { key: 'lego-maket', label: 'Lego & Maket' },
+      { key: 'orgu-el-sanatlari', label: 'Örgü & El Sanatları' },
+    ],
+  },
+  {
+    key: 'doga-gezi',
+    label: 'Doğa & Gezi',
+    hobbies: [
+      { key: 'seyahat', label: 'Seyahat & Gezi' },
+      { key: 'doga-yuruyusu', label: 'Doğa Yürüyüşü & Dağcılık' },
+      { key: 'kamp', label: 'Kamp' },
+      { key: 'kedi', label: 'Kedi Bakmak' },
+      { key: 'kopek', label: 'Köpek Bakmak' },
+      { key: 'bitki-bakimi', label: 'Bitki Bakımı' },
+      { key: 'astronomi', label: 'Astronomi & Uzay' },
+    ],
+  },
+  {
+    key: 'masa-zeka',
+    label: 'Masa & Zekâ Oyunları',
+    hobbies: [
+      { key: 'masa-oyunlari', label: 'Masa Oyunları' },
+      { key: 'satranc-strateji', label: 'Satranç & Strateji' },
+      { key: 'frp-dnd', label: 'FRP / D&D' },
+      { key: 'kart-oyunlari', label: 'Kart Oyunları (TCG)' },
+    ],
+  },
+  {
+    key: 'yeme-icme',
+    label: 'Yeme-İçme',
+    hobbies: [
+      { key: 'kahve-kulturu', label: 'Kahve Kültürü' },
+      { key: 'yemek-tatli', label: 'Yemek / Tatlı Yapmak' },
+    ],
+  },
+  {
+    key: 'diger',
+    label: 'Diğer',
+    hobbies: [
+      { key: 'gonulluluk', label: 'Gönüllülük' },
+      { key: 'girisimcilik', label: 'Girişimcilik' },
+      { key: 'finans-yatirim', label: 'Finans & Yatırım' },
+      { key: 'meditasyon', label: 'Meditasyon' },
+      { key: 'astroloji-tarot', label: 'Astroloji & Tarot' },
+      { key: 'koleksiyonculuk', label: 'Koleksiyonculuk' },
+    ],
+  },
 ];
 
-// 10 single-choice questions (questions 2-11)
+/** All hobbies in display order. */
+export const HOBBIES: Hobby[] = HOBBY_CATEGORIES.flatMap((category) => category.hobbies);
+
+const HOBBY_LABELS = new Map(HOBBIES.map((hobby) => [hobby.key, hobby.label]));
+
+/** Label of a hobby key, or the key itself for one this version does not know. */
+export const hobbyLabel = (key: string): string => HOBBY_LABELS.get(key) ?? key;
+
+// 10 single-choice questions (questions 2-11). The answer is the 1-based option number.
 // Options can be:
 // - A string: ['Option 1', 'Option 2'] (text only)
 // - An object: [{ text: 'Option 1', image: '/images/option1.jpg' }] (text + image)
@@ -70,7 +175,7 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   {
     id: 2,
     text: 'Akşam arkadaşlarınla dışarı çıkıyorsun. Nereye gidersiniz?',
-    options: ['Kadıköy', 'Üsküdar', 'Taksim/Cihangir', 'Maçka/Nişantaşı'],
+    options: ['Kadıköy', 'Üsküdar', 'Taksim', 'Beşiktaş', 'Maçka/Nişantaşı'],
   },
   {
     id: 3,
@@ -90,7 +195,7 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   {
     id: 6,
     text: 'Okuldasın ve açsın.',
-    options: ['Med Makarna', 'Küçük Ev Izgara Köfte', 'Big Slice Pizza', 'Med Börek', 'Yemekhane'],
+    options: ['Med Makarna', 'Küçük Ev Izgara Köfte', 'Big Slice Pizza', 'Bestra Salata', 'Yemekhane'],
   },
   {
     id: 7,
@@ -99,15 +204,10 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   },
   {
     id: 8,
-    text: 'Favori fatih terimin?',
-    options: [
-      { image: '/images/fatihTerim/1.webp' },
-      { image: '/images/fatihTerim/2.webp' },
-      { image: '/images/fatihTerim/3.webp' },
-      { image: '/images/fatihTerim/4.webp' },
-      { image: '/images/fatihTerim/5.webp' },
-      { image: '/images/fatihTerim/6.webp' },
-    ],
+    text: 'Hangi hamam böceği viral videosusun?',
+    // TODO: stills from the six viral videos go in /public/images/hamamBocegi/1-6.webp;
+    // then use { image: '/images/hamamBocegi/1.webp' } like the other image questions.
+    options: ['Video 1', 'Video 2', 'Video 3', 'Video 4', 'Video 5', 'Video 6'],
   },
   {
     id: 9,
@@ -117,11 +217,19 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   {
     id: 10,
     text: 'Ayazağada iki saat boşluğun var. Nerede takılırsın?',
-    options: ['MED', 'Kovan', 'SAL', 'Fanfan', 'Big Slice', 'Küçük Ev'],
+    options: ['MED', 'Kovan', 'Mekansal', 'Fanfan', 'Gölet'],
   },
   {
     id: 11,
     text: "Med'deki Eslab kapanıyor. Yerine hangisi açılsın?",
-    options: ["McDonald's", 'Harman', 'Bol Soslu Hatay Dürümcü', 'Ocakbaşı', 'Sushico'],
+    options: ["McDonald's", 'Kahve Dünyası', 'Bol Soslu Hatay Dürümcü', 'Ocakbaşı', 'Sushico'],
   },
 ];
+
+/** Question 12: optional free text, shown only to the person buying the gift (not used for matching). */
+export const GIFT_AVOIDANCE_QUESTION = {
+  id: 12,
+  text: 'Hediyende kaçınılması gereken bir şey var mı?',
+  hint: 'Örn. alerji, yemediğin yiyecekler, kokulu ürün istememek. Eşleşmede kullanılmaz; sadece sana hediye alacak kişiye gösterilir.',
+  maxLength: 300,
+};
