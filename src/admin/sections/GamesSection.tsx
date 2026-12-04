@@ -1,0 +1,339 @@
+import { useState } from 'react';
+import { adminFetch } from '../adminApi';
+import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
+import { GAME_STATUS_NAMES } from '../labels';
+import { Badge, BoolSelect, EnumSelect, Feedback, ListState, Pager, Section, TextField } from '../ui';
+import type {
+  AdminDrawChainGame,
+  AdminWordRaceGame,
+  GameStatus,
+  GameTopic,
+  Paged,
+  TopicWord,
+} from '../types';
+
+/** Words are sent as text: one per line or comma separated (the backend splits and normalizes). */
+const WORDS_HINT = 'Her satıra bir kelime ya da virgülle ayır.';
+
+function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => void }) {
+  const [text, setText] = useState('');
+  const action = useAction();
+  const words = usePaged(
+    (page) =>
+      adminFetch<Paged<TopicWord>>(`/games/topics/${topic.id}/words`, { query: { page, pageSize: 100 } }),
+    topic.id
+  );
+
+  const change = async (method: 'POST' | 'DELETE') => {
+    const result = await action.run(
+      () =>
+        adminFetch<{ result: { added?: number; skipped?: number; removed?: number } }>(
+          `/games/topics/${topic.id}/words`,
+          {
+            method,
+            body: { text },
+          }
+        ),
+      ({ result }) =>
+        method === 'POST'
+          ? `${result.added ?? 0} kelime eklendi${result.skipped ? `, ${result.skipped} zaten vardı` : ''}.`
+          : `${result.removed ?? 0} kelime silindi.`
+    );
+    if (result) {
+      setText('');
+      words.reload();
+      onChanged();
+    }
+  };
+
+  return (
+    <div className="admin-detail">
+      <h3 className="admin-subtitle">
+        {topic.name} · {topic.wordCount} kelime
+      </h3>
+      <label className="admin-field">
+        <span>Kelimeler ({WORDS_HINT})</span>
+        <textarea
+          className="admin-textarea"
+          rows={4}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+      <div className="admin-actions">
+        <button
+          type="button"
+          className="admin-button admin-button--primary"
+          disabled={action.busy || !text.trim()}
+          onClick={() => void change('POST')}
+        >
+          Ekle
+        </button>
+        <button
+          type="button"
+          className="admin-button admin-button--danger"
+          disabled={action.busy || !text.trim()}
+          onClick={() => void change('DELETE')}
+        >
+          Sil
+        </button>
+      </div>
+      <Feedback error={action.error} notice={action.notice} />
+      <ListState loading={words.loading} error={words.error} empty={!words.items.length} />
+      <p className="admin-words">
+        {words.items.map((word) => (
+          <span key={word.normalized} title={word.normalized}>
+            {word.word}
+          </span>
+        ))}
+      </p>
+      <Pager pagination={words.pagination} page={words.page} onPage={words.setPage} />
+    </div>
+  );
+}
+
+function TopicRow({
+  topic,
+  selected,
+  onSelect,
+  onSaved,
+}: {
+  topic: GameTopic;
+  selected: boolean;
+  onSelect: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(topic.name);
+  const [editing, setEditing] = useState(false);
+  const action = useAction();
+  const patch = async (body: { name?: string; isActive?: boolean }) => {
+    const result = await action.run(() => adminFetch(`/games/topics/${topic.id}`, { method: 'PATCH', body }));
+    if (result) {
+      setEditing(false);
+      onSaved();
+    }
+  };
+  return (
+    <tr className={selected ? 'is-selected' : ''}>
+      <td>
+        {editing ? (
+          <form
+            className="admin-inline-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void patch({ name: name.trim() });
+            }}
+          >
+            <input
+              aria-label="Konu adı"
+              value={name}
+              maxLength={80}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="admin-button admin-button--primary"
+              disabled={action.busy || !name.trim()}
+            >
+              Kaydet
+            </button>
+          </form>
+        ) : (
+          <button type="button" className="admin-link" onClick={onSelect}>
+            {topic.name}
+          </button>
+        )}
+        <Feedback error={action.error} />
+      </td>
+      <td>{topic.wordCount}</td>
+      <td>
+        <Badge tone={topic.isActive ? 'good' : 'neutral'}>{topic.isActive ? 'Aktif' : 'Pasif'}</Badge>
+      </td>
+      <td className="admin-nowrap">
+        <button type="button" className="admin-button" onClick={() => setEditing((v) => !v)}>
+          {editing ? 'Vazgeç' : 'Adı değiştir'}
+        </button>
+        <button
+          type="button"
+          className="admin-button"
+          disabled={action.busy}
+          onClick={() => void patch({ isActive: !topic.isActive })}
+        >
+          {topic.isActive ? 'Pasifleştir' : 'Aktifleştir'}
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function Topics() {
+  const [isActive, setIsActive] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [words, setWords] = useState('');
+  const create = useAction();
+  const list = usePaged(
+    (page) =>
+      adminFetch<Paged<GameTopic>>('/games/topics', { query: { isActive, page, pageSize: PAGE_SIZE } }),
+    isActive
+  );
+  const current = list.items.find((topic) => topic.id === selected);
+
+  const add = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const result = await create.run(
+      () =>
+        adminFetch<{ topic: GameTopic; added: number }>('/games/topics', {
+          method: 'POST',
+          body: { name: name.trim(), text: words },
+        }),
+      (r) => `"${r.topic.name}" eklendi (${r.added} kelime).`
+    );
+    if (result) {
+      setName('');
+      setWords('');
+      list.reload();
+    }
+  };
+
+  return (
+    <Section title="Kelime yarışı konuları">
+      <form className="admin-form" onSubmit={(event) => void add(event)}>
+        <div className="admin-row">
+          <TextField label="Yeni konu" value={name} maxLength={80} onChange={setName} />
+        </div>
+        <label className="admin-field">
+          <span>İlk kelimeler (isteğe bağlı; {WORDS_HINT})</span>
+          <textarea
+            className="admin-textarea"
+            rows={3}
+            value={words}
+            onChange={(event) => setWords(event.target.value)}
+          />
+        </label>
+        <div>
+          <button
+            type="submit"
+            className="admin-button admin-button--primary"
+            disabled={create.busy || !name.trim()}
+          >
+            Konu ekle
+          </button>
+        </div>
+        <Feedback error={create.error} notice={create.notice} />
+      </form>
+      <div className="admin-filters">
+        <BoolSelect label="Durum" value={isActive} onChange={setIsActive} yes="Aktif" no="Pasif" />
+      </div>
+      <div className="admin-split">
+        <div>
+          <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+          {list.items.length > 0 && (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Konu</th>
+                  <th>Kelime</th>
+                  <th>Durum</th>
+                  <th aria-label="İşlemler" />
+                </tr>
+              </thead>
+              <tbody>
+                {list.items.map((topic) => (
+                  <TopicRow
+                    key={`${topic.id}-${topic.name}-${topic.isActive}`}
+                    topic={topic}
+                    selected={topic.id === selected}
+                    onSelect={() => setSelected(topic.id)}
+                    onSaved={list.reload}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+        </div>
+        {current && <TopicWords key={current.id} topic={current} onChanged={list.reload} />}
+      </div>
+    </Section>
+  );
+}
+
+function GameDetail({ path }: { path: string }) {
+  const { data, loading, error } = useLoad(() => adminFetch<{ game: unknown }>(path), path);
+  if (loading && !data) return <p className="admin-muted">Yükleniyor...</p>;
+  if (error) return <p className="admin-error">{error}</p>;
+  return data ? (
+    <div className="admin-detail">
+      <pre className="admin-pre admin-mono">{JSON.stringify(data.game, null, 2)}</pre>
+    </div>
+  ) : null;
+}
+
+/** Word race or draw chain records: `GET /admin/games/{kind}` (filters) and `GET /admin/games/{kind}/:id`. */
+function GameRecords({ kind }: { kind: 'word-race' | 'draw-chain' }) {
+  const [userId, setUserId] = useState('');
+  const [status, setStatus] = useState<GameStatus | ''>('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const list = usePaged(
+    (page) =>
+      adminFetch<Paged<AdminWordRaceGame | AdminDrawChainGame>>(`/games/${kind}`, {
+        query: { userId: userId.trim() || undefined, status, page, pageSize: PAGE_SIZE },
+      }),
+    `${kind}|${userId.trim()}|${status}`
+  );
+  return (
+    <Section title={kind === 'word-race' ? 'Kelime yarışı oyunları' : 'Çizim zinciri oyunları'}>
+      <div className="admin-filters">
+        <TextField label="Oyuncu (kullanıcı id)" value={userId} onChange={setUserId} />
+        <EnumSelect label="Durum" value={status} options={GAME_STATUS_NAMES} onChange={setStatus} />
+      </div>
+      <div className="admin-split">
+        <div>
+          <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+          {list.items.length > 0 && (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Oyun</th>
+                  <th>Durum</th>
+                  <th>Başlangıç</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.items.map((game) => (
+                  <tr key={game.id} className={selected === game.id ? 'is-selected' : ''}>
+                    <td>
+                      <button type="button" className="admin-link" onClick={() => setSelected(game.id)}>
+                        {'topicName' in game
+                          ? `${game.topicName} · ${game.mode === 'MATCH' ? 'match' : 'yabancı'} · ${game._count?.moves ?? 0} hamle`
+                          : `Oda ${game.roomCode} · ${game.players.length} oyuncu`}
+                      </button>
+                    </td>
+                    <td>
+                      {GAME_STATUS_NAMES[game.status] ?? game.status}
+                      {'endReason' in game && game.endReason ? ` (${game.endReason})` : ''}
+                    </td>
+                    <td>{formatDateTime(game.startedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+        </div>
+        {selected && <GameDetail key={selected} path={`/games/${kind}/${selected}`} />}
+      </div>
+    </Section>
+  );
+}
+
+export function GamesSection() {
+  return (
+    <>
+      <Topics />
+      <GameRecords kind="word-race" />
+      <GameRecords kind="draw-chain" />
+    </>
+  );
+}

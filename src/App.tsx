@@ -23,6 +23,7 @@ const DiscoveryQuestions = lazy(() => import('./pages/DiscoveryQuestions'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WordRace = lazy(() => import('./games/wordRace/WordRacePage'));
 const Announcements = lazy(() => import('./announcements/AnnouncementsPage'));
+const Admin = lazy(() => import('./admin/AdminPage'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
 const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
@@ -149,6 +150,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <Announcements />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/:section?"
+            element={
+              <ProtectedRoute>
+                <Admin />
               </ProtectedRoute>
             }
           />

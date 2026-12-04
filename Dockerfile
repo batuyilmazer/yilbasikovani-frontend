@@ -11,6 +11,9 @@ COPY . .
 # Environment variable'ı build arg olarak al
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+# Admin paneli butonunu görecek hesaplar (virgülle ayrılmış e-postalar)
+ARG VITE_ADMIN_EMAILS
+ENV VITE_ADMIN_EMAILS=$VITE_ADMIN_EMAILS
 
 RUN npm run build
 

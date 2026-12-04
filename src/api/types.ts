@@ -174,6 +174,8 @@ export interface User {
   participant: Participant | null;
   /** Name shown in games played with strangers; null until chosen (or reset by an admin). */
   nickname?: string | null;
+  /** Organizer account: sees the admin panel button. Not sent by the backend yet (see src/admin/access.ts). */
+  isAdmin?: boolean;
 }
 
 export interface Session {

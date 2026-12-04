@@ -96,6 +96,8 @@ export const db: {
     id: 'user-me',
     email: SEED_EMAIL,
     emailVerified: true,
+    // The seed account is an organizer, so the admin panel button shows (sign in: src/mocks/admin.ts).
+    isAdmin: true,
     participant: {
       firstName: 'Test',
       lastName: 'Kullanıcı',

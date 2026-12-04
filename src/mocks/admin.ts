@@ -1,0 +1,1060 @@
+/**
+ * Mock of the backend's admin API (`/admin/*`) for `npm run dev:mock`.
+ * Sign in with ADMIN_EMAIL / ADMIN_PASSWORD below. Data is generated and lives in memory;
+ * the phase is shared with the user-facing mock (changing it here changes the app).
+ */
+import { http, HttpResponse, type HttpResponseResolver } from 'msw';
+import { DEPARTMENT_LABELS, type AppState, type Department, type Gender } from '../api/types';
+import { PHASES, db, getPhase, setPhase } from './state';
+import { announcements, contentReports, type Audience, type MockAnnouncement } from './content';
+import { wordRaceHistory } from './wordRace';
+
+export const ADMIN_EMAIL = 'admin@itu.edu.tr';
+export const ADMIN_PASSWORD = 'admin123';
+const ADMIN_TOKEN = 'mock-admin-token';
+
+const fail = (status: number, error: string, message = error) =>
+  HttpResponse.json({ error, message }, { status });
+
+const admin =
+  (resolver: HttpResponseResolver): HttpResponseResolver =>
+  (info) => {
+    const header = info.request.headers.get('Authorization');
+    if (!header) return fail(401, 'UNAUTHORIZED', 'No token provided.');
+    if (header !== `Bearer ${ADMIN_TOKEN}`) return fail(403, 'FORBIDDEN', 'Admin access required');
+    return resolver(info);
+  };
+
+const HOUR = 60 * 60 * 1000;
+const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
+const now = () => new Date().toISOString();
+
+function paged<T>(request: Request, all: T[]) {
+  const params = new URL(request.url).searchParams;
+  const page = Math.max(1, Number(params.get('page') ?? 1));
+  const pageSize = Math.min(200, Math.max(1, Number(params.get('pageSize') ?? 50)));
+  return HttpResponse.json({
+    items: all.slice((page - 1) * pageSize, page * pageSize),
+    pagination: { page, pageSize, total: all.length },
+  });
+}
+
+const params = (request: Request) => new URL(request.url).searchParams;
+const bool = (value: string | null) => (value === null || value === '' ? undefined : value === 'true');
+const includes = (text: string | null | undefined, needle: string | null) =>
+  !needle || (text ?? '').toLocaleLowerCase('tr').includes(needle.toLocaleLowerCase('tr'));
+
+// --- audit log ---
+interface Audit {
+  id: string;
+  adminEmail: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  details: unknown;
+  createdAt: string;
+}
+const audit: Audit[] = [];
+let auditId = 1;
+const record = (
+  action: string,
+  targetType: string | null,
+  targetId: string | null,
+  details: unknown = null
+) =>
+  audit.unshift({
+    id: `audit-${auditId++}`,
+    adminEmail: ADMIN_EMAIL,
+    action,
+    targetType,
+    targetId,
+    details,
+    createdAt: now(),
+  });
+
+// --- users ---
+const FIRST = [
+  'Ayşe',
+  'Mehmet',
+  'Zeynep',
+  'Can',
+  'Elif',
+  'Burak',
+  'Deniz',
+  'Ece',
+  'Emre',
+  'Selin',
+  'Kerem',
+  'Defne',
+  'Mert',
+  'İpek',
+  'Arda',
+];
+const LAST = ['Yılmaz', 'Kaya', 'Demir', 'Şahin', 'Çelik', 'Öztürk', 'Aydın', 'Arslan', 'Doğan', 'Koç'];
+const DEPARTMENTS = Object.keys(DEPARTMENT_LABELS) as Department[];
+const GENDERS: Gender[] = ['FEMALE', 'MALE', 'OTHER'];
+const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
+
+interface MockUser {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+  isSuspended: boolean;
+  failedLoginCount: number;
+  lockUntil: string | null;
+  lastLoginAt: string | null;
+  nickname: string | null;
+  suspendedAt: string | null;
+  suspendReason: string | null;
+  createdAt: string;
+  participant: {
+    firstName: string;
+    lastName: string;
+    gender: Gender;
+    department: Department;
+    matchSignature: string | null;
+    createdAt: string;
+  } | null;
+}
+
+const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
+  const firstName = FIRST[i % FIRST.length];
+  const lastName = LAST[(i * 7) % LAST.length];
+  const id = i === 0 ? db.user.id : i === 1 ? db.partnerId : `user-${i + 1}`;
+  return {
+    id,
+    email:
+      i === 0
+        ? db.user.email
+        : `${firstName}.${lastName}${i}`.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ASCII[c] ?? c) +
+          '@itu.edu.tr',
+    emailVerified: i % 9 !== 5,
+    isSuspended: i === 13,
+    failedLoginCount: i === 17 ? 5 : 0,
+    lockUntil: i === 17 ? new Date(Date.now() + 10 * 60_000).toISOString() : null,
+    lastLoginAt: ago(i * 3),
+    nickname: i % 4 === 0 ? `oyuncu${i}` : null,
+    suspendedAt: i === 13 ? ago(20) : null,
+    suspendReason: i === 13 ? 'Sohbette hakaret' : null,
+    createdAt: ago(400 - i * 5),
+    participant:
+      i % 11 === 10
+        ? null
+        : {
+            firstName: i === 0 ? 'Test' : firstName,
+            lastName: i === 0 ? 'Kullanıcı' : lastName,
+            gender: GENDERS[i % 3],
+            department: DEPARTMENTS[(i * 5) % DEPARTMENTS.length],
+            matchSignature: String(1000000000 + i * 7919).slice(0, 10),
+            createdAt: ago(390 - i * 5),
+          },
+  };
+});
+const userById = (id: string) => users.find((user) => user.id === id);
+const eligible = (user: MockUser) => !!user.participant && user.emailVerified && !user.isSuspended;
+const side = (id: string) => {
+  const user = userById(id)!;
+  return {
+    userId: id,
+    firstName: user.participant!.firstName,
+    lastName: user.participant!.lastName,
+    matchSignature: user.participant!.matchSignature,
+    user: { email: user.email },
+  };
+};
+
+// --- matches (the first 24 eligible users pair up) ---
+interface MockMatch {
+  id: string;
+  participantAId: string;
+  participantBId: string;
+  createdAt: string;
+}
+let matchId = 1;
+const matches: MockMatch[] = [];
+{
+  const pool = users.filter(eligible).slice(0, 24);
+  for (let i = 0; i + 1 < pool.length; i += 2)
+    matches.push({
+      id: `match-${matchId++}`,
+      participantAId: pool[i].id,
+      participantBId: pool[i + 1].id,
+      createdAt: ago(100),
+    });
+}
+const isMatched = (id: string) => matches.some((m) => m.participantAId === id || m.participantBId === id);
+const blendOf = (m: MockMatch) =>
+  ((m.participantAId.length * 13 + m.participantBId.length * 7 + Number(m.id.split('-')[1]) * 17) % 60) /
+    100 +
+  0.35;
+const messagesOf = (m: MockMatch) =>
+  Array.from({ length: (Number(m.id.split('-')[1]) * 3) % 7 }, (_, i) => ({
+    id: `${m.id}-msg-${i}`,
+    matchId: m.id,
+    senderId: i % 2 ? m.participantBId : m.participantAId,
+    content: [
+      'Selam! 🎄',
+      'Merhaba, hediyen yolda 🎁',
+      'Çok merak ettim',
+      'Kahve sever misin?',
+      'Bayılırım ☕',
+      'Harika!',
+    ][i % 6],
+    createdAt: ago(48 - i),
+  }));
+const presentMatch = (m: MockMatch) => ({
+  ...m,
+  participantA: side(m.participantAId),
+  participantB: side(m.participantBId),
+  _count: { messages: messagesOf(m).length, reports: matchReports.filter((r) => r.matchId === m.id).length },
+});
+
+// --- match reports ---
+type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+const matchReports = matches.slice(0, 2).map((m, i) => ({
+  id: `mrep-${i + 1}`,
+  matchId: m.id,
+  reporterId: m.participantAId,
+  scope: i ? 'QUESTIONS' : 'CHAT',
+  description: i ? 'Sorulara anlamsız cevaplar verilmiş.' : 'Sohbette rahatsız edici mesajlar attı.',
+  status: 'OPEN',
+  adminNote: null as string | null,
+  resolvedAt: null as string | null,
+  createdAt: ago(6 + i),
+}));
+
+// --- features ---
+const features = [
+  { key: 'push', description: 'Web push bildirimleri', enabled: true, config: null, updatedAt: ago(200) },
+  {
+    key: 'announcements',
+    description: 'Uygulama içi duyurular',
+    enabled: true,
+    config: null,
+    updatedAt: ago(200),
+  },
+  {
+    key: 'place',
+    description: 'İTÜPlace (kullanılmıyor)',
+    enabled: false,
+    config: null,
+    updatedAt: ago(300),
+  },
+  {
+    key: 'game.wordRace',
+    description: 'Kelime yarışı',
+    enabled: true,
+    config: { turnSeconds: 7 },
+    updatedAt: ago(50),
+  },
+  { key: 'game.drawChain', description: 'Çizim zinciri', enabled: false, config: null, updatedAt: ago(50) },
+];
+
+// --- settings ---
+const DAY = 24 * HOUR;
+const settings = {
+  registrationDeadline: new Date(Date.now() - 6 * DAY).toISOString(),
+  matchingDate: new Date(Date.now() - 3 * DAY).toISOString(),
+  revealDate: new Date(Date.now() + 10 * DAY).toISOString(),
+  updatedAt: ago(72),
+};
+const presentSettings = () => ({ id: 1, currentState: getPhase(), ...settings });
+
+// --- game topics ---
+interface Topic {
+  id: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  words: string[];
+}
+let topicId = 1;
+const topics: Topic[] = [
+  ['Meyveler', ['elma', 'armut', 'muz', 'kiraz', 'çilek', 'kivi', 'erik', 'incir']],
+  ['Hayvanlar', ['kedi', 'köpek', 'aslan', 'zürafa', 'penguen', 'kartal']],
+  ['Şehirler', ['istanbul', 'ankara', 'izmir', 'bursa', 'trabzon']],
+].map(([name, words]) => ({
+  id: `topic-${topicId++}`,
+  name: name as string,
+  isActive: true,
+  createdAt: ago(500),
+  words: words as string[],
+}));
+const presentTopic = ({ words, ...topic }: Topic) => ({ ...topic, wordCount: words.length });
+const splitWords = (body: { words?: string[]; text?: string }) =>
+  [...(body.words ?? []), ...(body.text ?? '').split(/[\n,]/)].map((w) => w.trim()).filter(Boolean);
+
+// --- word race games (the signed-in user's history plus a few others) ---
+const otherGames = Array.from({ length: 6 }, (_, i) => ({
+  id: `admin-game-${i + 1}`,
+  mode: i % 2 ? 'RANDOM' : 'MATCH',
+  status: i === 0 ? 'ACTIVE' : 'FINISHED',
+  topicId: 'topic-1',
+  topicName: 'Meyveler',
+  playerAId: users[2 + i].id,
+  playerBId: users[3 + i].id,
+  winnerId: i === 0 ? null : users[2 + i].id,
+  endReason: i === 0 ? null : 'TIMEOUT',
+  startedAt: ago(i * 5 + 1),
+  endedAt: i === 0 ? null : ago(i * 5 + 0.9),
+  _count: { moves: 4 + i },
+}));
+const allWordRaceGames = () => [
+  ...wordRaceHistory.map((g) => ({
+    id: g.id,
+    mode: g.mode,
+    status: 'FINISHED',
+    topicId: 'mock-fruits',
+    topicName: g.topic,
+    playerAId: db.user.id,
+    playerBId: 'partner' in g.opponent ? db.partnerId : 'user-stranger',
+    winnerId: g.result === 'WIN' ? db.user.id : null,
+    endReason: g.endReason,
+    startedAt: g.startedAt,
+    endedAt: g.endedAt,
+    _count: { moves: g.moveCount },
+  })),
+  ...otherGames,
+];
+
+// --- announcements (shared with the user-facing mock) ---
+let announcementId = 100;
+const AUDIENCE_SIZE: Record<Audience, number> = {
+  ALL: 42,
+  VERIFIED: 37,
+  UNVERIFIED: 5,
+  MATCHED: 24,
+  UNMATCHED: 13,
+};
+
+function validateAnnouncement(
+  body: Partial<MockAnnouncement> & { publishAt?: string | null },
+  partial: boolean
+) {
+  if (!partial && (!body.title?.trim() || !body.body?.trim() || !body.audience))
+    return fail(400, 'VALIDATION_ERROR');
+  if (body.title && body.title.length > 150) return fail(400, 'VALIDATION_ERROR');
+  if (body.body && body.body.length > 2000) return fail(400, 'VALIDATION_ERROR');
+  if (body.url && !/^\/(?!\/)\S*$/.test(body.url)) return fail(400, 'VALIDATION_ERROR');
+  if (body.channels && !body.channels.inApp && !body.channels.push && !body.channels.email)
+    return fail(400, 'NO_CHANNEL');
+  if (body.publishAt && Date.parse(body.publishAt) < Date.now()) return fail(400, 'INVALID_PUBLISH_AT');
+  return null;
+}
+
+export const adminHandlers = [
+  http.post('/admin/login', async ({ request }) => {
+    const { email, password } = (await request.json()) as { email?: string; password?: string };
+    if (email?.toLowerCase() !== ADMIN_EMAIL || password !== ADMIN_PASSWORD)
+      return fail(401, 'INVALID_CREDENTIALS', 'Invalid credentials.');
+    return HttpResponse.json({ access: ADMIN_TOKEN });
+  }),
+  http.get(
+    '/admin/me',
+    admin(() => HttpResponse.json({ admin: { email: ADMIN_EMAIL } }))
+  ),
+
+  http.get(
+    '/admin/overview',
+    admin(() =>
+      HttpResponse.json({
+        overview: {
+          phase: getPhase(),
+          users: {
+            total: users.length,
+            verified: users.filter((u) => u.emailVerified).length,
+            unverified: users.filter((u) => !u.emailVerified).length,
+            suspended: users.filter((u) => u.isSuspended).length,
+            locked: users.filter((u) => u.lockUntil && Date.parse(u.lockUntil) > Date.now()).length,
+          },
+          participants: {
+            total: users.filter((u) => u.participant).length,
+            eligible: users.filter(eligible).length,
+          },
+          matches: {
+            total: matches.length,
+            unmatchedEligible: users.filter((u) => eligible(u) && !isMatched(u.id)).length,
+          },
+          reports: { open: matchReports.filter((r) => r.status === 'OPEN').length },
+          messages: { total: matches.reduce((sum, m) => sum + messagesOf(m).length, 0) },
+          mailQueue: { waiting: 0, active: 0, completed: 312, failed: 2, delayed: 0 },
+        },
+      })
+    )
+  ),
+
+  // --- features ---
+  http.get(
+    '/admin/features',
+    admin(({ request }) => paged(request, features))
+  ),
+  http.patch(
+    '/admin/features/:key',
+    admin(async ({ request, params: route }) => {
+      const feature = features.find((f) => f.key === route.key);
+      if (!feature) return fail(404, 'FEATURE_NOT_FOUND');
+      const body = (await request.json()) as { enabled?: boolean; config?: unknown };
+      if (body.enabled === undefined && body.config === undefined) return fail(400, 'VALIDATION_ERROR');
+      Object.assign(feature, body, { updatedAt: now() });
+      record('feature.update', 'feature', feature.key, body);
+      return HttpResponse.json({ feature });
+    })
+  ),
+  http.get(
+    '/admin/audit-log',
+    admin(({ request }) => {
+      const q = params(request);
+      return paged(
+        request,
+        audit.filter(
+          (a) =>
+            (!q.get('action') || a.action === q.get('action')) &&
+            (!q.get('targetType') || a.targetType === q.get('targetType')) &&
+            (!q.get('targetId') || a.targetId === q.get('targetId'))
+        )
+      );
+    })
+  ),
+
+  // --- users ---
+  http.get(
+    '/admin/users',
+    admin(({ request }) => {
+      const q = params(request);
+      const verified = bool(q.get('emailVerified'));
+      const suspended = bool(q.get('isSuspended'));
+      const hasParticipant = bool(q.get('hasParticipant'));
+      return paged(
+        request,
+        users.filter(
+          (u) =>
+            includes(u.email, q.get('email')) &&
+            (verified === undefined || u.emailVerified === verified) &&
+            (suspended === undefined || u.isSuspended === suspended) &&
+            (hasParticipant === undefined || !!u.participant === hasParticipant) &&
+            (!q.get('department') || u.participant?.department === q.get('department')) &&
+            (!q.get('gender') || u.participant?.gender === q.get('gender')) &&
+            includes(u.participant?.firstName, q.get('firstName')) &&
+            includes(u.participant?.lastName, q.get('lastName'))
+        )
+      );
+    })
+  ),
+  http.get(
+    '/admin/users/:id',
+    admin(({ params: route }) => {
+      const user = userById(route.id as string);
+      if (!user) return fail(404, 'USER_NOT_FOUND');
+      const mine = matches.filter((m) => m.participantAId === user.id || m.participantBId === user.id);
+      return HttpResponse.json({
+        user: {
+          ...user,
+          participant: user.participant && {
+            ...user.participant,
+            matchA: mine.filter((m) => m.participantAId === user.id),
+            matchB: mine.filter((m) => m.participantBId === user.id),
+          },
+          refreshTokens: [
+            {
+              deviceId: 'mock-device',
+              userAgent: navigator.userAgent,
+              createdAt: ago(2),
+              expiresAt: ago(-24 * 7),
+            },
+          ],
+        },
+      });
+    })
+  ),
+  ...(
+    [
+      [
+        'suspend',
+        (u: MockUser, body: { reason?: string }) => {
+          if (!body.reason?.trim()) return fail(400, 'VALIDATION_ERROR');
+          if (u.isSuspended) return fail(409, 'ALREADY_SUSPENDED');
+          Object.assign(u, { isSuspended: true, suspendedAt: now(), suspendReason: body.reason.trim() });
+          return null;
+        },
+      ],
+      [
+        'unsuspend',
+        (u: MockUser) => {
+          if (!u.isSuspended) return fail(409, 'NOT_SUSPENDED');
+          Object.assign(u, { isSuspended: false, suspendedAt: null, suspendReason: null });
+          return null;
+        },
+      ],
+      [
+        'unlock',
+        (u: MockUser) => {
+          Object.assign(u, { lockUntil: null, failedLoginCount: 0 });
+          return null;
+        },
+      ],
+      [
+        'verify-email',
+        (u: MockUser) => {
+          if (u.emailVerified) return fail(409, 'EMAIL_ALREADY_VERIFIED');
+          u.emailVerified = true;
+          return null;
+        },
+      ],
+      [
+        'reset-nickname',
+        (u: MockUser, body: { reason?: string }) => {
+          if (!body.reason?.trim()) return fail(400, 'VALIDATION_ERROR');
+          u.nickname = null;
+          if (u.id === db.user.id) db.user = { ...db.user, nickname: null };
+          return null;
+        },
+      ],
+    ] as const
+  ).map(([action, apply]) =>
+    http.post(
+      `/admin/users/:id/${action}`,
+      admin(async ({ request, params: route }) => {
+        const user = userById(route.id as string);
+        if (!user) return fail(404, 'USER_NOT_FOUND');
+        const body = (await request.json().catch(() => ({}))) as { reason?: string };
+        const problem = apply(user, body);
+        if (problem) return problem;
+        record(`user.${action}`, 'user', user.id, body.reason ? { reason: body.reason } : null);
+        return HttpResponse.json({ user });
+      })
+    )
+  ),
+  http.delete(
+    '/admin/users/:id',
+    admin(({ params: route }) => {
+      const index = users.findIndex((u) => u.id === route.id);
+      if (index < 0) return fail(404, 'USER_NOT_FOUND');
+      const [user] = users.splice(index, 1);
+      for (let i = matches.length - 1; i >= 0; i--)
+        if (matches[i].participantAId === user.id || matches[i].participantBId === user.id)
+          matches.splice(i, 1);
+      record('user.delete', 'user', user.id, { email: user.email });
+      return new HttpResponse(null, { status: 204 });
+    })
+  ),
+
+  // --- matches ---
+  http.get(
+    '/admin/matches',
+    admin(({ request }) => {
+      const id = params(request).get('participantId');
+      return paged(
+        request,
+        matches.filter((m) => !id || m.participantAId === id || m.participantBId === id).map(presentMatch)
+      );
+    })
+  ),
+  http.get(
+    '/admin/matches-with-blend',
+    admin(({ request }) =>
+      paged(
+        request,
+        matches
+          .map((m) => ({
+            id: m.id,
+            participantA: side(m.participantAId),
+            participantB: side(m.participantBId),
+            blend: blendOf(m),
+          }))
+          .sort((a, b) => b.blend - a.blend)
+      )
+    )
+  ),
+  http.get(
+    '/admin/matches/:id',
+    admin(({ params: route }) => {
+      const match = matches.find((m) => m.id === route.id);
+      return match ? HttpResponse.json({ match: presentMatch(match) }) : fail(404, 'MATCH_NOT_FOUND');
+    })
+  ),
+  http.get(
+    '/admin/matches/:id/messages',
+    admin(({ request, params: route }) => {
+      const match = matches.find((m) => m.id === route.id);
+      return match ? paged(request, messagesOf(match)) : fail(404, 'MATCH_NOT_FOUND');
+    })
+  ),
+  http.post(
+    '/admin/matches',
+    admin(async ({ request }) => {
+      const { participantAId, participantBId } = (await request.json()) as {
+        participantAId: string;
+        participantBId: string;
+      };
+      if (participantAId === participantBId) return fail(400, 'SAME_PARTICIPANT');
+      const a = userById(participantAId);
+      const b = userById(participantBId);
+      if (!a?.participant || !b?.participant) return fail(404, 'PARTICIPANT_NOT_FOUND');
+      if (!eligible(a) || !eligible(b)) return fail(409, 'NOT_ELIGIBLE');
+      if (isMatched(a.id) || isMatched(b.id)) return fail(409, 'ALREADY_MATCHED');
+      const match = { id: `match-${matchId++}`, participantAId, participantBId, createdAt: now() };
+      matches.push(match);
+      record('match.create', 'match', match.id, { participantAId, participantBId });
+      return HttpResponse.json({ match }, { status: 201 });
+    })
+  ),
+
+  // --- match reports ---
+  http.get(
+    '/admin/reports',
+    admin(({ request }) => {
+      const q = params(request);
+      return paged(
+        request,
+        matchReports
+          .filter(
+            (r) =>
+              (!q.get('status') || r.status === q.get('status')) &&
+              (!q.get('scope') || r.scope === q.get('scope')) &&
+              (!q.get('matchId') || r.matchId === q.get('matchId'))
+          )
+          .map((r) => {
+            const match = matches.find((m) => m.id === r.matchId);
+            return {
+              ...r,
+              reporter: side(r.reporterId),
+              match: match && {
+                id: match.id,
+                participantA: side(match.participantAId),
+                participantB: side(match.participantBId),
+              },
+            };
+          })
+      );
+    })
+  ),
+  http.patch(
+    '/admin/reports/:id',
+    admin(async ({ request, params: route }) => {
+      const report = matchReports.find((r) => r.id === route.id);
+      if (!report) return fail(404, 'REPORT_NOT_FOUND');
+      const body = (await request.json()) as { status?: ReportStatus; adminNote?: string };
+      Object.assign(report, body, body.status && body.status !== 'OPEN' ? { resolvedAt: now() } : {});
+      record('report.update', 'report', report.id, body);
+      return HttpResponse.json({ report });
+    })
+  ),
+
+  // --- matching ---
+  http.get(
+    '/admin/matching/preview',
+    admin(() => {
+      const pool = users.filter((u) => eligible(u) && !isMatched(u.id));
+      return HttpResponse.json({
+        preview: {
+          eligibleCount: pool.length,
+          pairCount: Math.floor(pool.length / 2),
+          solo: pool.length % 2 ? { userId: pool[pool.length - 1].id } : null,
+          nicheCodes: ['3', '7'],
+          blend: pool.length > 1 ? { average: 0.62, min: 0.41, max: 0.88 } : null,
+        },
+      });
+    })
+  ),
+  http.post(
+    '/admin/matching/run',
+    admin(() => {
+      const pool = users.filter((u) => eligible(u) && !isMatched(u.id));
+      let pairCount = 0;
+      for (let i = 0; i + 1 < pool.length; i += 2, pairCount++)
+        matches.push({
+          id: `match-${matchId++}`,
+          participantAId: pool[i].id,
+          participantBId: pool[i + 1].id,
+          createdAt: now(),
+        });
+      const solo = pool.length % 2 ? { userId: pool[pool.length - 1].id } : null;
+      record('matching.run', 'matching', null, { pairCount, soloUserId: solo?.userId ?? null });
+      return HttpResponse.json({ result: { pairCount, solo, notified: pairCount * 2 } });
+    })
+  ),
+  http.get(
+    '/admin/matching/unmatched',
+    admin(({ request }) =>
+      paged(
+        request,
+        users
+          .filter((u) => eligible(u) && !isMatched(u.id))
+          .map((u) => ({
+            userId: u.id,
+            firstName: u.participant!.firstName,
+            lastName: u.participant!.lastName,
+            department: u.participant!.department,
+            matchSignature: u.participant!.matchSignature,
+            user: { email: u.email },
+          }))
+      )
+    )
+  ),
+
+  // --- discovery questions (the same list the app shows) ---
+  http.get(
+    '/admin/questions',
+    admin(({ request }) => {
+      const active = bool(params(request).get('isActive'));
+      return paged(
+        request,
+        db.questions
+          .map((q) => ({
+            ...q,
+            isActive: (q as { isActive?: boolean }).isActive ?? true,
+            _count: { answers: q.id.length * 3 },
+          }))
+          .filter((q) => active === undefined || q.isActive === active)
+      );
+    })
+  ),
+  http.post(
+    '/admin/questions',
+    admin(async ({ request }) => {
+      const { text } = (await request.json()) as { text?: string };
+      if (!text?.trim() || text.length > 255) return fail(400, 'VALIDATION_ERROR');
+      const question = {
+        id: `q${db.questions.length + 1}`,
+        text: text.trim(),
+        type: 'TEXT' as const,
+        createdAt: now(),
+        isActive: true,
+      };
+      db.questions.push(question);
+      record('question.create', 'question', question.id);
+      return HttpResponse.json({ question }, { status: 201 });
+    })
+  ),
+  http.patch(
+    '/admin/questions/:id',
+    admin(async ({ request, params: route }) => {
+      const question = db.questions.find((q) => q.id === route.id);
+      if (!question) return fail(404, 'QUESTION_NOT_FOUND');
+      Object.assign(question, (await request.json()) as object);
+      record('question.update', 'question', question.id);
+      return HttpResponse.json({ question });
+    })
+  ),
+
+  // --- game topics and words ---
+  http.get(
+    '/admin/games/topics',
+    admin(({ request }) => {
+      const active = bool(params(request).get('isActive'));
+      return paged(
+        request,
+        topics.filter((t) => active === undefined || t.isActive === active).map(presentTopic)
+      );
+    })
+  ),
+  http.post(
+    '/admin/games/topics',
+    admin(async ({ request }) => {
+      const body = (await request.json()) as { name?: string; words?: string[]; text?: string };
+      if (!body.name?.trim()) return fail(400, 'VALIDATION_ERROR');
+      if (topics.some((t) => t.name.toLocaleLowerCase('tr') === body.name!.trim().toLocaleLowerCase('tr')))
+        return fail(409, 'TOPIC_EXISTS');
+      const words = [...new Set(splitWords(body))];
+      const topic = {
+        id: `topic-${topicId++}`,
+        name: body.name.trim(),
+        isActive: true,
+        createdAt: now(),
+        words,
+      };
+      topics.push(topic);
+      record('game.topic.create', 'game-topic', topic.id);
+      return HttpResponse.json(
+        { topic: presentTopic(topic), added: words.length, skipped: 0 },
+        { status: 201 }
+      );
+    })
+  ),
+  http.patch(
+    '/admin/games/topics/:id',
+    admin(async ({ request, params: route }) => {
+      const topic = topics.find((t) => t.id === route.id);
+      if (!topic) return fail(404, 'TOPIC_NOT_FOUND');
+      Object.assign(topic, (await request.json()) as object);
+      record('game.topic.update', 'game-topic', topic.id);
+      return HttpResponse.json({ topic: presentTopic(topic) });
+    })
+  ),
+  http.get(
+    '/admin/games/topics/:id/words',
+    admin(({ request, params: route }) => {
+      const topic = topics.find((t) => t.id === route.id);
+      return topic
+        ? paged(
+            request,
+            [...topic.words]
+              .sort((a, b) => a.localeCompare(b, 'tr'))
+              .map((word) => ({ word, normalized: word.toLocaleLowerCase('tr') }))
+          )
+        : fail(404, 'TOPIC_NOT_FOUND');
+    })
+  ),
+  http.post(
+    '/admin/games/topics/:id/words',
+    admin(async ({ request, params: route }) => {
+      const topic = topics.find((t) => t.id === route.id);
+      if (!topic) return fail(404, 'TOPIC_NOT_FOUND');
+      const words = splitWords((await request.json()) as { words?: string[]; text?: string });
+      const fresh = [...new Set(words)].filter((w) => !topic.words.includes(w));
+      topic.words.push(...fresh);
+      record('game.topic.words.add', 'game-topic', topic.id, { added: fresh.length });
+      return HttpResponse.json({ result: { added: fresh.length, skipped: words.length - fresh.length } });
+    })
+  ),
+  http.delete(
+    '/admin/games/topics/:id/words',
+    admin(async ({ request, params: route }) => {
+      const topic = topics.find((t) => t.id === route.id);
+      if (!topic) return fail(404, 'TOPIC_NOT_FOUND');
+      const words = splitWords((await request.json()) as { words?: string[]; text?: string });
+      const before = topic.words.length;
+      topic.words = topic.words.filter((w) => !words.includes(w));
+      record('game.topic.words.remove', 'game-topic', topic.id, { removed: before - topic.words.length });
+      return HttpResponse.json({ result: { removed: before - topic.words.length } });
+    })
+  ),
+
+  // --- game records ---
+  http.get(
+    '/admin/games/word-race',
+    admin(({ request }) => {
+      const q = params(request);
+      return paged(
+        request,
+        allWordRaceGames().filter(
+          (g) =>
+            (!q.get('userId') || g.playerAId === q.get('userId') || g.playerBId === q.get('userId')) &&
+            (!q.get('status') || g.status === q.get('status'))
+        )
+      );
+    })
+  ),
+  http.get(
+    '/admin/games/word-race/:id',
+    admin(({ params: route }) => {
+      const game = allWordRaceGames().find((g) => g.id === route.id);
+      return game ? HttpResponse.json({ game: { ...game, moves: [] } }) : fail(404, 'NOT_FOUND');
+    })
+  ),
+  http.get(
+    '/admin/games/draw-chain',
+    admin(({ request }) => paged(request, []))
+  ),
+  http.get(
+    '/admin/games/draw-chain/:id',
+    admin(() => fail(404, 'NOT_FOUND'))
+  ),
+
+  // --- content reports (shared with POST /reports) ---
+  http.get(
+    '/admin/content-reports',
+    admin(({ request }) => {
+      const q = params(request);
+      return paged(
+        request,
+        contentReports.filter(
+          (r) =>
+            (!q.get('status') || r.status === q.get('status')) &&
+            (!q.get('targetType') || r.targetType === q.get('targetType')) &&
+            (!q.get('targetUserId') || r.targetUserId === q.get('targetUserId'))
+        )
+      );
+    })
+  ),
+  http.patch(
+    '/admin/content-reports/:id',
+    admin(async ({ request, params: route }) => {
+      const report = contentReports.find((r) => r.id === route.id);
+      if (!report) return fail(404, 'REPORT_NOT_FOUND');
+      const body = (await request.json()) as { status?: ReportStatus; adminNote?: string };
+      Object.assign(report, body, body.status && body.status !== 'OPEN' ? { resolvedAt: now() } : {});
+      record('content-report.update', 'content-report', report.id, body);
+      return HttpResponse.json({ report });
+    })
+  ),
+
+  // --- announcements ---
+  http.post(
+    '/admin/announcements',
+    admin(async ({ request }) => {
+      const body = (await request.json()) as Partial<MockAnnouncement> & {
+        publishAt?: string | null;
+        dryRun?: boolean;
+      };
+      const problem = validateAnnouncement(body, false);
+      if (problem) return problem;
+      if (body.dryRun)
+        return HttpResponse.json({ preview: { recipientCount: AUDIENCE_SIZE[body.audience!] } });
+      const scheduled = !!body.publishAt && Date.parse(body.publishAt) > Date.now();
+      const announcement: MockAnnouncement = {
+        id: `ann-${announcementId++}`,
+        title: body.title!.trim(),
+        body: body.body!.trim(),
+        url: body.url ?? null,
+        channels: body.channels ?? { inApp: true, push: false, email: false },
+        audience: body.audience!,
+        status: scheduled ? 'SCHEDULED' : 'PUBLISHED',
+        publishAt: body.publishAt ?? now(),
+        publishedAt: scheduled ? null : now(),
+        createdBy: ADMIN_EMAIL,
+        createdAt: now(),
+        updatedAt: now(),
+        recipientCount: scheduled ? null : AUDIENCE_SIZE[body.audience!],
+      };
+      announcements.unshift(announcement);
+      record('announcement.create', 'announcement', announcement.id);
+      return HttpResponse.json({ announcement }, { status: 201 });
+    })
+  ),
+  http.get(
+    '/admin/announcements',
+    admin(({ request }) => {
+      const status = params(request).get('status');
+      return paged(
+        request,
+        announcements.filter((a) => !status || a.status === status)
+      );
+    })
+  ),
+  http.get(
+    '/admin/announcements/:id',
+    admin(({ params: route }) => {
+      const announcement = announcements.find((a) => a.id === route.id);
+      return announcement ? HttpResponse.json({ announcement }) : fail(404, 'ANNOUNCEMENT_NOT_FOUND');
+    })
+  ),
+  http.patch(
+    '/admin/announcements/:id',
+    admin(async ({ request, params: route }) => {
+      const announcement = announcements.find((a) => a.id === route.id);
+      if (!announcement) return fail(404, 'ANNOUNCEMENT_NOT_FOUND');
+      if (announcement.status !== 'SCHEDULED') return fail(409, 'ANNOUNCEMENT_NOT_EDITABLE');
+      const body = (await request.json()) as Partial<MockAnnouncement>;
+      const problem = validateAnnouncement(body, true);
+      if (problem) return problem;
+      Object.assign(announcement, body, { updatedAt: now() });
+      record('announcement.update', 'announcement', announcement.id);
+      return HttpResponse.json({ announcement });
+    })
+  ),
+  ...(['cancel', 'archive'] as const).map((to) =>
+    http.post(
+      `/admin/announcements/:id/${to}`,
+      admin(({ params: route }) => {
+        const announcement = announcements.find((a) => a.id === route.id);
+        if (!announcement) return fail(404, 'ANNOUNCEMENT_NOT_FOUND');
+        if (
+          (to === 'cancel' && announcement.status !== 'SCHEDULED') ||
+          (to === 'archive' && announcement.status !== 'PUBLISHED')
+        )
+          return fail(409, 'ANNOUNCEMENT_NOT_EDITABLE');
+        announcement.status = to === 'cancel' ? 'CANCELLED' : 'ARCHIVED';
+        announcement.updatedAt = now();
+        record(`announcement.${to}`, 'announcement', announcement.id);
+        return HttpResponse.json({ announcement });
+      })
+    )
+  ),
+
+  // --- bulk mail ---
+  http.post(
+    '/admin/emails',
+    admin(async ({ request }) => {
+      const body = (await request.json()) as { type?: string; audience?: Audience; dryRun?: boolean };
+      if (!body.type) return fail(400, 'VALIDATION_ERROR');
+      if (body.type === 'UNANSWERED_QUESTIONS_REMINDER' && body.audience)
+        return fail(400, 'VALIDATION_ERROR');
+      const recipientCount =
+        body.type === 'UNANSWERED_QUESTIONS_REMINDER' ? 11 : AUDIENCE_SIZE[body.audience ?? 'VERIFIED'];
+      if (!body.dryRun) record('email.send', 'email', body.type, { audience: body.audience, recipientCount });
+      return HttpResponse.json(
+        { result: { type: body.type, audience: body.audience, recipientCount, queued: !body.dryRun } },
+        { status: body.dryRun ? 200 : 202 }
+      );
+    })
+  ),
+
+  // --- settings and phase ---
+  http.get(
+    '/admin/settings',
+    admin(() => HttpResponse.json({ settings: presentSettings() }))
+  ),
+  http.patch(
+    '/admin/settings',
+    admin(async ({ request }) => {
+      const patch = (await request.json()) as Partial<typeof settings>;
+      const merged = { ...settings, ...patch };
+      if (!(
+        Date.parse(merged.registrationDeadline) <= Date.parse(merged.matchingDate) &&
+        Date.parse(merged.matchingDate) <= Date.parse(merged.revealDate)
+      ))
+        return fail(400, 'INVALID_DATES');
+      Object.assign(settings, patch, { updatedAt: now() });
+      record('settings.update', 'settings', null, patch);
+      return HttpResponse.json({ settings: presentSettings() });
+    })
+  ),
+  http.post(
+    '/admin/phase',
+    admin(async ({ request }) => {
+      const { to, confirmation, force } = (await request.json()) as {
+        to: AppState;
+        confirmation: string;
+        force?: boolean;
+      };
+      if (confirmation?.trim() !== 'Sonraki faza geç') return fail(400, 'CONFIRMATION_REQUIRED');
+      const from = getPhase();
+      const next = PHASES[PHASES.indexOf(from) + 1];
+      if (to === from || (!force && to !== next)) return fail(409, 'INVALID_PHASE_TRANSITION');
+      if (to === 'MATCHED_PHASE' && matches.length === 0) return fail(409, 'MATCHING_NOT_DONE');
+      setPhase(to);
+      settings.updatedAt = now();
+      record('phase.change', 'settings', null, { from, to, force: !!force });
+      return HttpResponse.json({ settings: presentSettings() });
+    })
+  ),
+
+  // --- statistics ---
+  http.get(
+    '/admin/statistics',
+    admin(({ request }) => {
+      const q = params(request);
+      const suspended = bool(q.get('isSuspended'));
+      const pool = users.filter(
+        (u) =>
+          u.emailVerified &&
+          u.participant &&
+          (!q.get('department') || u.participant.department === q.get('department')) &&
+          (!q.get('gender') || u.participant.gender === q.get('gender')) &&
+          (suspended === undefined || u.isSuspended === suspended)
+      );
+      const total = pool.length || 1;
+      const count = (gender: Gender) => pool.filter((u) => u.participant!.gender === gender).length;
+      const share = (n: number) => ({ count: n, percentage: (n / total) * 100 });
+      return HttpResponse.json({
+        statistics: {
+          totalParticipants: pool.length,
+          male: share(count('MALE')),
+          female: share(count('FEMALE')),
+          other: share(count('OTHER')),
+          interestAreas: ['film-sinema', 'kahve-kulturu', 'masa-oyunlari', 'yazilim', 'muzik'].map(
+            (area, i) => ({ area, ...share(Math.max(0, pool.length - i * 4)) })
+          ),
+          testAnswerStatistics: Array.from({ length: 3 }, (_, i) => ({
+            questionOrder: `test${i + 1}`,
+            answers: ['1', '2', '3', '4'].map((answer, j) => ({
+              answer,
+              ...share(Math.round(pool.length / (j + 2))),
+            })),
+          })),
+        },
+      });
+    })
+  ),
+];

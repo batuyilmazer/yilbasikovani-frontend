@@ -72,6 +72,8 @@ const pwa = VitePWA({
   includeManifestIcons: false,
   workbox: {
     globPatterns: ['**/*.{js,css,html,woff2}'],
+    // The admin panel is for a handful of organizers and needs the network anyway: not precached for everyone.
+    globIgnores: ['**/AdminPage-*'],
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/health$/],
     cleanupOutdatedCaches: true,

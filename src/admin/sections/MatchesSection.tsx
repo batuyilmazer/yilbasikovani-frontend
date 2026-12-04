@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { adminFetch } from '../adminApi';
+import { PAGE_SIZE, formatDateTime, useLoad, usePaged } from '../hooks';
+import { JsonView, ListState, Pager, Section, TextField } from '../ui';
+import type { AdminMatch, AdminMessage, BlendMatch, Paged } from '../types';
+
+type Side = { userId: string; firstName: string; lastName: string; user?: { email: string } };
+const name = (side: Side) => `${side.firstName} ${side.lastName}`;
+
+function Messages({ match }: { match: AdminMatch }) {
+  const list = usePaged(
+    (page) =>
+      adminFetch<Paged<AdminMessage>>(`/matches/${match.id}/messages`, { query: { page, pageSize: 50 } }),
+    match.id
+  );
+  const who = (senderId: string) =>
+    senderId === match.participantAId ? name(match.participantA) : name(match.participantB);
+  return (
+    <>
+      <h4 className="admin-subtitle">Mesajlar</h4>
+      <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+      <ol className="admin-messages">
+        {list.items.map((message) => (
+          <li key={message.id}>
+            <span className="admin-muted">
+              {who(message.senderId)} · {formatDateTime(message.createdAt)}
+            </span>
+            <p>{message.content}</p>
+          </li>
+        ))}
+      </ol>
+      <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+    </>
+  );
+}
+
+function MatchDetail({ id }: { id: string }) {
+  const { data, loading, error } = useLoad(() => adminFetch<{ match: AdminMatch }>(`/matches/${id}`), id);
+  if (loading && !data) return <p className="admin-muted">Yükleniyor...</p>;
+  if (error) return <p className="admin-error">{error}</p>;
+  if (!data) return null;
+  const { match } = data;
+  return (
+    <div className="admin-detail">
+      <h3 className="admin-subtitle">
+        {name(match.participantA)} ↔ {name(match.participantB)}
+      </h3>
+      <JsonView value={match} label="Eşleşme kaydı (cevaplar, raporlar)" />
+      <Messages match={match} />
+    </div>
+  );
+}
+
+/** `GET /matches` (filter by participant), `GET /matches-with-blend`, `GET /matches/:id` and its messages. */
+export function MatchesSection() {
+  const [byBlend, setByBlend] = useState(false);
+  const [participant, setParticipant] = useState('');
+  const [filter, setFilter] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const plain = usePaged(
+    (page) =>
+      adminFetch<Paged<AdminMatch>>('/matches', {
+        query: { participantId: filter || undefined, page, pageSize: PAGE_SIZE },
+      }),
+    `plain:${filter}`
+  );
+  const blended = usePaged(
+    (page) => adminFetch<Paged<BlendMatch>>('/matches-with-blend', { query: { page, pageSize: PAGE_SIZE } }),
+    `blend:${byBlend}`
+  );
+  const list = byBlend ? blended : plain;
+
+  return (
+    <Section title="Eşleşmeler">
+      <div className="admin-filters">
+        <label className="admin-check">
+          <input type="checkbox" checked={byBlend} onChange={(event) => setByBlend(event.target.checked)} />
+          Uyum oranına göre sırala
+        </label>
+        {!byBlend && (
+          <form
+            className="admin-inline-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setFilter(participant.trim());
+            }}
+          >
+            <TextField label="Katılımcı (kullanıcı id)" value={participant} onChange={setParticipant} />
+            <button type="submit" className="admin-button">
+              Filtrele
+            </button>
+          </form>
+        )}
+      </div>
+      <div className="admin-split">
+        <div>
+          <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+          {list.items.length > 0 && (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>A</th>
+                  <th>B</th>
+                  <th>{byBlend ? 'Uyum' : 'Mesaj / rapor'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.items.map((match: AdminMatch | BlendMatch) => (
+                  <tr
+                    key={match.id}
+                    className={selected === match.id ? 'is-selected' : ''}
+                    onClick={() => setSelected(match.id)}
+                  >
+                    <td>
+                      <button type="button" className="admin-link" onClick={() => setSelected(match.id)}>
+                        {name(match.participantA)}
+                      </button>
+                      {match.participantA.user && (
+                        <div className="admin-muted">{match.participantA.user.email}</div>
+                      )}
+                    </td>
+                    <td>
+                      {name(match.participantB)}
+                      {match.participantB.user && (
+                        <div className="admin-muted">{match.participantB.user.email}</div>
+                      )}
+                    </td>
+                    <td>
+                      {'blend' in match
+                        ? `${Math.round(match.blend * 100)}%`
+                        : `${match._count?.messages ?? 0} / ${match._count?.reports ?? 0}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+        </div>
+        {selected && <MatchDetail key={selected} id={selected} />}
+      </div>
+    </Section>
+  );
+}

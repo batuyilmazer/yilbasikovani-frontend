@@ -1,0 +1,376 @@
+import { useState } from 'react';
+import { DEPARTMENT_LABELS, GENDER_LABELS, type Department, type Gender } from '../../api/types';
+import { adminFetch } from '../adminApi';
+import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
+import {
+  Badge,
+  BoolSelect,
+  EnumSelect,
+  Feedback,
+  JsonView,
+  ListState,
+  Pager,
+  Section,
+  TextField,
+} from '../ui';
+import type { AdminUser, Paged } from '../types';
+
+interface Filters {
+  email: string;
+  firstName: string;
+  lastName: string;
+  emailVerified: string;
+  isSuspended: string;
+  hasParticipant: string;
+  department: Department | '';
+  gender: Gender | '';
+}
+
+const EMPTY: Filters = {
+  email: '',
+  firstName: '',
+  lastName: '',
+  emailVerified: '',
+  isSuspended: '',
+  hasParticipant: '',
+  department: '',
+  gender: '',
+};
+
+const fullName = (user: AdminUser) =>
+  user.participant ? `${user.participant.firstName} ${user.participant.lastName}` : '—';
+
+const isLocked = (user: AdminUser) => !!user.lockUntil && Date.parse(user.lockUntil) > Date.now();
+
+function UserBadges({ user }: { user: AdminUser }) {
+  return (
+    <span className="admin-badges">
+      <Badge tone={user.emailVerified ? 'good' : 'warn'}>
+        {user.emailVerified ? 'Doğrulanmış' : 'Doğrulanmamış'}
+      </Badge>
+      {user.isSuspended && <Badge tone="bad">Askıda</Badge>}
+      {isLocked(user) && <Badge tone="warn">Kilitli</Badge>}
+    </span>
+  );
+}
+
+/** Reason prompt for suspend / reset-nickname (the backend wants 1–500 characters). */
+function ReasonAction({
+  label,
+  danger,
+  busy,
+  onSubmit,
+}: {
+  label: string;
+  danger?: boolean;
+  busy: boolean;
+  onSubmit: (reason: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  if (!open)
+    return (
+      <button
+        type="button"
+        className={`admin-button${danger ? ' admin-button--danger' : ''}`}
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </button>
+    );
+  return (
+    <form
+      className="admin-inline-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(reason.trim());
+        setOpen(false);
+        setReason('');
+      }}
+    >
+      <input
+        aria-label={`${label}: sebep`}
+        placeholder="Sebep (kayda geçer)"
+        value={reason}
+        maxLength={500}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <button
+        type="submit"
+        className={`admin-button${danger ? ' admin-button--danger' : ''}`}
+        disabled={busy || !reason.trim()}
+      >
+        {label}
+      </button>
+      <button type="button" className="admin-button" onClick={() => setOpen(false)}>
+        Vazgeç
+      </button>
+    </form>
+  );
+}
+
+function UserDetail({
+  id,
+  onChanged,
+  onDeleted,
+}: {
+  id: string;
+  onChanged: () => void;
+  onDeleted: () => void;
+}) {
+  const { data, setData, loading, error } = useLoad(
+    () => adminFetch<{ user: AdminUser & Record<string, unknown> }>(`/users/${id}`),
+    id
+  );
+  const action = useAction();
+  const [confirmDelete, setConfirmDelete] = useState('');
+  const user = data?.user;
+
+  const post = async (path: string, notice: string, body?: unknown) => {
+    const result = await action.run(
+      () => adminFetch<{ user: AdminUser }>(`/users/${id}/${path}`, { method: 'POST', body }),
+      notice
+    );
+    if (result && user) {
+      setData({ user: { ...user, ...result.user } });
+      onChanged();
+    }
+  };
+
+  const remove = async () => {
+    const done = await action.run(
+      () => adminFetch(`/users/${id}`, { method: 'DELETE' }),
+      'Kullanıcı silindi.'
+    );
+    if (done !== undefined) onDeleted();
+  };
+
+  if (loading && !user) return <p className="admin-muted">Yükleniyor...</p>;
+  if (error) return <Feedback error={error} />;
+  if (!user) return null;
+
+  return (
+    <div className="admin-detail">
+      <h3 className="admin-subtitle">
+        {user.email} <UserBadges user={user} />
+      </h3>
+      <dl className="admin-dl">
+        <dt>Ad</dt>
+        <dd>{fullName(user)}</dd>
+        <dt>Takma ad</dt>
+        <dd>{user.nickname ?? '—'}</dd>
+        {user.participant && (
+          <>
+            <dt>Bölüm</dt>
+            <dd>{DEPARTMENT_LABELS[user.participant.department] ?? user.participant.department}</dd>
+            <dt>Cinsiyet</dt>
+            <dd>{GENDER_LABELS[user.participant.gender] ?? user.participant.gender}</dd>
+          </>
+        )}
+        <dt>Kayıt</dt>
+        <dd>{formatDateTime(user.createdAt)}</dd>
+        <dt>Son giriş</dt>
+        <dd>{formatDateTime(user.lastLoginAt)}</dd>
+        <dt>Hatalı giriş</dt>
+        <dd>
+          {user.failedLoginCount}
+          {isLocked(user) && ` · ${formatDateTime(user.lockUntil)} tarihine kadar kilitli`}
+        </dd>
+        {user.isSuspended && (
+          <>
+            <dt>Askı</dt>
+            <dd>
+              {formatDateTime(user.suspendedAt)} · {user.suspendReason}
+            </dd>
+          </>
+        )}
+      </dl>
+
+      <div className="admin-actions">
+        {user.isSuspended ? (
+          <button
+            type="button"
+            className="admin-button"
+            disabled={action.busy}
+            onClick={() => void post('unsuspend', 'Askı kaldırıldı.')}
+          >
+            Askıyı kaldır
+          </button>
+        ) : (
+          <ReasonAction
+            label="Askıya al"
+            danger
+            busy={action.busy}
+            onSubmit={(reason) => void post('suspend', 'Askıya alındı.', { reason })}
+          />
+        )}
+        {isLocked(user) && (
+          <button
+            type="button"
+            className="admin-button"
+            disabled={action.busy}
+            onClick={() => void post('unlock', 'Kilit açıldı.')}
+          >
+            Kilidi aç
+          </button>
+        )}
+        {!user.emailVerified && (
+          <button
+            type="button"
+            className="admin-button"
+            disabled={action.busy}
+            onClick={() => void post('verify-email', 'E-posta doğrulandı.')}
+          >
+            E-postayı doğrula
+          </button>
+        )}
+        {user.nickname && (
+          <ReasonAction
+            label="Takma adı sıfırla"
+            busy={action.busy}
+            onSubmit={(reason) => void post('reset-nickname', 'Takma ad sıfırlandı.', { reason })}
+          />
+        )}
+      </div>
+      <Feedback error={action.error} notice={action.notice} />
+
+      <details className="admin-danger-zone">
+        <summary>Kullanıcıyı sil</summary>
+        <p className="admin-muted">
+          Hesap, katılımcı kaydı ve eşleşmeleri kalıcı olarak silinir. Onaylamak için e-posta adresini yaz.
+        </p>
+        <div className="admin-inline-form">
+          <input
+            aria-label="Silmeyi onaylamak için e-posta"
+            value={confirmDelete}
+            onChange={(event) => setConfirmDelete(event.target.value)}
+            placeholder={user.email}
+          />
+          <button
+            type="button"
+            className="admin-button admin-button--danger"
+            disabled={action.busy || confirmDelete.trim() !== user.email}
+            onClick={() => void remove()}
+          >
+            Kalıcı olarak sil
+          </button>
+        </div>
+      </details>
+
+      <JsonView value={user} label="Tüm kayıt (eşleşmeler, oturumlar)" />
+    </div>
+  );
+}
+
+/** `GET /admin/users` with filters, and the actions on one user. */
+export function UsersSection({ focusUserId }: { focusUserId?: string | null }) {
+  const [draft, setDraft] = useState<Filters>(EMPTY);
+  const [filters, setFilters] = useState<Filters>(EMPTY);
+  // Opened from a report: that user's details show next to the list.
+  const [selected, setSelected] = useState<string | null>(focusUserId ?? null);
+  const list = usePaged(
+    (page) => adminFetch<Paged<AdminUser>>('/users', { query: { ...filters, page, pageSize: PAGE_SIZE } }),
+    JSON.stringify(filters)
+  );
+  const set =
+    <K extends keyof Filters>(key: K) =>
+    (value: Filters[K]) =>
+      setDraft((current) => ({ ...current, [key]: value }));
+
+  return (
+    <Section title="Kullanıcılar">
+      <form
+        className="admin-filters"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFilters(draft);
+        }}
+      >
+        <TextField label="E-posta" value={draft.email} onChange={set('email')} />
+        <TextField label="Ad" value={draft.firstName} onChange={set('firstName')} />
+        <TextField label="Soyad" value={draft.lastName} onChange={set('lastName')} />
+        <BoolSelect label="Doğrulanmış" value={draft.emailVerified} onChange={set('emailVerified')} />
+        <BoolSelect label="Askıda" value={draft.isSuspended} onChange={set('isSuspended')} />
+        <BoolSelect
+          label="Katılımcı"
+          value={draft.hasParticipant}
+          onChange={set('hasParticipant')}
+          yes="Var"
+          no="Yok"
+        />
+        <EnumSelect
+          label="Bölüm"
+          value={draft.department}
+          options={DEPARTMENT_LABELS}
+          onChange={set('department')}
+        />
+        <EnumSelect label="Cinsiyet" value={draft.gender} options={GENDER_LABELS} onChange={set('gender')} />
+        <div className="admin-filters__buttons">
+          <button type="submit" className="admin-button admin-button--primary">
+            Ara
+          </button>
+          <button
+            type="button"
+            className="admin-button"
+            onClick={() => {
+              setDraft(EMPTY);
+              setFilters(EMPTY);
+            }}
+          >
+            Temizle
+          </button>
+        </div>
+      </form>
+
+      <div className="admin-split">
+        <div>
+          <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+          {list.items.length > 0 && (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>E-posta</th>
+                  <th>Ad</th>
+                  <th>Durum</th>
+                  <th>Kayıt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.items.map((user) => (
+                  <tr
+                    key={user.id}
+                    className={selected === user.id ? 'is-selected' : ''}
+                    onClick={() => setSelected(user.id)}
+                  >
+                    <td>
+                      <button type="button" className="admin-link" onClick={() => setSelected(user.id)}>
+                        {user.email}
+                      </button>
+                    </td>
+                    <td>{fullName(user)}</td>
+                    <td>
+                      <UserBadges user={user} />
+                    </td>
+                    <td>{formatDateTime(user.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+        </div>
+        {selected && (
+          <UserDetail
+            key={selected}
+            id={selected}
+            onChanged={list.reload}
+            onDeleted={() => {
+              setSelected(null);
+              list.reload();
+            }}
+          />
+        )}
+      </div>
+    </Section>
+  );
+}

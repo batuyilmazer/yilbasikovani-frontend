@@ -443,9 +443,10 @@ src/
 
 ### Environment Değişkenleri
 
-| Değişken            | Varsayılan | Açıklama             |
-| ------------------- | ---------- | -------------------- |
-| `VITE_API_BASE_URL` | `/api`     | Backend API base URL |
+| Değişken            | Varsayılan | Açıklama                                                                                                                                                              |
+| ------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL` | `/api`     | Backend API base URL                                                                                                                                                  |
+| `VITE_ADMIN_EMAILS` | (boş)      | Ana sayfada admin paneli butonunu görecek hesaplar, virgülle ayrılmış. Build'e gömülür, yani JS dosyasında herkes görebilir. Panele giriş ayrıca admin şifresi ister. |
 
 ### Vite Proxy Yapılandırması
 
