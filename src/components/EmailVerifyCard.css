@@ -13,15 +13,16 @@
 }
 
 .email-card--pending {
+  max-width: 354px;
   gap: 18px;
-  padding: 14px 22px 18px 24px;
+  padding: 22px 28px 24px;
   background-image: url('../assets/cardFrame_Red.svg');
 }
 
 .email-card--verified {
-  max-width: 301px;
+  max-width: 354px;
   gap: 14px;
-  padding: 16px 24px 24px 22px;
+  padding: 22px 28px 26px;
   background-image: url('../assets/cardFrame_Green.svg');
 }
 
@@ -56,8 +57,8 @@
 
 .email-card__text p {
   margin: 0;
-  color: #b7b1a4;
-  font-size: 0.8125rem;
+  color: #c4beb1;
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25;
 }
@@ -70,6 +71,6 @@
 }
 
 .email-card__button {
-  align-self: flex-start;
-  margin-left: -6px;
+  align-self: center;
+  margin-top: 2px;
 }

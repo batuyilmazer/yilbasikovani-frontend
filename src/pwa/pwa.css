@@ -110,7 +110,8 @@
 }
 
 .pwa-notifications__button {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 700;
   min-height: 42px;
   margin-top: 0.5rem;
   padding: 0.5rem 1rem;

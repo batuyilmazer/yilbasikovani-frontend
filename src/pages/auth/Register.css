@@ -74,7 +74,8 @@
 }
 
 .register-kvkk-text {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 600;
   font-size: 1.25rem;
   color: #adbaae;
   line-height: 1.5;

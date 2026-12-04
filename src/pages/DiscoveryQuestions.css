@@ -194,7 +194,8 @@
 }
 
 .discovery-modal-title {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 700;
   color: #f5e2cf;
   font-size: 1.25rem;
   margin-bottom: 1rem;

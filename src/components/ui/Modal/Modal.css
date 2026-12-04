@@ -96,7 +96,8 @@
 }
 
 .modal-body h3 {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 700;
   font-size: 1.25rem;
   color: #f5e2cf;
   margin-top: 1rem;

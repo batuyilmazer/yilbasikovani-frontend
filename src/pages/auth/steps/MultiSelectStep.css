@@ -9,7 +9,8 @@
 }
 
 .multi-select-count {
-  @apply text-center mt-4 mb-1 font-blackhood;
+  @apply text-center mt-4 mb-1 font-label;
+  font-weight: 700;
   font-size: 1.25rem;
   color: #adbaae;
   font-variant-ligatures: none;

@@ -1,5 +1,6 @@
 .solid-button {
-  @apply font-blackhood;
+  @apply font-label;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -50,7 +50,10 @@
 }
 
 .framed-button--compact .framed-button__text {
-  font-size: 1.25rem;
-  /* the shape's top edge sits lower than its bottom shadow */
-  transform: translate(-3px, -1px);
+  @apply font-label;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  /* optical centre of the slanted shape */
+  transform: translate(1px, -1px);
 }
