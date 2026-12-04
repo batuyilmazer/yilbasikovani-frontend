@@ -9,6 +9,7 @@ import {
   normalizeChatError,
 } from '../api/chat';
 import { getMe } from '../api/auth';
+import { describeApiError, describeErrorCode } from '../api/errorMessages';
 import { onAppResume } from '../live/appResume';
 import { useLiveRefresh } from '../live/useLiveRefresh';
 import { notifyInBackground } from '../pwa/attention';
@@ -23,17 +24,27 @@ import './Chat.css';
 const MAX_MESSAGE_LENGTH = 5000;
 const HISTORY_LIMIT = 100;
 
+const CHAT_CLOSED_MESSAGE = 'Chat şu anda kapalı. Chat sadece hediyeleşme döneminde açık.';
+const CONNECTION_FAILED_MESSAGE = 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar dene.';
+
+/** Chat wording for backend codes (REST, handshake refusals and socket `error` events). */
 const CHAT_ERROR_MESSAGES: Record<string, string> = {
-  PHASE_NOT_OPEN: 'Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.',
-  MATCH_NOT_FOUND: 'Sana ait bir eşleşme bulunamadı, bu yüzden chat odası yok.',
-  INVALID_MESSAGE_DATA: 'Mesaj gönderilemedi: içerik geçersiz.',
-  DB_SAVE_ERROR: 'Mesaj kaydedilemedi. Lütfen tekrar deneyin.',
-  INVALID_SOCKET_STATE: 'Bağlantı sorunu. Sayfayı yenileyip tekrar deneyin.',
-  // Token errors that remain after one refresh-and-reconnect attempt.
-  UNAUTHORIZED: 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.',
-  NO_ACCESS_TOKEN: 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.',
-  INTERNAL_SERVER_ERROR: 'Chat bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.',
+  PHASE_NOT_OPEN: CHAT_CLOSED_MESSAGE,
+  MATCH_NOT_FOUND: 'Sana ait bir eşleşme bulunamadı, bu yüzden chat odan yok.',
+  PARTICIPANT_NOT_FOUND: 'Katılımcı kaydın bulunamadı, bu yüzden chat odana bağlanılamadı.',
+  INVALID_MESSAGE_DATA: `Mesajın gönderilemedi: mesaj boş olamaz ve en fazla ${MAX_MESSAGE_LENGTH} karakter olabilir.`,
+  DB_SAVE_ERROR: 'Mesajın kaydedilemedi. Lütfen tekrar gönder.',
+  RATE_LIMITED: 'Çok hızlı mesaj gönderiyorsun. Birkaç saniye bekleyip tekrar dene.',
+  INVALID_SOCKET_STATE: 'Bağlantıda bir sorun oluştu. Sayfayı yenileyip tekrar dene.',
+  // Token refusals that remain after one refresh-and-reconnect attempt.
+  UNAUTHORIZED: CONNECTION_FAILED_MESSAGE,
+  NO_ACCESS_TOKEN: CONNECTION_FAILED_MESSAGE,
+  INTERNAL_SERVER_ERROR: 'Chat sunucusunda bir sorun oluştu. Lütfen biraz sonra tekrar dene.',
+  UNKNOWN_ERROR: CONNECTION_FAILED_MESSAGE,
 };
+
+/** Errors about one message: the connection stays open and the text goes back to the input. */
+const MESSAGE_ERROR_CODES = new Set(['INVALID_MESSAGE_DATA', 'DB_SAVE_ERROR', 'RATE_LIMITED']);
 
 function Chat() {
   const { user, isOfflineSession } = useAuth();
@@ -49,6 +60,8 @@ function Chat() {
   const chatOpen = isFeatureOpen('chat', phase);
 
   const socketRef = useRef<Socket | null>(null);
+  // Last message handed to the socket, put back in the input if the server rejects it.
+  const lastSentRef = useRef('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -73,9 +86,9 @@ function Chat() {
           setError('Katılımcı bilgisi bulunamadı.');
           setLoading(false);
         }
-      } catch {
+      } catch (err) {
         if (cancelled) return;
-        setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
+        setError(describeApiError(err));
         setLoading(false);
       }
     };
@@ -98,7 +111,7 @@ function Chat() {
       } catch (err) {
         if (cancelled) return;
         console.error('Mesajlar yüklenemedi:', err);
-        setError('Mesajlar yüklenemedi. Lütfen tekrar deneyin.');
+        setError(describeApiError(err, CHAT_ERROR_MESSAGES));
         setLoading(false);
       }
     };
@@ -130,8 +143,10 @@ function Chat() {
     let socket: Socket | null = null;
     let stopResume: (() => void) | null = null;
     let hasConnectedBefore = false;
-    // Set after a token error, while createChatSocket refreshes and reconnects.
+    // Set after a token refusal, while createChatSocket refreshes and reconnects.
     let reconnectingAfterAuthError = false;
+    // Set when the server explained why it is about to close the connection.
+    let closedWithReason = false;
 
     try {
       // createChatSocket() automatically gets token from getAccessToken()
@@ -140,6 +155,7 @@ function Chat() {
       socketRef.current = socket;
 
       socket.on('connect', () => {
+        closedWithReason = false;
         setConnected(true);
         setError(''); // Clear any previous errors
         // After a reconnect, fetch what was sent while the socket was down.
@@ -153,9 +169,22 @@ function Chat() {
         hasConnectedBefore = true;
       });
 
-      socket.on('connect_error', () => {
-        setError('Bağlantı hatası. Lütfen tekrar deneyin.');
+      const liveSocket = socket;
+      socket.on('connect_error', (err: unknown) => {
         setConnected(false);
+        // Transport problem: socket.io keeps retrying by itself.
+        if (liveSocket.active) {
+          setError('Bağlantı kurulamadı, tekrar deneniyor...');
+          return;
+        }
+        const chatError = normalizeChatError(err);
+        // createChatSocket refreshes the session and reconnects once after a token refusal.
+        if (isChatAuthError(chatError) && !reconnectingAfterAuthError) {
+          reconnectingAfterAuthError = true;
+          setError('Bağlantı yenileniyor...');
+          return;
+        }
+        setError(describeErrorCode(chatError.code, CHAT_ERROR_MESSAGES));
       });
 
       socket.on('joinedRoom', () => {
@@ -166,7 +195,9 @@ function Chat() {
 
       socket.on('newMessage', (message: NewMessageEvent) => {
         setMessages((prev) => mergeChatMessages(prev, [message]));
-        if (message.senderId !== participantId) {
+        if (message.senderId === participantId) {
+          lastSentRef.current = '';
+        } else {
           // Only a hint without the content, which could show on a lock screen.
           notifyInBackground({
             title: 'Yeni mesaj 💬',
@@ -177,31 +208,32 @@ function Chat() {
         }
       });
 
+      // Errors after connecting. Message errors keep the connection open; for the others
+      // (phase closed, account suspended or deleted) the server disconnects right after.
       socket.on('error', (event: ChatErrorEvent) => {
         const chatError = normalizeChatError(event);
-        // createChatSocket refreshes the session and reconnects after a token error.
-        if (isChatAuthError(chatError) && !reconnectingAfterAuthError) {
-          reconnectingAfterAuthError = true;
-          setError('Bağlantı yenileniyor...');
-          return;
+        if (MESSAGE_ERROR_CODES.has(chatError.code)) {
+          const unsent = lastSentRef.current;
+          if (unsent) setNewMessage((current) => current || unsent);
+        } else {
+          closedWithReason = true;
         }
-        // Message errors (e.g. invalid content) keep the connection open; the server
-        // disconnects by itself for connection errors, which the disconnect handler shows.
-        setError(CHAT_ERROR_MESSAGES[chatError.code] ?? (chatError.message || 'Bir hata oluştu.'));
+        setError(describeErrorCode(chatError.code, CHAT_ERROR_MESSAGES));
       });
 
       socket.on('disconnect', (reason) => {
         setConnected(false);
-        // If disconnected due to server error, show error message
-        if (reconnectingAfterAuthError) return;
-        if (reason === 'io server disconnect' || reason === 'transport close') {
-          setError('Bağlantı kesildi. Sayfayı yenileyip tekrar deneyin.');
+        // Keep the server's own reason (shown by the error handler) when it gave one.
+        if (reconnectingAfterAuthError || closedWithReason) return;
+        if (reason === 'io server disconnect') {
+          setError('Bağlantı kesildi. Sayfayı yenileyip tekrar dene.');
+        } else if (reason === 'transport close' || reason === 'ping timeout') {
+          setError('Bağlantı koptu, tekrar deneniyor...');
         }
       });
 
       // socket.io does not reconnect after the server closed the connection; try again
       // when the user comes back to the app or the device is back online.
-      const liveSocket = socket;
       stopResume = onAppResume(() => {
         if (!liveSocket.connected && !liveSocket.active) liveSocket.connect();
       });
@@ -214,9 +246,9 @@ function Chat() {
         socketRef.current = null;
       };
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Chat bağlantısı kurulamadı. Lütfen tekrar deneyin.';
-      setError(errorMessage);
+      // Only thrown without an access token, i.e. the session is gone.
+      console.error('Chat socket could not be created:', err);
+      setError(CONNECTION_FAILED_MESSAGE);
       setLoading(false);
     }
   }, [participantId, isOfflineSession, chatOpen]);
@@ -305,9 +337,11 @@ function Chat() {
       };
 
       socketRef.current.emit('sendMessage', messageData);
+      lastSentRef.current = trimmedMessage;
+      setError('');
       setNewMessage('');
     } catch {
-      setError('Mesaj gönderilemedi. Lütfen tekrar deneyin.');
+      setError('Mesajın gönderilemedi. Lütfen tekrar dene.');
     } finally {
       setSending(false);
     }
@@ -346,7 +380,7 @@ function Chat() {
           <div className="chat-error">
             {statusUnavailable
               ? 'Veriler yüklenemedi. Bağlantı düzelince sayfa kendiliğinden güncellenecek.'
-              : 'Chat şu anda aktif değil. Chat sadece hediyeleşme döneminde kullanılabilir.'}
+              : CHAT_CLOSED_MESSAGE}
           </div>
         </div>
       </div>

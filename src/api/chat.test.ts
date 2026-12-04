@@ -51,41 +51,22 @@ describe('createChatSocket', () => {
     expect(sent).toEqual([{ accessToken: 'first' }, { accessToken: 'second' }]);
   });
 
-  it('refreshes once and reconnects when the server refuses the handshake', async () => {
-    setAccessToken('expired');
-    vi.mocked(refreshSession).mockResolvedValue(true);
-    createChatSocket();
-
-    handlers.connect_error();
-    await flush();
-    handlers.connect_error();
-    await flush();
-
-    expect(refreshSession).toHaveBeenCalledOnce();
-    expect(fakeSocket.connect).toHaveBeenCalledOnce();
-  });
-
-  it('leaves transport errors to socket.io retries', async () => {
+  it('connects to the /chat namespace', () => {
     setAccessToken('token');
-    fakeSocket.active = true;
     createChatSocket();
-
-    handlers.connect_error();
-    await flush();
-
-    expect(refreshSession).not.toHaveBeenCalled();
+    expect(vi.mocked(io).mock.calls[0][0]).toBe('/chat');
   });
 
-  it('refreshes once and reconnects when the server rejects the token after connecting', async () => {
+  const refusal = (code: string) => Object.assign(new Error(code), { data: { code, message: code } });
+
+  it('refreshes once and reconnects when the server refuses the token', async () => {
     setAccessToken('expired');
     vi.mocked(refreshSession).mockResolvedValue(true);
     createChatSocket();
 
-    handlers.connect();
-    handlers.error({ code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' });
+    handlers.connect_error(refusal('UNAUTHORIZED'));
     await flush();
-    handlers.connect();
-    handlers.error({ code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' });
+    handlers.connect_error(refusal('UNAUTHORIZED'));
     await flush();
 
     expect(refreshSession).toHaveBeenCalledOnce();
@@ -97,41 +78,61 @@ describe('createChatSocket', () => {
     vi.mocked(refreshSession).mockResolvedValue(true);
     createChatSocket();
 
-    handlers.error({ code: 'UNAUTHORIZED', message: 'x' });
+    handlers.connect_error(refusal('NO_ACCESS_TOKEN'));
     await flush();
     handlers.joinedRoom();
-    handlers.connect();
-    handlers.error({ code: 'UNAUTHORIZED', message: 'x' });
+    handlers.connect_error(refusal('UNAUTHORIZED'));
     await flush();
 
     expect(refreshSession).toHaveBeenCalledTimes(2);
   });
 
-  it('does not refresh for phase or message errors', async () => {
+  it('leaves transport errors to socket.io retries', async () => {
     setAccessToken('token');
+    fakeSocket.active = true;
     createChatSocket();
 
-    handlers.error({ code: 'PHASE_NOT_OPEN', message: 'closed' });
-    handlers.joinedRoom();
-    handlers.error({ code: 'UNAUTHORIZED', message: 'x' });
+    handlers.connect_error(new Error('xhr poll error'));
     await flush();
 
     expect(refreshSession).not.toHaveBeenCalled();
   });
+
+  it.each(['PHASE_NOT_OPEN', 'MATCH_NOT_FOUND', 'ACCOUNT_SUSPENDED'])(
+    'does not refresh for %s',
+    async (code) => {
+      setAccessToken('token');
+      createChatSocket();
+
+      handlers.connect_error(refusal(code));
+      await flush();
+
+      expect(refreshSession).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('normalizeChatError', () => {
-  it('swaps a code sent in the message field', () => {
-    expect(normalizeChatError({ code: 'No access token provided', message: 'NO_ACCESS_TOKEN' })).toEqual({
-      code: 'NO_ACCESS_TOKEN',
-      message: 'No access token provided',
+  it('reads the code from a connect_error', () => {
+    expect(normalizeChatError(refusalLike('PHASE_NOT_OPEN'))).toEqual({
+      code: 'PHASE_NOT_OPEN',
+      message: 'closed',
     });
+  });
+
+  it('reads an error event', () => {
     expect(normalizeChatError({ code: 'DB_SAVE_ERROR', message: 'Message not saved.' })).toEqual({
       code: 'DB_SAVE_ERROR',
       message: 'Message not saved.',
     });
   });
+
+  it('falls back to UNKNOWN_ERROR for transport errors', () => {
+    expect(normalizeChatError(new Error('websocket error')).code).toBe('UNKNOWN_ERROR');
+  });
 });
+
+const refusalLike = (code: string) => Object.assign(new Error(code), { data: { code, message: 'closed' } });
 
 describe('mergeChatMessages', () => {
   const message = (id: string, createdAt: string) => ({ id, content: id, senderId: 's', createdAt });

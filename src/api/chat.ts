@@ -26,38 +26,36 @@ export function mergeChatMessages(current: ChatMessage[], incoming: ChatMessage[
   );
 }
 
-/** Socket error codes the backend sends when the access token is missing, invalid or expired. */
-const CHAT_AUTH_ERROR_CODES = new Set(['UNAUTHORIZED', 'NO_ACCESS_TOKEN', 'INTERNAL_SERVER_ERROR']);
+/** Socket.IO namespace of the chat; the default namespace refuses connections. */
+export const CHAT_NAMESPACE = '/chat';
 
-const isErrorCode = (value: unknown): value is string =>
-  typeof value === 'string' && /^[A-Z]+(?:_[A-Z]+)*$/.test(value);
+/** Handshake refusals caused by the access token: worth one refresh and reconnect. */
+const CHAT_AUTH_ERROR_CODES = new Set(['UNAUTHORIZED', 'NO_ACCESS_TOKEN']);
 
 /**
- * Normalizes a socket `error` event. The backend sometimes swaps code and message
- * (see normalizeErrorPayload in apiFetch), so the code may arrive in `message`.
+ * Reads a socket error. The backend sends `{ code, message }` in `error` events and in
+ * `connect_error` as `err.data`; anything else (transport errors) becomes UNKNOWN_ERROR.
  */
-export function normalizeChatError(event: Partial<ChatErrorEvent> | undefined): ChatErrorEvent {
-  let code = event?.code ?? '';
-  let message = event?.message ?? '';
-  if (!isErrorCode(code) && isErrorCode(message)) [code, message] = [message, code];
-  return { code: code || 'UNKNOWN_ERROR', message };
+export function normalizeChatError(event: unknown): ChatErrorEvent {
+  const body = (event && typeof event === 'object' && 'data' in event ? event.data : event) as
+    Partial<ChatErrorEvent> | undefined;
+  const code = typeof body?.code === 'string' && body.code ? body.code : 'UNKNOWN_ERROR';
+  const message = typeof body?.message === 'string' ? body.message : '';
+  return { code, message };
 }
 
-/**
- * True for socket errors caused by the access token. An expired token makes the backend's
- * jwt.verify throw a non-HttpError, which reaches the client as INTERNAL_SERVER_ERROR.
- */
+/** True for errors caused by the access token (missing, invalid, expired or revoked). */
 export const isChatAuthError = (event: ChatErrorEvent): boolean => CHAT_AUTH_ERROR_CODES.has(event.code);
 
 /**
- * Creates the chat socket.
+ * Creates the chat socket on the `/chat` namespace.
  * The access token is read on every (re)connection attempt, so reconnects use the current
  * token instead of the one valid when the socket was created.
  *
- * The backend accepts every handshake and checks the token afterwards: on failure it emits
- * `error` and disconnects the socket. When that happens before `joinedRoom` (or when a
- * handshake is refused with connect_error), the session is refreshed once and the socket
- * reconnects; a second failure in a row is left to the UI's handlers.
+ * The backend checks the token, the phase and the match during the handshake and refuses
+ * with `connect_error` (`err.data = { code, message }`). On a token refusal the session is
+ * refreshed once and the socket reconnects; other refusals and a second token refusal in a
+ * row are left to the UI's handlers. After connecting, `joinedRoom` confirms the match room.
  * @throws Error if there is no access token (user is not signed in)
  */
 export function createChatSocket(): Socket {
@@ -65,44 +63,30 @@ export function createChatSocket(): Socket {
     throw new Error('Access token not found. Please login first.');
   }
 
-  const socket = io(API_BASE_URL, {
+  const socket = io(`${API_BASE_URL}${CHAT_NAMESPACE}`, {
     // Backend reads socket.handshake.auth.accessToken
     auth: (cb) => cb({ accessToken: getAccessToken() }),
     transports: ['websocket', 'polling'],
   });
 
-  let joined = false;
   let retriedAfterRefresh = false;
 
-  const refreshAndReconnect = () => {
-    if (retriedAfterRefresh) return;
+  socket.on('joinedRoom', () => {
+    retriedAfterRefresh = false;
+  });
+  socket.on('connect_error', (err: unknown) => {
+    // socket.active stays true for transport errors (socket.io retries by itself);
+    // it is false when a server middleware refused the connection.
+    if (socket.active || retriedAfterRefresh) return;
+    if (!isChatAuthError(normalizeChatError(err))) return;
     retriedAfterRefresh = true;
     void refreshSession()
       .then((refreshed) => {
-        if (!refreshed) return;
-        if (socket.connected) socket.disconnect();
-        socket.connect();
+        if (refreshed) socket.connect();
       })
       .catch(() => {
         // Offline or server error: nothing to retry with now.
       });
-  };
-
-  socket.on('connect', () => {
-    joined = false;
-  });
-  socket.on('joinedRoom', () => {
-    joined = true;
-    retriedAfterRefresh = false;
-  });
-  socket.on('error', (event: ChatErrorEvent) => {
-    if (!joined && isChatAuthError(normalizeChatError(event))) refreshAndReconnect();
-  });
-  socket.on('connect_error', () => {
-    // socket.active stays true for transport errors (socket.io retries by itself);
-    // it is false when a server middleware refused the connection.
-    if (socket.active) return;
-    refreshAndReconnect();
   });
 
   return socket;
