@@ -2,7 +2,12 @@ import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getQuestions, getMyAnswers, getPartnerAnswers, answerQuestion } from '../api/questions';
 import { describeApiError, hasErrorCode } from '../api/errorMessages';
-import { MAX_DISCOVERY_ANSWER_LENGTH, type DiscoveryQuestion, type QuestionAnswer } from '../api/types';
+import {
+  isChoiceQuestion,
+  MAX_DISCOVERY_ANSWER_LENGTH,
+  type DiscoveryQuestion,
+  type QuestionAnswer,
+} from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import { useCanWrite } from '../hooks/useCanWrite';
 import { useLiveRefresh } from '../live/useLiveRefresh';
@@ -303,7 +308,9 @@ function DiscoveryQuestions() {
                   <button
                     className="discovery-answer-btn"
                     disabled={!canWrite}
-                    onClick={() => handleOpenAnswerModal(questions.find((q) => q.id === pa.questionId)!)}
+                    onClick={() =>
+                      handleOpenAnswerModal(questions.find((q) => q.id === pa.questionId) ?? pa.question)
+                    }
                   >
                     Cevapla
                   </button>
@@ -374,7 +381,28 @@ function DiscoveryQuestions() {
               </div>
             )}
 
-            {(selectedQuestion || modalMode === 'answer') && (
+            {selectedQuestion && isChoiceQuestion(selectedQuestion) && (
+              <div className="discovery-answer-input">
+                <span id={answerFieldId}>Cevabın:</span>
+                <div className="discovery-choice-options" role="radiogroup" aria-labelledby={answerFieldId}>
+                  {selectedQuestion.options!.map((option) => (
+                    <button
+                      type="button"
+                      key={option}
+                      role="radio"
+                      aria-checked={answerText === option}
+                      className={`discovery-choice-option ${answerText === option ? 'selected' : ''}`}
+                      onClick={() => setAnswerText(option)}
+                      disabled={submitting}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {selectedQuestion && !isChoiceQuestion(selectedQuestion) && (
               <div className="discovery-answer-input">
                 <label htmlFor={answerFieldId}>Cevabın:</label>
                 <textarea
@@ -382,6 +410,7 @@ function DiscoveryQuestions() {
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
                   placeholder="Cevabını buraya yaz..."
+                  maxLength={MAX_DISCOVERY_ANSWER_LENGTH}
                   disabled={submitting}
                 />
               </div>

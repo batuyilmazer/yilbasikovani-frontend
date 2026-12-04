@@ -112,11 +112,48 @@ if (restored) db.user = restored.user;
 
 const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 
+// The discovery questions of 2-kesif-sorulari.pdf: 27 free-text, 5 with two options.
+const TEXT_QUESTIONS = [
+  "İTÜ'deki favori yerin neresi?",
+  'Ne tarz müzik dinlersin?',
+  'En sevdiğin müzik grubu/sanatçı nedir?',
+  'En sevdiğin spor dalı?',
+  "İTÜ'den en sevdiğin hobi kulübü?",
+  'Hayatta en tutkulu olduğun şey?',
+  'En sevdiğin yazar?',
+  'Tekrar tekrar izleyebileceğin film veya dizi?',
+  'Asla almak istemeyeceğin hediye çeşitleri?',
+  'Bir ayda en çok para harcadığın şey?',
+  'Sıkıldığında ne yaparsın?',
+  'Yeni bir hobi edinecek olsan neyi seçerdin?',
+  'Final haftası bitince ilk yapacağın şey?',
+  "2026'da kampüste yaşadığın en unutulmaz an?",
+  '2027 için kendine koyduğun en gerçekçi hedef?',
+  "2026'da İTÜ'de yaşadığın en kaotik an?",
+  "2026'da seni en çok değiştiren olay?",
+  "2026'da İTÜ'de en çok yaptığın aktivite?",
+  'Küçük ama seni mutlu eden bir şey?',
+  'Son zamanlarda almayı düşünüp ertelediğin bir şey?',
+  'En sevdiğin atıştırmalık veya tatlı?',
+  'Hangi kokuları seversin?',
+  'Bayıldığın bir evren/karakter var mı? (Harry Potter, Marvel, Ghibli…)',
+  'Biriktirdiğin ya da koleksiyonunu yaptığın bir şey?',
+  'Telefonunda en çok vakit geçirdiğin uygulama?',
+  'Kışın vazgeçilmezin? (kalın çorap, termos, battaniye…)',
+  'En sık giydiğin renk hangisi?',
+];
+const CHOICE_QUESTIONS: [string, string[]][] = [
+  ['Evde mi dışarıda mı vakit geçirmeyi tercih edersin?', ['Evde', 'Dışarıda']],
+  ['Sabah insanı mısın, gece insanı mı?', ['Sabah', 'Gece']],
+  ['Dram mı komedi mi?', ['Dram', 'Komedi']],
+  ['Günlük giyimde rahat mı şık mı?', ['Rahat', 'Şık']],
+  ['Tatlı mı tuzlu mu?', ['Tatlı', 'Tuzlu']],
+];
+
 db.questions = [
-  'En sevdiğin kış içeceği ne?',
-  'Kampüste en sevdiğin yer neresi?',
-  'Bir hediyede en çok neye önem verirsin?',
-].map((text, i) => ({ id: `q${i + 1}`, text, createdAt: iso(60 * 24) }));
+  ...TEXT_QUESTIONS.map((text) => ({ text, type: 'TEXT' as const })),
+  ...CHOICE_QUESTIONS.map(([text, options]) => ({ text, type: 'CHOICE' as const, options })),
+].map((question, i) => ({ id: `q${i + 1}`, ...question, createdAt: iso(60 * 24) }));
 
 export function makeAnswer(participantId: string, questionId: string, answerText: string): QuestionAnswer {
   const question = db.questions.find((q) => q.id === questionId)!;
@@ -130,7 +167,10 @@ export function makeAnswer(participantId: string, questionId: string, answerText
   };
 }
 
-db.partnerAnswers = [makeAnswer(db.partnerId, 'q1', 'Salep, tarçınlı olsun.')];
+db.partnerAnswers = [
+  makeAnswer(db.partnerId, 'q21', 'Bitter çikolata, bir de lotus 😋'),
+  makeAnswer(db.partnerId, 'q29', 'Gece'),
+];
 
 db.messages = [
   { id: 'm1', senderId: db.partnerId, content: 'Selam! Hediyen yolda 🎁', createdAt: iso(90) },

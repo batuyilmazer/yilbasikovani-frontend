@@ -239,11 +239,23 @@ export interface MatchInfoResponse {
 }
 
 // Discovery Questions types
+/**
+ * TEXT: free-text answer. CHOICE: the answer is one of `options`, sent as its text.
+ * A backend that does not send `type` yet only has free-text questions.
+ */
+export type DiscoveryQuestionType = 'TEXT' | 'CHOICE';
+
 export interface DiscoveryQuestion {
   id: string;
   text: string;
+  type?: DiscoveryQuestionType;
+  options?: string[];
   createdAt: string;
 }
+
+/** True when the question is answered by picking one of its options. */
+export const isChoiceQuestion = (question: DiscoveryQuestion): boolean =>
+  question.type === 'CHOICE' && !!question.options?.length;
 
 /** Longest free-text answer the backend accepts. */
 export const MAX_DISCOVERY_ANSWER_LENGTH = 1000;

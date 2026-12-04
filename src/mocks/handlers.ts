@@ -218,15 +218,23 @@ export const handlers = [
     '/questions/answer',
     authed(async ({ request }) => {
       const { questionId, answer } = (await request.json()) as { questionId: string; answer: string };
-      if (!db.questions.some((q) => q.id === questionId)) return fail(404, 'QUESTION_NOT_FOUND', 'Soru yok');
+      const question = db.questions.find((q) => q.id === questionId);
+      if (!question) return fail(404, 'QUESTION_NOT_FOUND', 'Question not found');
       if (db.myAnswers.some((a) => a.questionId === questionId)) {
-        return fail(409, 'ANSWER_ALREADY_EXISTS', 'Bu soruyu zaten cevapladın');
+        return fail(409, 'ANSWER_ALREADY_EXISTS', 'You already answered this question');
       }
-      db.myAnswers.push(makeAnswer(db.user.id, questionId, answer));
+      const text = answer?.trim() ?? '';
+      if (!text || text.length > 1000 || (question.options && !question.options.includes(text))) {
+        return fail(400, 'VALIDATION_ERROR', 'Validation failed');
+      }
+      db.myAnswers.push(makeAnswer(db.user.id, questionId, text));
       // A question you ask first gets a partner answer a few seconds later (seen on the next poll).
       if (!db.partnerAnswers.some((a) => a.questionId === questionId)) {
         setTimeout(
-          () => db.partnerAnswers.push(makeAnswer(db.partnerId, questionId, 'Güzel soru! 😊')),
+          () =>
+            db.partnerAnswers.push(
+              makeAnswer(db.partnerId, questionId, question.options ? question.options[0] : 'Güzel soru! 😊')
+            ),
           3000
         );
       }
