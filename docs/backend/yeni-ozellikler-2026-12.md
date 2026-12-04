@@ -237,7 +237,9 @@ Herkes gönderince tur erken bitiyor; süre dolunca eksik olanlar boş gönderil
 ### Oyunlar için frontend işi (büyük)
 
 - Ortak `gamesSocket` istemcisi: chat'teki token yenileme mantığı paylaşılmalı. Ack'li olaylar için `emitWithAck` sarmalayıcısı ve hata kodu → Türkçe metin eşlemesi gerekiyor.
-- Kelime yarışı: lobi (rastgele eşleşme ya da eşe davet), davet bildirimi (oyun sayfası dışında da toast; uygulama genelinde socket ya da push), oyun ekranı (çubuk animasyonu, kelime girişi, hamle listesi, hata geri bildirimi), sonuç ve geçmiş.
+- ✅ Kelime yarışı frontend'e bağlandı (`src/games/wordRace/`, rota `/games/word-race`). İki mod var: eşe davet (MATCH, eş her yerde "Match'in" olarak görünüyor, takma ad gerekmiyor) ve "Yabancıyla oyna" (RANDOM, `wordRace:queue`; `NICKNAME_REQUIRED` gelince takma ad penceresi açılıyor, kaydedince arama kendiliğinden tekrar deneniyor). Eşleşmesi olmayan doğrulanmış kullanıcılar yalnızca yabancıyla oynayabiliyor. `/games` socket'i oyun açıkken uygulama genelinde bağlı (`src/games/GamesBridge.tsx`), davet her sayfada toast olarak çıkıyor.
+- ✅ Takma ad: profil ayarlarında kart ve oyundaki seçim penceresi (`src/nickname/`), backend kuralları istemcide de kontrol ediliyor (küfür listesi hariç). Ortak altyapı: `src/api/socket.ts` (`createAuthedSocket`, `emitWithAck`), `src/utils/serverClock.ts`. Mock modunda bot eşle oynanabiliyor (`src/mocks/wordRace.ts`).
+- Çubuk konumu için not: `wordRace:state` içindeki `pos`, `turnStartedAt` anındaki değil `serverNow` anındaki konum. Frontend formülü `pos + yön × speed × (şimdi − serverNow)` olarak uyguluyor.
 - Çizim zinciri: oda oluştur/katıl, lobi, çizim tuvali (pointer events, renk ve kalınlık, geri al), tur zamanlayıcısı, ilerleme, sonda zincirlerin gösterimi, geçmiş, adım raporlama.
 - Push `url`'leri `/games/word-race` gibi yollar, rotalar buna göre adlandırılmalı.
 
