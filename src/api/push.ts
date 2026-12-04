@@ -8,18 +8,30 @@ import { apiFetch } from './apiFetch';
 /** Push is wired up only once the backend ships the endpoints below. */
 export const PUSH_ENABLED = import.meta.env.VITE_PUSH_ENABLED === 'true';
 
-/** What a push message carries. The service worker (public/push-sw.js) reads the same shape. */
-export type PushEventType = 'PHASE_CHANGED' | 'NEW_MESSAGE' | 'NEW_QUESTION' | 'QUESTION_ANSWERED';
+/** Notification types the backend sends; each one is also a preference the user can turn off. */
+export const PUSH_TYPES = ['announcements', 'matchReady', 'chatOpened', 'newMessage', 'gameInvites'] as const;
+export type PushEventType = (typeof PUSH_TYPES)[number];
 
+/**
+ * Tags the backend puts on its automatic pushes. The app's own background notifications use
+ * the same tags, so a push and a local notification about the same thing replace each other.
+ */
+export const PUSH_TAGS = {
+  matchReady: 'match-ready',
+  chatOpened: 'chat-opened',
+  newMessage: 'new-message',
+} as const;
+
+/** What a push message carries. The service worker (public/push-sw.js) reads the same shape. */
 export interface PushPayload {
   type: PushEventType;
   title: string;
   body: string;
   /** In-app path to open on click, e.g. "/chat". */
   url?: string;
-  /** Notifications with the same tag replace each other (e.g. "chat", "phase"). */
+  /** Notifications with the same tag replace each other (e.g. "new-message"). */
   tag?: string;
-  /** Unread count to show on the app icon; omitted = just a dot. */
+  /** Number to show on the app icon. The backend does not send it yet; without it the icon gets a dot. */
   badgeCount?: number;
 }
 

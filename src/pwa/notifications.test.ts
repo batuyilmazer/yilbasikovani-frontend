@@ -60,7 +60,7 @@ describe('notifications', () => {
   it('shows local notifications only while turned on', async () => {
     installNotificationApi();
     permission = 'granted';
-    const notification = { title: 'Eşleşmen hazır!', body: 'x', tag: 'phase', url: '/match' };
+    const notification = { title: 'Eşleşmen hazır!', body: 'x', tag: 'match-ready', url: '/match' };
 
     await showLocalNotification(notification);
     expect(showNotification).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe('notifications', () => {
     await showLocalNotification(notification);
     expect(showNotification).toHaveBeenCalledWith(
       'Eşleşmen hazır!',
-      expect.objectContaining({ tag: 'phase', data: { url: '/match' } })
+      expect.objectContaining({ tag: 'match-ready', data: { url: '/match' } })
     );
 
     await disableNotifications();

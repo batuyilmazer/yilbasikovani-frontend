@@ -1,4 +1,6 @@
 import type { AppState } from '../api/types';
+import { PUSH_TAGS } from '../api/push';
+import type { LocalNotification } from '../pwa/notifications';
 
 /**
  * Phase rules shared by every page. The backend decides the current phase (`GET /status`);
@@ -48,36 +50,40 @@ export const FEATURE_PHASES: Record<FeatureKey, readonly AppState[]> = {
 export const isFeatureOpen = (feature: FeatureKey, phase: AppState | null | undefined): boolean =>
   isOpenIn(FEATURE_PHASES[feature], phase);
 
+/** Tag of the phase notifications the backend has no push for. */
+const PHASE_TAG = 'phase';
+
 /**
- * Notification shown when the app notices a phase change while it is in the background.
- * Push messages from the backend should use the same texts, tag and url
- * (docs/backend/live-updates.md), so the two replace each other instead of doubling up.
+ * Notification shown when the app notices a phase change while it is in the background
+ * (status polling). For the phases the backend also pushes (matchReady, chatOpened), the
+ * texts, tag and url are the backend's, so the push and this notification replace each other.
  */
-export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, { title: string; body: string; url: string }>> = {
+export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, LocalNotification>> = {
   REGISTRATION_CLOSED: {
     title: 'Kayıtlar kapandı',
     body: 'Eşleşmeler yakında açıklanacak, takipte kal!',
+    tag: PHASE_TAG,
     url: '/home',
   },
   MATCHED_PHASE: {
     title: 'Eşleşmen hazır! 🎁',
-    body: 'Hediye arkadaşının profiline göz at.',
+    body: 'Secret Santa eşini görmek için uygulamayı aç.',
+    tag: PUSH_TAGS.matchReady,
     url: '/match',
   },
   DELIVERY_AND_CHAT_PHASE: {
-    title: 'Hediyeleşme başladı! 🎄',
-    body: 'Artık eşleştiğin kişiyle mesajlaşabilirsin.',
+    title: 'Sohbet açıldı 💬',
+    body: 'Artık eşinle mesajlaşabilirsin.',
+    tag: PUSH_TAGS.chatOpened,
     url: '/chat',
   },
   OVER: {
     title: 'Etkinlik sona erdi',
     body: 'Katıldığın için teşekkürler!',
+    tag: PHASE_TAG,
     url: '/home',
   },
 };
-
-/** Tag shared by phase notifications (local and push). */
-export const PHASE_NOTIFICATION_TAG = 'phase';
 
 /**
  * A minigame added after matching. Games are independent of any particular phase: each

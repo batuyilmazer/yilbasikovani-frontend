@@ -4,16 +4,27 @@ import { handleServiceWorkerMessage } from './swMessages';
 
 describe('handleServiceWorkerMessage', () => {
   it.each([
-    ['PHASE_CHANGED', 'status'],
-    ['NEW_MESSAGE', 'chat'],
-    ['NEW_QUESTION', 'questions'],
-    ['QUESTION_ANSWERED', 'questions'],
+    ['matchReady', 'status'],
+    ['chatOpened', 'status'],
+    ['newMessage', 'chat'],
   ] as const)('turns a %s push into a %s live event', (type, liveEvent) => {
     const listener = vi.fn();
     const stop = onLiveEvent(liveEvent, listener);
     handleServiceWorkerMessage({ source: 'yk-sw', kind: 'push', payload: { type } }, vi.fn());
     stop();
     expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it.each(['announcements', 'gameInvites'] as const)('refetches nothing for a %s push', (type) => {
+    const listeners = (['status', 'chat', 'questions'] as const).map((event) => {
+      const listener = vi.fn();
+      return { listener, stop: onLiveEvent(event, listener) };
+    });
+    handleServiceWorkerMessage({ source: 'yk-sw', kind: 'push', payload: { type } }, vi.fn());
+    listeners.forEach(({ listener, stop }) => {
+      stop();
+      expect(listener).not.toHaveBeenCalled();
+    });
   });
 
   it('navigates to in-app paths from a notification click', () => {

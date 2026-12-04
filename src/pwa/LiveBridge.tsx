@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
-import { PHASE_ANNOUNCEMENTS, PHASE_NOTIFICATION_TAG } from '../status/phaseConfig';
+import { PHASE_ANNOUNCEMENTS } from '../status/phaseConfig';
 import { useAppStatus, usePhaseChange } from '../status/useAppStatus';
 import { notifyInBackground, startClearingAttentionWhenVisible } from './attention';
 import { syncPushSubscription } from './notifications';
@@ -26,7 +26,7 @@ export function LiveBridge() {
   usePhaseChange((next) => {
     if (!isAuthenticated) return;
     const announcement = PHASE_ANNOUNCEMENTS[next];
-    if (announcement) notifyInBackground({ ...announcement, tag: PHASE_NOTIFICATION_TAG });
+    if (announcement) notifyInBackground(announcement);
   });
 
   // Leaving read-only "last seen" mode: the server is reachable again, refetch the status now

@@ -12,6 +12,7 @@ import { getMe } from '../api/auth';
 import { describeApiError, describeErrorCode } from '../api/errorMessages';
 import { onAppResume } from '../live/appResume';
 import { useLiveRefresh } from '../live/useLiveRefresh';
+import { PUSH_TAGS } from '../api/push';
 import { notifyInBackground } from '../pwa/attention';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
@@ -200,9 +201,9 @@ function Chat() {
         } else {
           // Only a hint without the content, which could show on a lock screen.
           notifyInBackground({
-            title: 'Yeni mesaj 💬',
-            body: 'Eşleştiğin kişi sana mesaj gönderdi.',
-            tag: 'chat',
+            title: 'Yeni mesaj 💌',
+            body: 'Secret Santa eşinden yeni bir mesajın var.',
+            tag: PUSH_TAGS.newMessage,
             url: '/chat',
           });
         }

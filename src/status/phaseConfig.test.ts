@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PHASE_ANNOUNCEMENTS,
   isFeatureOpen,
   isPhaseAtLeast,
   openMinigames,
@@ -62,5 +63,12 @@ describe('openMinigames', () => {
       ['guess', 'read-only'],
     ]);
     expect(openMinigames('REGISTRATION_OPEN', games)).toEqual([]);
+  });
+});
+
+describe('PHASE_ANNOUNCEMENTS', () => {
+  it('uses the tags and routes of the backend pushes, so the two replace each other', () => {
+    expect(PHASE_ANNOUNCEMENTS.MATCHED_PHASE).toMatchObject({ tag: 'match-ready', url: '/match' });
+    expect(PHASE_ANNOUNCEMENTS.DELIVERY_AND_CHAT_PHASE).toMatchObject({ tag: 'chat-opened', url: '/chat' });
   });
 });

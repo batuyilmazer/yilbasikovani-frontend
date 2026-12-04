@@ -6,11 +6,11 @@ export type ServiceWorkerMessage =
   | { source: 'yk-sw'; kind: 'push'; payload: Partial<PushPayload> }
   | { source: 'yk-sw'; kind: 'navigate'; url: string };
 
-export const LIVE_EVENT_FOR_PUSH: Record<PushEventType, LiveEventType> = {
-  PHASE_CHANGED: 'status',
-  NEW_MESSAGE: 'chat',
-  NEW_QUESTION: 'questions',
-  QUESTION_ANSWERED: 'questions',
+/** Data to refetch when a push arrives while a page is open. Types missing here change nothing on screen. */
+export const LIVE_EVENT_FOR_PUSH: Partial<Record<PushEventType, LiveEventType>> = {
+  matchReady: 'status',
+  chatOpened: 'status',
+  newMessage: 'chat',
 };
 
 const isServiceWorkerMessage = (data: unknown): data is ServiceWorkerMessage =>
