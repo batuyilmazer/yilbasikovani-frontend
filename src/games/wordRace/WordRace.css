@@ -398,3 +398,17 @@
 .word-race-history__opponent {
   color: #adbaae;
 }
+
+.word-race-history__report {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #adbaae;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.word-race-history__report:hover {
+  color: #f5e2cf;
+}

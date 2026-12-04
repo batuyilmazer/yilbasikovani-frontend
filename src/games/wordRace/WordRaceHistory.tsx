@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ReportDialog } from '../../reports/ReportDialog';
 import { describeApiError } from '../../api/errorMessages';
 import { getWordRaceHistory } from './api';
 import { RESULT_TITLES } from './messages';
@@ -19,6 +20,9 @@ export function WordRaceHistory({ refreshKey }: { refreshKey: string }) {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // The stranger game being reported, and the games already reported in this visit.
+  const [reporting, setReporting] = useState<WordRaceHistoryItem | null>(null);
+  const [reported, setReported] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async (nextPage: number) => {
     setLoading(true);
@@ -59,6 +63,22 @@ export function WordRaceHistory({ refreshKey }: { refreshKey: string }) {
                   {'partner' in item.opponent ? "Match'inle" : `${item.opponent.nickname ?? 'Yabancı'} ile`}
                 </span>{' '}
                 · {item.moveCount} kelime · {formatDate(item.startedAt)}
+                {'nickname' in item.opponent &&
+                  (reported.has(item.id) ? (
+                    <span className="word-race-history__reported"> · Bildirildi</span>
+                  ) : (
+                    <>
+                      {' · '}
+                      <button
+                        type="button"
+                        className="word-race-history__report"
+                        onClick={() => setReporting(item)}
+                        aria-label={`${item.opponent.nickname ?? 'Rakibi'} bildir`}
+                      >
+                        Bildir
+                      </button>
+                    </>
+                  ))}
               </span>
             </li>
           ))}
@@ -69,6 +89,17 @@ export function WordRaceHistory({ refreshKey }: { refreshKey: string }) {
         <button type="button" className="word-race-link-button" onClick={() => void load(page + 1)}>
           Daha fazla göster
         </button>
+      )}
+      {reporting && (
+        <ReportDialog
+          isOpen
+          onClose={() => setReporting(null)}
+          targetType="WORD_RACE_GAME"
+          targetId={reporting.id}
+          subject={'nickname' in reporting.opponent ? (reporting.opponent.nickname ?? 'Rakibin') : undefined}
+          context={'nickname' in reporting.opponent ? { nickname: reporting.opponent.nickname } : undefined}
+          onReported={() => setReported((current) => new Set(current).add(reporting.id))}
+        />
       )}
     </section>
   );

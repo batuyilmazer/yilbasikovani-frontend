@@ -5,6 +5,7 @@ import { NO_MATCH_MESSAGE, useHasMatch } from '../../status/matchStatus';
 import { useServerFeature } from '../../status/serverFeatures';
 import { useAppStatus } from '../../status/useAppStatus';
 import { secondsUntil, useNow } from '../../hooks/useNow';
+import { ReportDialog } from '../../reports/ReportDialog';
 import { SolidButton } from '../../components/ui/SolidButton';
 import { Modal } from '../../components/ui/Modal';
 import { useGamesConnection } from '../gamesSocket';
@@ -367,6 +368,8 @@ function Game({
 function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
   const opponent = opponentWords(result.opponent);
   const withStranger = !('partner' in result.opponent);
   // Again with the same kind of opponent: the match by invite, a stranger through the queue.
@@ -399,6 +402,24 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
           {withStranger ? 'Yeni rakip bul' : 'Tekrar oyna'}
         </SolidButton>
       </div>
+      {reported ? (
+        <p className="word-race-muted">Bildirimin alındı.</p>
+      ) : (
+        <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>
+          {withStranger ? 'Rakibini bildir' : "Match'ini bildir"}
+        </button>
+      )}
+      {reporting && (
+        <ReportDialog
+          isOpen
+          onClose={() => setReporting(false)}
+          targetType="WORD_RACE_GAME"
+          targetId={result.gameId}
+          subject={opponent.label}
+          context={'nickname' in result.opponent ? { nickname: result.opponent.nickname } : undefined}
+          onReported={() => setReported(true)}
+        />
+      )}
     </section>
   );
 }
