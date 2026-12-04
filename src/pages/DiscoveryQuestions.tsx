@@ -205,7 +205,7 @@ function DiscoveryQuestions() {
   if (loading) {
     return (
       <div className="discovery-container">
-        <Link to="/match-profile" className="discovery-back-link">
+        <Link to="/match" className="discovery-back-link">
           &lt; Geri
         </Link>
         <div className="discovery-loading">Yükleniyor...</div>
@@ -216,7 +216,7 @@ function DiscoveryQuestions() {
   if (error) {
     return (
       <div className="discovery-container">
-        <Link to="/match-profile" className="discovery-back-link">
+        <Link to="/match" className="discovery-back-link">
           &lt; Geri
         </Link>
         <div className="discovery-error">{error}</div>
@@ -226,7 +226,7 @@ function DiscoveryQuestions() {
 
   return (
     <div className="discovery-container">
-      <Link to="/match-profile" className="discovery-back-link">
+      <Link to="/match" className="discovery-back-link">
         &lt; Geri
       </Link>
 

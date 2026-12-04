@@ -104,8 +104,10 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* Old address, still in notifications and bookmarks from before. */}
+          <Route path="/match-profile" element={<Navigate to="/match" replace />} />
           <Route
-            path="/match-profile"
+            path="/match"
             element={
               <ProtectedRoute>
                 <MatchProfile />

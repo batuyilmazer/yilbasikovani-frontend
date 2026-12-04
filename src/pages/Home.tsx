@@ -56,7 +56,7 @@ function Home() {
                 alt="Biriyle Eşleştin!"
                 className="home-matched-image"
               />
-              <FramedButton to="/match-profile">Arkadaşının Profili</FramedButton>
+              <FramedButton to="/match">Arkadaşının Profili</FramedButton>
             </div>
           )}
         </div>

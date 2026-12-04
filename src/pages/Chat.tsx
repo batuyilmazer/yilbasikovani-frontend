@@ -374,7 +374,7 @@ function Chat() {
     return (
       <div className="chat-container">
         <div className="chat-container-inner">
-          <Link to="/match-profile" className="chat-back-link">
+          <Link to="/match" className="chat-back-link">
             &lt; Geri
           </Link>
           <div className="chat-error">
@@ -391,7 +391,7 @@ function Chat() {
     return (
       <div className="chat-container">
         <div className="chat-container-inner">
-          <Link to="/match-profile" className="chat-back-link">
+          <Link to="/match" className="chat-back-link">
             &lt; Geri
           </Link>
           <div className="chat-error">{error}</div>
@@ -414,7 +414,7 @@ function Chat() {
       />
       <div className="chat-container">
         <div className="chat-container-inner">
-          <Link to="/match-profile" className="chat-back-link">
+          <Link to="/match" className="chat-back-link">
             &lt; Geri
           </Link>
 

@@ -62,7 +62,7 @@ export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, { title: string; body
   MATCHED_PHASE: {
     title: 'Eşleşmen hazır! 🎁',
     body: 'Hediye arkadaşının profiline göz at.',
-    url: '/match-profile',
+    url: '/match',
   },
   DELIVERY_AND_CHAT_PHASE: {
     title: 'Hediyeleşme başladı! 🎄',
