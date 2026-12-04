@@ -135,30 +135,9 @@ describe('apiFetch', () => {
     });
   });
 
-  it('upper-cases the lower-case validation_error code from body validation', async () => {
-    const details = [{ path: ['email'], message: 'Sadece @itu.edu.tr' }];
-    fetchMock.mockResolvedValueOnce(json({ error: 'validation_error', details }, 400));
-
-    await expect(apiFetch('/auth/register', { skipAuth: true })).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR',
-      details,
-    });
-  });
-
-  it('swaps code and message when the backend sends them the wrong way round', async () => {
+  it('reads the unified error body', async () => {
     fetchMock.mockResolvedValueOnce(
-      json({ Error: 'REGISTRATION_OPEN phases are not open', message: 'PHASE_NOT_OPEN' }, 400)
-    );
-
-    await expect(apiFetch('/auth/register', { skipAuth: true })).rejects.toMatchObject({
-      code: 'PHASE_NOT_OPEN',
-      message: 'REGISTRATION_OPEN phases are not open',
-    });
-  });
-
-  it('keeps correctly ordered HttpError payloads', async () => {
-    fetchMock.mockResolvedValueOnce(
-      json({ Error: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' }, 401)
+      json({ error: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' }, 401)
     );
 
     await expect(apiFetch('/auth/login', { skipAuth: true, skipRefresh: true })).rejects.toMatchObject({
@@ -167,13 +146,26 @@ describe('apiFetch', () => {
     });
   });
 
-  it('falls back to a default message when the error body is not JSON', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 500 }));
+  it('reads Retry-After from a 429', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'RATE_LIMITED', message: 'Too many requests.' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '120' },
+      })
+    );
+
+    await expect(apiFetch('/auth/login', { skipAuth: true })).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+      retryAfterSeconds: 120,
+    });
+  });
+
+  it('derives the code from the status when the error body is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
 
     await expect(apiFetch('/status', { skipAuth: true })).rejects.toMatchObject({
-      status: 500,
-      code: 'UNKNOWN_ERROR',
-      message: 'Sunucu hatası. Lütfen daha sonra tekrar deneyin.',
+      status: 502,
+      code: 'INTERNAL_SERVER_ERROR',
     });
   });
 

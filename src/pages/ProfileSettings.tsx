@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { describeApiError, hasErrorCode } from '../api/errorMessages';
 import { useAuth } from '../contexts/useAuth';
 import { useAppStatus } from '../status/useAppStatus';
 import { useCanWrite } from '../hooks/useCanWrite';
@@ -15,6 +16,7 @@ function ProfileSettings() {
   const canWrite = useCanWrite();
   const { phase } = useAppStatus();
   const [step, setStep] = useState<LeaveStep>('closed');
+  const [failure, setFailure] = useState({ text: '', retryable: true });
 
   // Leaving uses /auth/delete-account, which the backend only accepts while registration is open.
   const canLeave = phase === 'REGISTRATION_OPEN' && canWrite;
@@ -25,7 +27,14 @@ function ProfileSettings() {
       // Keep this screen mounted so the outcome can be shown before signing out.
       await deleteAccount({ deferSignOut: true });
       setStep('left');
-    } catch {
+    } catch (err) {
+      setFailure({
+        text: describeApiError(err, {
+          INTERNAL_SERVER_ERROR: 'Şu anda çekilişten ayrılamadın. Birazdan tekrar deneyebilirsin.',
+        }),
+        // Registration closed in the meantime: trying again cannot help.
+        retryable: !hasErrorCode(err, 'ACCOUNT_DELETION_NOT_ALLOWED'),
+      });
       setStep('failed');
     }
   };
@@ -113,15 +122,15 @@ function ProfileSettings() {
 
         {step === 'failed' && (
           <div className="leave-dialog">
-            <p className="leave-dialog__text">
-              Şu anda çekilişten ayrılamadın. Birazdan tekrar deneyebilirsin.
-            </p>
+            <p className="leave-dialog__text">{failure.text}</p>
             <div className="leave-dialog__actions">
-              <SolidButton variant="primary" block onClick={() => void leave()}>
-                Tekrar Dene
-              </SolidButton>
+              {failure.retryable && (
+                <SolidButton variant="primary" block onClick={() => void leave()}>
+                  Tekrar Dene
+                </SolidButton>
+              )}
               <SolidButton block onClick={close}>
-                Vazgeç
+                {failure.retryable ? 'Vazgeç' : 'Tamam'}
               </SolidButton>
             </div>
           </div>

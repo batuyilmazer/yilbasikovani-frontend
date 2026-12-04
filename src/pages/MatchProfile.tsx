@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getMatchInfo } from '../api/match';
+import { describeApiError } from '../api/errorMessages';
 import { type MatchedParticipant, type Campus } from '../api/types';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
@@ -46,7 +47,14 @@ function MatchProfile() {
         if (cancelled) return;
         console.error('Eşleşme bilgisi alınamadı:', err);
         // Keep showing an already loaded match; only a first load shows the error.
-        if (!loadedRef.current) setError('Eşleşme bilgisi alınamadı. Lütfen tekrar deneyin.');
+        if (!loadedRef.current)
+          setError(
+            describeApiError(err, {
+              MATCH_NOT_FOUND:
+                'Bu çekilişte bir eşleşmen yok. E-postanı kayıtlar kapanmadan doğrulamadıysan eşleşmeye dahil edilmemiş olabilirsin.',
+              PHASE_NOT_OPEN: 'Eşleşmeler henüz açıklanmadı. Açıklandığında burada göreceksin.',
+            })
+          );
       } finally {
         if (!cancelled) setLoading(false);
       }

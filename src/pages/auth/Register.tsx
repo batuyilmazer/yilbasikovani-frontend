@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
-import { ApiException } from '../../api/apiFetch';
-import { describeApiError } from '../../api/errorMessages';
+import { describeApiError, hasErrorCode } from '../../api/errorMessages';
 import { type Department, type Gender } from '../../api/types';
 import PersonalInfoStep from './steps/PersonalInfoStep';
 import CredentialsStep from './steps/CredentialsStep';
@@ -123,7 +122,7 @@ const Register = () => {
       return;
     } catch (loginErr) {
       // Login failed - check if it's invalid credentials (account might not exist or wrong password)
-      if (loginErr instanceof ApiException && loginErr.code === 'INVALID_CREDENTIALS') {
+      if (hasErrorCode(loginErr, 'INVALID_CREDENTIALS')) {
         // Account might not exist or password is wrong
         // Continue with registration flow - if account exists, we'll catch it at submit
         setStep(STEP_PERSONAL_INFO);
@@ -249,16 +248,17 @@ const Register = () => {
       // Last step: the account stays out of the draw until the address is verified.
       void navigate('/verify-pending', { replace: true });
     } catch (err) {
-      if (err instanceof ApiException && err.code === 'EMAIL_IN_USE') {
-        setError('Bu eposta zaten kullanılıyor');
+      if (hasErrorCode(err, 'EMAIL_IN_USE')) {
+        setError('Bu e-posta adresiyle zaten bir hesap var.');
         setErrorSubMessage(
-          'Eğer daha önce kayıt olmadıysanız 30 dakika sonra tekrar deneyin, sorun düzelecektir.'
+          'Daha önce kayıt olup e-postanı doğrulamadıysan, doğrulanmayan kayıtlar 30 dakika içinde silinir; sonra tekrar deneyebilirsin. Hesabın varsa giriş yap.'
         );
       } else {
         setError(
           describeApiError(err, {
             PHASE_NOT_OPEN: 'Kayıtlar şu anda kapalı.',
-            FORBIDDEN: 'Kayıtlar şu anda kapalı.',
+            VALIDATION_ERROR:
+              'Kayıt bilgilerin doğrulanamadı. Sayfayı yenileyip tekrar dene; sorun sürerse organizatörlere haber ver.',
           })
         );
         setErrorSubMessage('');

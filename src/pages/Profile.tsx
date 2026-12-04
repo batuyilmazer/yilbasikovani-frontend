@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { DEPARTMENT_LABELS } from '../api/types';
+import { VERIFY_MAIL_ERRORS, describeApiError, hasErrorCode } from '../api/errorMessages';
 import { requestVerificationEmail } from '../api/auth';
 import { SolidButton } from '../components/ui/SolidButton';
 import { useCanWrite } from '../hooks/useCanWrite';
@@ -17,9 +18,10 @@ import './Profile.css';
 type SendState = 'idle' | 'sending' | 'sent' | 'error';
 
 function Profile() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, refreshUser } = useAuth();
   const canWrite = useCanWrite();
   const [sendState, setSendState] = useState<SendState>('idle');
+  const [sendError, setSendError] = useState('');
   const [attempted, setAttempted] = useState(() => hasAttemptedVerification(user?.email));
 
   const sendVerification = async () => {
@@ -29,7 +31,14 @@ function Profile() {
       markVerificationAttempted(user?.email);
       setAttempted(true);
       setSendState('sent');
-    } catch {
+    } catch (err) {
+      // Verified in the meantime (e.g. on another device): reload to show it.
+      if (hasErrorCode(err, 'EMAIL_ALREADY_VERIFIED')) {
+        void refreshUser();
+        setSendState('idle');
+        return;
+      }
+      setSendError(describeApiError(err, VERIFY_MAIL_ERRORS));
       setSendState('error');
     }
   };
@@ -99,7 +108,7 @@ function Profile() {
               )}
               {sendState === 'error' && (
                 <p className="profile-verify-note profile-verify-note--error" role="alert">
-                  E-posta gönderilemedi. Lütfen tekrar dene.
+                  {sendError}
                 </p>
               )}
             </div>

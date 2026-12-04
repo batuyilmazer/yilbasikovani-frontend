@@ -296,6 +296,12 @@ button.discovery-question-option {
   border-color: #6a9c6e;
 }
 
+.discovery-modal-error {
+  margin-top: 1rem;
+  color: #ff9b9b;
+  font-size: 0.875rem;
+}
+
 /* Modal actions */
 .discovery-modal-actions {
   display: flex;

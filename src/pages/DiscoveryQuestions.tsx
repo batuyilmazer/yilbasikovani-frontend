@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getQuestions, getMyAnswers, getPartnerAnswers, answerQuestion } from '../api/questions';
-import type { DiscoveryQuestion, QuestionAnswer } from '../api/types';
+import { describeApiError, hasErrorCode } from '../api/errorMessages';
+import { MAX_DISCOVERY_ANSWER_LENGTH, type DiscoveryQuestion, type QuestionAnswer } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import { useCanWrite } from '../hooks/useCanWrite';
 import { useLiveRefresh } from '../live/useLiveRefresh';
@@ -28,6 +29,8 @@ function DiscoveryQuestions() {
   const [selectedQuestion, setSelectedQuestion] = useState<DiscoveryQuestion | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Shown inside the dialog, so a failed answer does not replace the page.
+  const [submitError, setSubmitError] = useState('');
   // Read-only while answers cannot reach the server; cached ones are still shown.
   // Also pauses live refresh: offline, the service worker would only return the cache.
   const canWrite = useCanWrite();
@@ -66,7 +69,13 @@ function DiscoveryQuestions() {
       }
     } catch (err) {
       console.error('Veri alınamadı:', err);
-      if (!quiet) setError('Veriler yüklenemedi. Lütfen tekrar deneyin.');
+      if (!quiet)
+        setError(
+          describeApiError(err, {
+            MATCH_NOT_FOUND: 'Bir eşleşmen olmadığı için keşif soruları sana açık değil.',
+            PHASE_NOT_OPEN: 'Keşif soruları eşleşmeler açıklandıktan sonra açılır.',
+          })
+        );
     } finally {
       setLoading(false);
     }
@@ -116,6 +125,7 @@ function DiscoveryQuestions() {
     setModalMode('ask');
     setSelectedQuestion(null);
     setAnswerText('');
+    setSubmitError('');
     setShowModal(true);
   };
 
@@ -123,6 +133,7 @@ function DiscoveryQuestions() {
     setModalMode('answer');
     setSelectedQuestion(question);
     setAnswerText('');
+    setSubmitError('');
     setShowModal(true);
   };
 
@@ -130,6 +141,13 @@ function DiscoveryQuestions() {
     setShowModal(false);
     setSelectedQuestion(null);
     setAnswerText('');
+    setSubmitError('');
+  };
+
+  const handleSelectQuestion = (question: DiscoveryQuestion) => {
+    if (question.id !== selectedQuestion?.id) setAnswerText('');
+    setSelectedQuestion(question);
+    setSubmitError('');
   };
 
   const modalRef = useRef<HTMLDivElement>(null);
@@ -142,14 +160,28 @@ function DiscoveryQuestions() {
     if (!selectedQuestion || !answerText.trim()) return;
 
     setSubmitting(true);
+    setSubmitError('');
     try {
       await answerQuestion(selectedQuestion.id, answerText.trim());
       handleCloseModal();
       // Refresh in place, without the full-page loader
-      await fetchData();
+      await fetchData({ quiet: true });
     } catch (err) {
       console.error('Cevap gönderilemedi:', err);
-      setError('Cevap gönderilemedi. Lütfen tekrar deneyin.');
+      if (hasErrorCode(err, 'ANSWER_ALREADY_EXISTS')) {
+        // Answered from another tab or device: show the saved answer.
+        handleCloseModal();
+        await fetchData({ quiet: true });
+        return;
+      }
+      setSubmitError(
+        describeApiError(err, {
+          VALIDATION_ERROR: `Cevabın boş olamaz ve en fazla ${MAX_DISCOVERY_ANSWER_LENGTH} karakter olabilir.`,
+          PHASE_NOT_OPEN: 'Keşif soruları şu anda kapalı, cevabın gönderilemedi.',
+        })
+      );
+      // The question may have been removed: reload the list behind the dialog.
+      if (hasErrorCode(err, 'QUESTION_NOT_FOUND')) void fetchData({ quiet: true });
     } finally {
       setSubmitting(false);
     }
@@ -328,7 +360,7 @@ function DiscoveryQuestions() {
                     key={q.id}
                     className={`discovery-question-option ${selectedQuestion?.id === q.id ? 'selected' : ''}`}
                     aria-pressed={selectedQuestion?.id === q.id}
-                    onClick={() => setSelectedQuestion(q)}
+                    onClick={() => handleSelectQuestion(q)}
                   >
                     <span className="discovery-question-option__text">{q.text}</span>
                   </button>
@@ -353,6 +385,12 @@ function DiscoveryQuestions() {
                   disabled={submitting}
                 />
               </div>
+            )}
+
+            {submitError && (
+              <p className="discovery-modal-error" role="alert">
+                {submitError}
+              </p>
             )}
 
             <div className="discovery-modal-actions">

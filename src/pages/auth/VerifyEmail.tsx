@@ -12,7 +12,8 @@ type VerifyStatus = 'loading' | 'success' | 'error' | 'no-token';
 const VERIFY_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
   used: 'Bu doğrulama linki daha önce kullanılmış.',
   expired: 'Doğrulama linki geçersiz veya süresi dolmuş.',
-  unauthorized: 'Doğrulama başarısız. Lütfen giriş yapın ve tekrar deneyin.',
+  unauthorized:
+    'Bu link e-posta doğrulaması için geçerli değil. Lütfen giriş yapıp yeni bir doğrulama maili isteyin.',
 };
 
 const VerifyEmail = () => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { requestVerificationEmail } from '../api/auth';
+import { VERIFY_MAIL_ERRORS, describeApiError, hasErrorCode } from '../api/errorMessages';
 import { useCanWrite } from '../hooks/useCanWrite';
 import { useAuth } from '../contexts/useAuth';
 import {
@@ -19,11 +20,8 @@ const LINES: Record<'home' | 'register', Record<Exclude<SendState, 'sending'>, s
       'E-postanı doğrulamadığın takdirde sisteme katılamazsın.',
       'E-postası doğrulanmayan hesaplar 30 dakika içerisinde silinir.',
     ],
-    error: [
-      'E-posta gönderilemedi.',
-      'Eşleşebilmek için adresini doğrulaman gerekiyor.',
-      'E-postayı göndermek için tekrar dene.',
-    ],
+    // The first line is replaced by the reason the mail could not be sent.
+    error: ['E-posta gönderilemedi.', 'Eşleşebilmek için adresini doğrulaman gerekiyor.'],
     sent: [
       'Gelen kutunu kontrol et.',
       'E-postanın ulaşması birkaç dakika sürebilir.',
@@ -36,15 +34,12 @@ const LINES: Record<'home' | 'register', Record<Exclude<SendState, 'sending'>, s
       'Adresin doğrulanana kadar eşleşmeye dahil edilmezsin.',
       'Gelen kutundaki doğrulama bağlantısını aç.',
     ],
-    error: [
-      'E-posta gönderilemedi.',
-      'Adresin doğrulanana kadar eşleşmeye dahil edilmezsin.',
-      'E-postayı göndermek için tekrar dene.',
-    ],
+    error: ['E-posta gönderilemedi.', 'Adresin doğrulanana kadar eşleşmeye dahil edilmezsin.'],
+    // The backend sends the first verification mail by itself when the account is created.
     sent: [
-      'Gelen kutunu kontrol et.',
-      'E-postanın ulaşması birkaç dakika sürebilir.',
-      'Çekilişe katılmak için e-postadaki doğrulama bağlantısını aç.',
+      'Doğrulama bağlantısını İTÜ e-posta adresine gönderdik.',
+      'E-postanın ulaşması birkaç dakika sürebilir, spam klasörüne de bak.',
+      'Adresin doğrulanana kadar eşleşmeye dahil edilmezsin.',
     ],
   },
 };
@@ -57,8 +52,10 @@ interface EmailVerifyCardProps {
 /** Red card that asks the user to verify their address and sends the verification e-mail. */
 export function EmailVerifyCard({ context = 'home' }: EmailVerifyCardProps) {
   const canWrite = useCanWrite();
-  const { user } = useAuth();
-  const [state, setState] = useState<SendState>('idle');
+  const { user, refreshUser } = useAuth();
+  // Right after registration the first mail is already on its way.
+  const [state, setState] = useState<SendState>(context === 'register' ? 'sent' : 'idle');
+  const [errorText, setErrorText] = useState('');
   const [attempted, setAttempted] = useState(() => hasAttemptedVerification(user?.email));
 
   const send = async () => {
@@ -68,12 +65,22 @@ export function EmailVerifyCard({ context = 'home' }: EmailVerifyCardProps) {
       markVerificationAttempted(user?.email);
       setAttempted(true);
       setState('sent');
-    } catch {
+    } catch (err) {
+      // Verified in the meantime (e.g. on another device): reload so the page moves on.
+      if (hasErrorCode(err, 'EMAIL_ALREADY_VERIFIED')) {
+        void refreshUser();
+        setState('sent');
+        return;
+      }
+      setErrorText(describeApiError(err, VERIFY_MAIL_ERRORS));
       setState('error');
     }
   };
 
-  const copy = LINES[context][state === 'sending' ? 'idle' : state];
+  const lines = LINES[context][state === 'sending' ? 'idle' : state];
+  const copy = state === 'error' && errorText ? [errorText, ...lines.slice(1)] : lines;
+  // After registration the card opens as "sent"; the user can still ask for a new mail.
+  const canResend = context === 'register' && state === 'sent';
   const title =
     state === 'sent' ? 'Doğrulama e-postası gönderildi' : `E-posta adresin ${unverifiedLabel(attempted)}`;
 
@@ -85,7 +92,7 @@ export function EmailVerifyCard({ context = 'home' }: EmailVerifyCardProps) {
           <p key={line}>{line}</p>
         ))}
       </div>
-      {state !== 'sent' && (
+      {(state !== 'sent' || canResend) && (
         <FramedButton
           variant="danger"
           size="compact"
@@ -97,7 +104,9 @@ export function EmailVerifyCard({ context = 'home' }: EmailVerifyCardProps) {
             ? 'Gönderiliyor…'
             : state === 'error'
               ? 'Tekrar Dene'
-              : 'Doğrulama maili gönder'}
+              : canResend
+                ? 'Maili tekrar gönder'
+                : 'Doğrulama maili gönder'}
         </FramedButton>
       )}
     </section>

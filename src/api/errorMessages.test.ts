@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ApiException } from './apiFetch';
-import { GENERIC_ERROR_MESSAGE, describeApiError, getEmailTokenProblem } from './errorMessages';
+import {
+  GENERIC_ERROR_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  describeApiError,
+  getEmailTokenProblem,
+} from './errorMessages';
 
 describe('describeApiError', () => {
   it('uses the page wording for known codes', () => {
@@ -10,12 +15,29 @@ describe('describeApiError', () => {
     );
   });
 
-  it('joins validation details', () => {
-    const error = new ApiException(400, 'VALIDATION_ERROR', 'Invalid', [
-      { path: ['email'], message: 'E-posta geçersiz.' },
-      { path: ['password'], message: 'Şifre kısa.' },
+  it('does not show English validation details', () => {
+    const error = new ApiException(400, 'VALIDATION_ERROR', 'Validation failed', [
+      { path: ['password'], message: 'Too small: expected string to have >=8 characters' },
     ]);
-    expect(describeApiError(error)).toBe('E-posta geçersiz. Şifre kısa.');
+    expect(describeApiError(error)).toBe('Girdiğin bilgilerden bazıları geçersiz. Kontrol edip tekrar dene.');
+  });
+
+  it('mentions the wait when a 429 carries Retry-After', () => {
+    expect(describeApiError(new ApiException(429, 'RATE_LIMITED', 'Too many', undefined, 300))).toBe(
+      'Çok fazla deneme yaptın. Lütfen 5 dakika sonra tekrar dene.'
+    );
+    expect(describeApiError(new ApiException(429, 'RATE_LIMITED', 'Too many'))).toBe(
+      'Çok fazla deneme yaptın. Lütfen birkaç dakika bekleyip tekrar dene.'
+    );
+  });
+
+  it.each([
+    ['ACCOUNT_LOCKED', 403, /15 dakikalığına kilitlendi/],
+    ['ACCOUNT_SUSPENDED', 403, /askıya alındı/],
+    ['EMAIL_ALREADY_VERIFIED', 409, /zaten doğrulanmış/],
+    ['ANSWER_ALREADY_EXISTS', 409, /zaten cevapladın/],
+  ])('words %s', (code, status, expected) => {
+    expect(describeApiError(new ApiException(status, code, 'English text'))).toMatch(expected);
   });
 
   it('words known backend codes in Turkish unless the page overrides them', () => {
@@ -26,10 +48,16 @@ describe('describeApiError', () => {
     );
   });
 
-  it('falls back to the backend message, then to a generic one', () => {
-    expect(describeApiError(new ApiException(500, 'X', 'Sunucu hatası.'))).toBe('Sunucu hatası.');
-    expect(describeApiError(new ApiException(500, 'X', ''))).toBe(GENERIC_ERROR_MESSAGE);
-    expect(describeApiError(new TypeError('Failed to fetch'))).toBe(GENERIC_ERROR_MESSAGE);
+  it('never shows the English backend message: falls back to the status, then a generic text', () => {
+    expect(describeApiError(new ApiException(500, 'X', 'Internal Server Error'))).toBe(
+      'Sunucuda bir sorun oluştu. Lütfen biraz sonra tekrar dene.'
+    );
+    expect(describeApiError(new ApiException(418, 'X', 'teapot'))).toBe(GENERIC_ERROR_MESSAGE);
+    expect(describeApiError(new Error('boom'))).toBe(GENERIC_ERROR_MESSAGE);
+  });
+
+  it('tells a missing connection apart', () => {
+    expect(describeApiError(new TypeError('Failed to fetch'))).toBe(NETWORK_ERROR_MESSAGE);
   });
 });
 

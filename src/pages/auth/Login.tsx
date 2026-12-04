@@ -49,7 +49,7 @@ const Login = () => {
       await login({ email, password });
       void navigate(from, { replace: true });
     } catch (err) {
-      setError(describeApiError(err, { INVALID_CREDENTIALS: 'E-posta veya şifre hatalı.' }));
+      setError(describeApiError(err, { VALIDATION_ERROR: 'Geçerli bir İTÜ e-posta adresi ve şifre gir.' }));
     } finally {
       setIsSubmitting(false);
     }

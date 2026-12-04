@@ -3,29 +3,42 @@ import type { RefreshResponse } from './types';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
 import { clearUserSnapshot } from '../pwa/userSnapshot';
 
+/** One validation problem in a VALIDATION_ERROR body (a Zod issue). */
+export interface ValidationIssue {
+  path: Array<string | number>;
+  message: string;
+}
+
+/**
+ * Error body the backend sends for every failure: `{ error: CODE, message, details? }`.
+ * `message` is English and meant for developers; the UI words errors by `error` (the code).
+ */
 export interface ApiError {
-  Error?: string;
   error?: string;
   message?: string;
-  details?: Array<{ path: string[]; message: string }>;
+  details?: unknown;
 }
 
 export class ApiException extends Error {
   public status: number;
   public code: string;
-  public details?: Array<{ path: string[]; message: string }>;
+  public details?: ValidationIssue[];
+  /** From the Retry-After header of a 429, when the browser can read it. */
+  public retryAfterSeconds?: number;
 
   constructor(
     status: number,
     code: string,
     message: string,
-    details?: Array<{ path: string[]; message: string }>
+    details?: ValidationIssue[],
+    retryAfterSeconds?: number
   ) {
     super(message);
     this.name = 'ApiException';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -80,11 +93,7 @@ async function requestNewAccessToken(): Promise<boolean> {
 
   if (!response.ok) {
     clearAccessToken();
-    const error = new ApiException(
-      response.status,
-      'REFRESH_FAILED',
-      getDefaultErrorMessage(response.status)
-    );
+    const error = new ApiException(response.status, 'REFRESH_FAILED', `Refresh failed (${response.status})`);
     if (!isSessionRejection(error)) throw error;
     // The server ended the session: remove everything stored for this user.
     clearUserSnapshot();
@@ -169,9 +178,8 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
       // Response might not be JSON
     }
 
-    const { code, message } = normalizeErrorPayload(errorData, response.status);
-
-    throw new ApiException(response.status, code, message, errorData.details);
+    const { code, message, details } = normalizeErrorPayload(errorData, response.status);
+    throw new ApiException(response.status, code, message, details, readRetryAfter(response));
   }
 
   // Handle empty responses
@@ -183,48 +191,30 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
   return {} as T;
 }
 
-const ERROR_CODE_PATTERN = /^[A-Za-z]+(?:_[A-Za-z]+)*$/;
-const isErrorCode = (value: string | undefined): value is string =>
-  !!value && ERROR_CODE_PATTERN.test(value) && value === value.toUpperCase();
-
-/**
- * Turns a backend error body into a code and a message.
- * Works around two backend quirks:
- * - body validation answers `error: "validation_error"` (lower case), Zod errors `VALIDATION_ERROR`;
- * - many HttpError calls pass (code, message) to a (message, code) constructor, so the code
- *   arrives in `message` and the description in `Error`.
- */
-export function normalizeErrorPayload(data: ApiError, status: number): { code: string; message: string } {
-  let code = data.Error || data.error || '';
-  let message = data.message || '';
-
-  if (/^[a-z]+(?:_[a-z]+)*$/.test(code)) code = code.toUpperCase();
-
-  if (!isErrorCode(code) && isErrorCode(message)) {
-    [code, message] = [message, code];
-  }
-
-  return {
-    code: code || 'UNKNOWN_ERROR',
-    message: message || getDefaultErrorMessage(status),
-  };
+/** Status-based code for bodies without one (proxy errors, HTML error pages). */
+function codeForStatus(status: number): string {
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 413) return 'PAYLOAD_TOO_LARGE';
+  if (status === 429) return 'RATE_LIMITED';
+  if (status >= 500) return 'INTERNAL_SERVER_ERROR';
+  return 'UNKNOWN_ERROR';
 }
 
-function getDefaultErrorMessage(status: number): string {
-  switch (status) {
-    case 400:
-      return 'Geçersiz istek.';
-    case 401:
-      return 'Oturum süreniz doldu. Lütfen tekrar giriş yapın.';
-    case 403:
-      return 'Bu işlem için yetkiniz yok.';
-    case 404:
-      return 'Kaynak bulunamadı.';
-    case 409:
-      return 'Çakışma hatası.';
-    case 500:
-      return 'Sunucu hatası. Lütfen daha sonra tekrar deneyin.';
-    default:
-      return 'Bir hata oluştu.';
-  }
+/** Reads the backend error body `{ error, message, details? }` into a code, message and issues. */
+export function normalizeErrorPayload(
+  data: ApiError,
+  status: number
+): { code: string; message: string; details?: ValidationIssue[] } {
+  const code = typeof data.error === 'string' && data.error ? data.error : codeForStatus(status);
+  const message = typeof data.message === 'string' ? data.message : '';
+  const details = Array.isArray(data.details) ? (data.details as ValidationIssue[]) : undefined;
+  return { code, message, details };
+}
+
+function readRetryAfter(response: Response): number | undefined {
+  const value = Number(response.headers.get('retry-after'));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
 }

@@ -229,6 +229,9 @@ export interface DiscoveryQuestion {
   createdAt: string;
 }
 
+/** Longest free-text answer the backend accepts. */
+export const MAX_DISCOVERY_ANSWER_LENGTH = 1000;
+
 export interface QuestionAnswer {
   id: string;
   participantId: string;

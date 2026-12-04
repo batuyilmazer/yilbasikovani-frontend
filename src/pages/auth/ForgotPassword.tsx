@@ -38,7 +38,10 @@ const ForgotPassword = () => {
     } catch (err) {
       setStatus('error');
       setError(
-        describeApiError(err, { NOT_FOUND: 'Bu e-posta adresi ile kayıtlı bir kullanıcı bulunamadı.' })
+        describeApiError(err, {
+          RATE_LIMITED: 'Çok fazla şifre sıfırlama isteği gönderildi. Lütfen 15 dakika sonra tekrar dene.',
+          VALIDATION_ERROR: 'Geçerli bir İTÜ e-posta adresi gir.',
+        })
       );
     } finally {
       setIsSubmitting(false);
@@ -103,8 +106,8 @@ const ForgotPassword = () => {
           <div className="forgot-password-icon success">✓</div>
           <h1 className="forgot-password-title">E-posta Gönderildi!</h1>
           <p className="forgot-password-message">
-            <strong>{email}</strong> adresine şifre sıfırlama bağlantısı gönderdik. Lütfen e-posta kutunuzu
-            kontrol edin ve bağlantıya tıklayın.
+            <strong>{email}</strong> adresiyle kayıtlı bir hesap varsa, şifre sıfırlama bağlantısını
+            gönderdik. Lütfen e-posta kutunuzu kontrol edin ve bağlantıya tıklayın.
           </p>
           <p className="forgot-password-note">
             E-postayı görmüyorsanız spam klasörünü kontrol etmeyi unutmayın.

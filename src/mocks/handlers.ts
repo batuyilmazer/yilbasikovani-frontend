@@ -86,6 +86,9 @@ export const handlers = [
       },
     };
     accounts.save(body.password, user);
+    // Like the backend, the verification mail goes out on registration. No inbox in the
+    // mock: act as if its link was opened a moment after the verify-pending page shows.
+    setTimeout(() => location.assign('/auth/verify-email?token=mock-token'), 2500);
     return HttpResponse.json({ newUser: user, ...signIn(user) }, { status: 201 });
   }),
   http.post('/auth/refresh', () =>
@@ -101,6 +104,7 @@ export const handlers = [
   }),
   http.post('/auth/2fa', async ({ request }) => {
     const { scope } = (await request.json()) as { scope?: string };
+    if (db.user.emailVerified) return fail(409, 'EMAIL_ALREADY_VERIFIED', 'Email is already verified.');
     // No inbox in the mock: act as if the link in the email was clicked a moment later,
     // so the real verify page runs and refreshes the user.
     if (scope === 'verify-email') {
@@ -121,7 +125,11 @@ export const handlers = [
     '/auth/delete-account',
     authed(() => {
       if (getPhase() !== 'REGISTRATION_OPEN') {
-        return fail(403, 'ACCOUNT_DELETION_NOT_ALLOWED', 'Bu fazda hesap silinemez');
+        return fail(
+          400,
+          'ACCOUNT_DELETION_NOT_ALLOWED',
+          'You can not delete your account after the matches are made.'
+        );
       }
       accounts.remove(db.user.email);
       session.end();
@@ -151,7 +159,8 @@ export const handlers = [
   http.get(
     '/match',
     authed(() => {
-      if (!phaseAtLeast('MATCHED_PHASE')) return fail(403, 'PHASE_NOT_OPEN', 'Eşleşmeler henüz açıklanmadı');
+      if (!phaseAtLeast('MATCHED_PHASE'))
+        return fail(400, 'PHASE_NOT_OPEN', 'MATCHED_PHASE phase is not open');
       const body: MatchInfoResponse = {
         matchedParticipant: {
           firstName: 'A***',
@@ -209,7 +218,8 @@ export const handlers = [
   http.get(
     '/chat/messages',
     authed(({ request }) => {
-      if (!phaseAtLeast('DELIVERY_AND_CHAT_PHASE')) return fail(403, 'PHASE_NOT_OPEN', 'Chat henüz açılmadı');
+      if (!phaseAtLeast('DELIVERY_AND_CHAT_PHASE'))
+        return fail(400, 'PHASE_NOT_OPEN', 'DELIVERY_AND_CHAT_PHASE phase is not open');
       const params = new URL(request.url).searchParams;
       const limit = Number(params.get('limit') ?? 50);
       const offset = Number(params.get('offset') ?? 0);

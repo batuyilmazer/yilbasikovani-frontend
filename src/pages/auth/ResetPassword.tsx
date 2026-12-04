@@ -11,7 +11,8 @@ type ResetPasswordStatus = 'form' | 'loading' | 'success' | 'error' | 'no-token'
 const RESET_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
   used: 'Bu şifre sıfırlama linki daha önce kullanılmış. Lütfen yeni bir link talep edin.',
   expired: 'Şifre sıfırlama linki geçersiz veya süresi dolmuş. Lütfen yeni bir link talep edin.',
-  unauthorized: 'Token geçersiz. Lütfen e-postadaki linki tekrar kullanın.',
+  unauthorized:
+    'Bu link şifre sıfırlama için geçerli değil. Lütfen e-postadaki linki kullanın ya da yeni bir link talep edin.',
 };
 
 const ResetPassword = () => {
@@ -75,7 +76,11 @@ const ResetPassword = () => {
     } catch (err) {
       setStatus('error');
       const problem = getEmailTokenProblem(err);
-      setError(problem ? RESET_TOKEN_MESSAGES[problem] : describeApiError(err));
+      setError(
+        problem
+          ? RESET_TOKEN_MESSAGES[problem]
+          : describeApiError(err, { VALIDATION_ERROR: 'Şifren en az 8 karakter olmalı.' })
+      );
     } finally {
       setIsSubmitting(false);
     }
