@@ -1,15 +1,18 @@
 import { ws } from 'msw';
 import type { ChatMessage } from '../api/types';
-import { ACCESS_TOKEN, db } from './state';
+import { ACCESS_TOKEN, db, getPhase } from './state';
+import { connectWordRace, handleWordRaceEvent } from './wordRace';
 
 /**
- * Minimal socket.io server over MSW's WebSocket interception, enough for the chat page:
- * the `/chat` namespace handshake, `joinedRoom`, `sendMessage` → `newMessage`, and a canned
- * partner reply. Like the backend, it refuses a bad token in the handshake (`connect_error`
- * with `data.code`) and refuses the default namespace.
+ * Minimal socket.io server over MSW's WebSocket interception:
+ * - `/chat`: handshake, `joinedRoom`, `sendMessage` → `newMessage`, and a canned partner reply;
+ * - `/games`: the word race against a bot (./wordRace.ts), events answered with acks.
+ * Like the backend, it refuses a bad token in the handshake (`connect_error` with `data.code`)
+ * and refuses the default namespace. Namespaces share one connection (socket.io multiplexing).
  *
  * Wire format (Engine.IO v4 + Socket.IO v5): `0{…}` open, `2`/`3` ping/pong,
- * `40/chat,{…}` connect, `44/chat,{…}` connect error, `42/chat,[event, data]` event.
+ * `40/chat,{…}` connect, `44/chat,{…}` connect error, `42/chat,[event, data]` event,
+ * `42/games,7[event, data]` event expecting ack 7, `43/games,7[reply]` the ack.
  */
 const PING_INTERVAL = 25_000;
 // socket.io-client connects to `ws://<page origin>/socket.io/?EIO=4&transport=websocket`.
@@ -21,6 +24,7 @@ const REPLIES = ['Haha, aynen 😄', 'Teslimat için kampüste buluşalım mı?'
 let nextId = 1000;
 
 const CHAT_NAMESPACE = '/chat';
+const GAMES_NAMESPACE = '/games';
 
 /** Splits `/chat,{…}` into the namespace and the JSON payload; no prefix means `/`. */
 function splitPacket(rest: string): { namespace: string; payload: string } {
@@ -38,8 +42,10 @@ export const socketHandlers = [
       server.connect();
       return;
     }
-    const send = (event: string, data: unknown) =>
-      client.send(`42${CHAT_NAMESPACE},${JSON.stringify([event, data])}`);
+    const sendTo = (namespace: string) => (event: string, data: unknown) =>
+      client.send(`42${namespace},${JSON.stringify([event, data])}`);
+    const send = sendTo(CHAT_NAMESPACE);
+    let closeGames: (() => void) | null = null;
     const refuse = (namespace: string, code: string, message: string) =>
       client.send(
         `44${namespace === '/' ? '' : `${namespace},`}${JSON.stringify({ message, data: { code, message } })}`
@@ -49,7 +55,10 @@ export const socketHandlers = [
       `0${JSON.stringify({ sid: `mock-${Date.now()}`, upgrades: [], pingInterval: PING_INTERVAL, pingTimeout: 20_000, maxPayload: 1e6 })}`
     );
     const ping = setInterval(() => client.send('2'), PING_INTERVAL);
-    client.addEventListener('close', () => clearInterval(ping));
+    client.addEventListener('close', () => {
+      clearInterval(ping);
+      closeGames?.();
+    });
 
     client.addEventListener('message', (event) => {
       if (typeof event.data !== 'string') return;
@@ -57,7 +66,7 @@ export const socketHandlers = [
 
       if (packet.startsWith('40')) {
         const { namespace, payload } = splitPacket(packet.slice(2));
-        if (namespace !== CHAT_NAMESPACE) {
+        if (namespace !== CHAT_NAMESPACE && namespace !== GAMES_NAMESPACE) {
           refuse(namespace, 'NAMESPACE_REQUIRED', 'Connect to a feature namespace such as /chat.');
           return;
         }
@@ -70,13 +79,42 @@ export const socketHandlers = [
           refuse(namespace, 'UNAUTHORIZED', 'Invalid access token.');
           return;
         }
+        if (namespace === GAMES_NAMESPACE) {
+          const phase = getPhase();
+          if (phase !== 'MATCHED_PHASE' && phase !== 'DELIVERY_AND_CHAT_PHASE') {
+            refuse(namespace, 'PHASE_NOT_OPEN', 'Games open after matching.');
+            return;
+          }
+          client.send(`40${GAMES_NAMESPACE},${JSON.stringify({ sid: `mock-games-${Date.now()}` })}`);
+          closeGames?.();
+          closeGames = connectWordRace(sendTo(GAMES_NAMESPACE));
+          return;
+        }
         client.send(`40${CHAT_NAMESPACE},${JSON.stringify({ sid: `mock-sock-${Date.now()}` })}`);
         send('joinedRoom', { matchId: 'mock-match' });
         return;
       }
 
+      // The client left a namespace (`41/games,`).
+      if (packet.startsWith('41')) {
+        const { namespace } = splitPacket(packet.slice(2));
+        if (namespace === GAMES_NAMESPACE) {
+          closeGames?.();
+          closeGames = null;
+        }
+        return;
+      }
+
       if (packet.startsWith('42')) {
         const { namespace, payload } = splitPacket(packet.slice(2));
+        if (namespace === GAMES_NAMESPACE) {
+          const ackId = /^\d+/.exec(payload)?.[0] ?? '';
+          const [name, data] = JSON.parse(payload.slice(ackId.length)) as [string, Record<string, unknown>?];
+          const reply = handleWordRaceEvent(name, data ?? {});
+          if (ackId) client.send(`43${GAMES_NAMESPACE},${ackId}${JSON.stringify([reply])}`);
+          else client.send(`42${GAMES_NAMESPACE},${JSON.stringify([`${name}:result`, reply])}`);
+          return;
+        }
         if (namespace !== CHAT_NAMESPACE) return;
         const [name, data] = JSON.parse(payload) as [string, { content?: string }];
         if (name !== 'sendMessage') return;

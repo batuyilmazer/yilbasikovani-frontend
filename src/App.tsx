@@ -8,6 +8,8 @@ import { AnnouncementModal } from './components/AnnouncementModal';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
 import { LiveBridge } from './pwa/LiveBridge';
+import { GamesBridge } from './games/GamesBridge';
+import { GAMES_PATH, WORD_RACE_PATH } from './games/registry';
 import { useAuth } from './contexts/useAuth';
 import './App.css';
 
@@ -19,6 +21,7 @@ const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const MatchProfile = lazy(() => import('./pages/MatchProfile'));
 const DiscoveryQuestions = lazy(() => import('./pages/DiscoveryQuestions'));
 const Chat = lazy(() => import('./pages/Chat'));
+const WordRace = lazy(() => import('./games/wordRace/WordRacePage'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
 const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
@@ -59,6 +62,7 @@ function App() {
       <OfflineBanner />
       <UpdatePrompt />
       <LiveBridge />
+      <GamesBridge />
       <Suspense key={isOfflineSession ? 'last-seen' : 'live'} fallback={<PageLoader />}>
         <Routes>
           {/* Landing page - public, redirects to /home if authenticated */}
@@ -130,6 +134,15 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path={WORD_RACE_PATH}
+            element={
+              <ProtectedRoute>
+                <WordRace />
+              </ProtectedRoute>
+            }
+          />
+          <Route path={GAMES_PATH} element={<Navigate to={WORD_RACE_PATH} replace />} />
 
           {/* Public auth routes - redirect if already authenticated */}
           <Route

@@ -1,0 +1,306 @@
+import { db } from './state';
+import type {
+  Slot,
+  WordRaceMode,
+  WordRaceOpponent,
+  WordRaceEndReason,
+  WordRaceHistoryItem,
+  WordRaceMove,
+  WordRaceStatePayload,
+} from '../games/wordRace/types';
+
+/**
+ * Mock word race server for `npm run dev:mock`: the backend's rules (bar, speed-up, invites)
+ * with a bot playing the partner. The bot accepts invites after a moment, answers with a
+ * topic word after 1–3.5 s, and starts running out of words as the game goes on. It also
+ * invites the player once, a few seconds after the first connection, to show the invite toast.
+ * The stranger queue needs a nickname (NICKNAME_REQUIRED) and finds a bot stranger after 3 s.
+ */
+
+type Emit = (event: string, data: unknown) => void;
+type Ack = { ok: true; [key: string]: unknown } | { error: { code: string; message: string } };
+
+const SETTINGS = { baseSpeed: 0.12, speedUpPerMove: 0.04, inviteTtlSec: 60, reconnectGraceSec: 20 };
+const TOPIC = {
+  id: 'mock-fruits',
+  name: 'Meyveler',
+  words: [
+    'Elma',
+    'Armut',
+    'Muz',
+    'Çilek',
+    'Kiraz',
+    'Vişne',
+    'Karpuz',
+    'Kavun',
+    'Üzüm',
+    'Şeftali',
+    'Kayısı',
+    'Erik',
+    'İncir',
+    'Nar',
+    'Ayva',
+    'Portakal',
+    'Mandalina',
+    'Limon',
+    'Greyfurt',
+    'Ananas',
+    'Kivi',
+    'Mango',
+    'Avokado',
+    'Böğürtlen',
+    'Ahududu',
+    'Yaban mersini',
+    'Dut',
+    'Hurma',
+    'Trabzon hurması',
+    'Muşmula',
+    'Kestane',
+    'Papaya',
+    'Hindistan cevizi',
+    'Liçi',
+    'Nektarin',
+    'Pomelo',
+    'Kumkat',
+  ],
+};
+
+const TR: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+const normalize = (word: string) =>
+  word
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıöşüâîû]/g, (c) => TR[c] ?? c)
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+const ACCEPTED = new Map(TOPIC.words.map((word) => [normalize(word), word]));
+
+const YOU: Slot = 0;
+const BOT: Slot = 1;
+
+const STRANGER_NICKNAMES = ['kar_tanesi', 'GeyikBey', 'ren.geyigi', 'kestane-kebap', 'Zencefil42'];
+
+interface Game {
+  id: string;
+  mode: WordRaceMode;
+  opponent: WordRaceOpponent;
+  turn: Slot;
+  pos: number;
+  speed: number;
+  turnStartedAt: number;
+  used: Set<string>;
+  moves: WordRaceMove[];
+  timer?: ReturnType<typeof setTimeout>;
+  botTimer?: ReturnType<typeof setTimeout>;
+  startedAt: string;
+}
+
+let emit: Emit = () => {};
+let game: Game | null = null;
+let incoming: { inviteId: string; expiresAt: number } | null = null;
+let outgoing: { inviteId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+let queueTimer: ReturnType<typeof setTimeout> | null = null;
+let botInvited = false;
+let nextId = 1;
+export const wordRaceHistory: WordRaceHistoryItem[] = [];
+
+const fail = (code: string, message: string): Ack => ({ error: { code, message } });
+const edge = (slot: Slot) => (slot === 0 ? -1 : 1);
+const posAt = (g: Game, now: number) =>
+  Math.max(-1, Math.min(1, g.pos + edge(g.turn) * g.speed * ((now - g.turnStartedAt) / 1000)));
+const deadlineOf = (g: Game) => g.turnStartedAt + (Math.abs(edge(g.turn) - g.pos) / g.speed) * 1000;
+
+function stateOf(g: Game): WordRaceStatePayload {
+  const now = Date.now();
+  return {
+    gameId: g.id,
+    mode: g.mode,
+    topic: { id: TOPIC.id, name: TOPIC.name },
+    you: YOU,
+    turn: g.turn,
+    pos: posAt(g, now),
+    speed: g.speed,
+    turnStartedAt: g.turnStartedAt,
+    deadline: deadlineOf(g),
+    serverNow: now,
+    moves: g.moves,
+  };
+}
+
+function finish(g: Game, loser: Slot, reason: WordRaceEndReason) {
+  clearTimeout(g.timer);
+  clearTimeout(g.botTimer);
+  game = null;
+  const result = loser === YOU ? 'LOSS' : 'WIN';
+  wordRaceHistory.unshift({
+    id: g.id,
+    mode: g.mode,
+    topic: TOPIC.name,
+    opponent: g.opponent,
+    result,
+    endReason: reason,
+    moveCount: g.moves.length,
+    startedAt: g.startedAt,
+    endedAt: new Date().toISOString(),
+  });
+  emit('wordRace:end', { gameId: g.id, reason, result, moves: g.moves });
+}
+
+function scheduleTimeout(g: Game) {
+  clearTimeout(g.timer);
+  g.timer = setTimeout(() => finish(g, g.turn, 'TIMEOUT'), Math.max(0, deadlineOf(g) - Date.now()));
+}
+
+function play(g: Game, by: Slot, word: string) {
+  const now = Date.now();
+  g.pos = posAt(g, now);
+  g.used.add(normalize(word));
+  g.moves.push({ by, word });
+  g.turn = by === YOU ? BOT : YOU;
+  g.turnStartedAt = now;
+  g.speed = SETTINGS.baseSpeed * (1 + SETTINGS.speedUpPerMove * g.moves.length);
+  scheduleTimeout(g);
+  emit('wordRace:move', { ...stateOf(g), word, by });
+  if (g.turn === BOT) scheduleBot(g);
+}
+
+/** The bot answers in 1–3.5 s; the longer the game, the likelier it is stuck for words. */
+function scheduleBot(g: Game) {
+  const stuck = g.moves.length > 5 && Math.random() < 0.25;
+  if (stuck) return; // lets the bar reach its edge
+  const unused = TOPIC.words.filter((word) => !g.used.has(normalize(word)));
+  if (unused.length === 0) return;
+  const word = unused[Math.floor(Math.random() * unused.length)];
+  g.botTimer = setTimeout(
+    () => {
+      if (game === g && g.turn === BOT) play(g, BOT, word);
+    },
+    1000 + Math.random() * 2500
+  );
+}
+
+function start(mode: WordRaceMode = 'MATCH') {
+  incoming = null;
+  if (outgoing) clearTimeout(outgoing.timer);
+  outgoing = null;
+  if (queueTimer) clearTimeout(queueTimer);
+  queueTimer = null;
+  const opponent: WordRaceOpponent =
+    mode === 'MATCH'
+      ? { partner: true }
+      : { nickname: STRANGER_NICKNAMES[Math.floor(Math.random() * STRANGER_NICKNAMES.length)] };
+  const g: Game = {
+    id: `mock-game-${nextId++}`,
+    mode,
+    opponent,
+    turn: Math.random() < 0.5 ? YOU : BOT,
+    pos: 0,
+    speed: SETTINGS.baseSpeed,
+    turnStartedAt: Date.now(),
+    used: new Set(),
+    moves: [],
+    startedAt: new Date().toISOString(),
+  };
+  game = g;
+  scheduleTimeout(g);
+  emit('wordRace:start', { ...stateOf(g), opponent });
+  if (g.turn === BOT) scheduleBot(g);
+  return g.id;
+}
+
+/** A new `/games` connection; returns a cleanup for when it closes. */
+export function connectWordRace(send: Emit): () => void {
+  emit = send;
+  if (game) emit('wordRace:state', stateOf(game));
+  let inviteTimer: ReturnType<typeof setTimeout> | undefined;
+  if (!botInvited) {
+    botInvited = true;
+    inviteTimer = setTimeout(() => {
+      if (game || outgoing) return;
+      incoming = {
+        inviteId: `mock-invite-${nextId++}`,
+        expiresAt: Date.now() + SETTINGS.inviteTtlSec * 1000,
+      };
+      emit('wordRace:invited', { ...incoming, from: 'partner' });
+    }, 6000);
+  }
+  return () => {
+    clearTimeout(inviteTimer);
+    // Like the backend, a dropped connection leaves the queue.
+    if (queueTimer) clearTimeout(queueTimer);
+    queueTimer = null;
+    emit = () => {};
+  };
+}
+
+/** Answers a `wordRace:*` client event like the backend's ack. */
+export function handleWordRaceEvent(name: string, data: Record<string, unknown>): Ack {
+  switch (name) {
+    case 'wordRace:state':
+      return { ok: true, state: game ? stateOf(game) : null };
+
+    case 'wordRace:queue': {
+      if (game) return fail('ALREADY_IN_GAME', 'You are already in a game.');
+      if (!db.user.nickname) return fail('NICKNAME_REQUIRED', 'Choose a nickname first.');
+      if (queueTimer) return fail('ALREADY_QUEUED', 'You are already in the queue.');
+      queueTimer = setTimeout(() => start('RANDOM'), 3000);
+      return { ok: true, queued: true };
+    }
+
+    case 'wordRace:leaveQueue': {
+      const left = queueTimer !== null;
+      if (queueTimer) clearTimeout(queueTimer);
+      queueTimer = null;
+      return { ok: true, left };
+    }
+
+    case 'wordRace:invite': {
+      if (game) return fail('ALREADY_IN_GAME', 'You are already in a game.');
+      if (outgoing) return { ok: true, inviteId: outgoing.inviteId, expiresAt: Date.now() + 50_000 };
+      const inviteId = `mock-invite-${nextId++}`;
+      const expiresAt = Date.now() + SETTINGS.inviteTtlSec * 1000;
+      // The bot declines one invite in four, otherwise accepts after 2.5 s.
+      const declines = Math.random() < 0.25;
+      outgoing = {
+        inviteId,
+        timer: setTimeout(() => {
+          outgoing = null;
+          if (declines) emit('wordRace:declined', { inviteId });
+          else start();
+        }, 2500),
+      };
+      return { ok: true, inviteId, expiresAt };
+    }
+
+    case 'wordRace:accept': {
+      if (!incoming || incoming.inviteId !== data.inviteId || incoming.expiresAt < Date.now())
+        return fail('INVITE_NOT_FOUND', 'Invite not found or expired.');
+      return { ok: true, gameId: start() };
+    }
+
+    case 'wordRace:decline':
+      if (!incoming || incoming.inviteId !== data.inviteId)
+        return fail('INVITE_NOT_FOUND', 'Invite not found.');
+      incoming = null;
+      return { ok: true, declined: true };
+
+    case 'wordRace:word': {
+      if (!game) return fail('NOT_IN_GAME', 'You are not in a game.');
+      if (game.turn !== YOU) return fail('NOT_YOUR_TURN', 'It is not your turn.');
+      const key = normalize(typeof data.word === 'string' ? data.word.slice(0, 60) : '');
+      const word = ACCEPTED.get(key);
+      if (!word) return fail('WORD_NOT_IN_TOPIC', 'This word does not fit the topic.');
+      if (game.used.has(key)) return fail('WORD_ALREADY_USED', 'This word was already used.');
+      play(game, YOU, word);
+      return { ok: true, word };
+    }
+
+    case 'wordRace:forfeit':
+      if (!game) return fail('NOT_IN_GAME', 'You are not in a game.');
+      finish(game, YOU, 'FORFEIT');
+      return { ok: true };
+
+    default:
+      return fail('UNKNOWN_EVENT', `Unknown event ${name}.`);
+  }
+}

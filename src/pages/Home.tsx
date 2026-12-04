@@ -1,6 +1,8 @@
 import { useAuth } from '../contexts/useAuth';
 import { useAppStatus } from '../status/useAppStatus';
-import { isFeatureOpen } from '../status/phaseConfig';
+import { isFeatureOpen, openMinigames } from '../status/phaseConfig';
+import { getServerFeatures, subscribeServerFeatures } from '../status/serverFeatures';
+import { useSyncExternalStore } from 'react';
 import { NO_MATCH_MESSAGE, useHasMatch } from '../status/matchStatus';
 import { FramedButton } from '../components/ui/FramedButton';
 import { SolidButton } from '../components/ui/SolidButton';
@@ -8,6 +10,7 @@ import { EmailVerifiedCard, EmailVerifyCard } from '../components/EmailVerifyCar
 import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
 import { InstallPrompt } from '../pwa/InstallPrompt';
+import { MINIGAME_FEATURES } from '../games/registry';
 import './Home.css';
 
 function Home() {
@@ -19,6 +22,13 @@ function Home() {
   const matchPhase = isFeatureOpen('matchProfile', phase);
   const showMatch = matchPhase && hasMatch === true;
   const showNoMatch = matchPhase && hasMatch === false;
+  // Games (with the match or a stranger), only while the backend has them switched on.
+  const serverFeatures = useSyncExternalStore(subscribeServerFeatures, getServerFeatures);
+  const games = user?.emailVerified
+    ? openMinigames(phase).filter(
+        ({ game }) => serverFeatures[MINIGAME_FEATURES[game.id]]?.available === true
+      )
+    : [];
 
   const scrollToShowcase = () => {
     document.getElementById('home-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -62,6 +72,17 @@ function Home() {
                 className="home-matched-image"
               />
               <FramedButton to="/match">Arkadaşının Profili</FramedButton>
+            </div>
+          )}
+
+          {games.length > 0 && (
+            <div className="home-games">
+              <p className="home-games-title">Oyunlar</p>
+              {games.map(({ game }) => (
+                <SolidButton key={game.id} to={game.path} variant="primary" block>
+                  {game.title}
+                </SolidButton>
+              ))}
             </div>
           )}
 

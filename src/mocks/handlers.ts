@@ -15,6 +15,7 @@ import {
   seedUser,
   session,
 } from './state';
+import { wordRaceHistory } from './wordRace';
 
 const fail = (status: number, error: string, message: string) =>
   HttpResponse.json({ error, message }, { status });
@@ -299,6 +300,38 @@ export const handlers = [
         );
       }
       return HttpResponse.json({ success: true, message: 'Cevap kaydedildi' });
+    })
+  ),
+
+  // --- nickname (same rules as the backend, minus the profanity list) ---
+  http.patch(
+    '/me/nickname',
+    authed(async ({ request }) => {
+      const { nickname = '' } = (await request.json()) as { nickname?: string };
+      const trimmed = nickname.trim();
+      if (trimmed.length < 3 || trimmed.length > 20 || !/^[\p{L}\p{N}_.-]+$/u.test(trimmed))
+        return fail(400, 'VALIDATION_ERROR', 'Invalid nickname.');
+      if (['admin', 'santa', 'sistem'].includes(trimmed.toLocaleLowerCase('tr')))
+        return fail(400, 'NICKNAME_NOT_ALLOWED', 'This nickname is reserved.');
+      if (trimmed.toLocaleLowerCase('tr') === 'kartanesi')
+        return fail(409, 'NICKNAME_TAKEN', 'This nickname is taken.');
+      db.user = { ...db.user, nickname: trimmed };
+      saveUser();
+      return HttpResponse.json({ nickname: trimmed });
+    })
+  ),
+
+  // --- word race history (games: ./wordRace.ts over ./socket.ts) ---
+  http.get(
+    '/games/word-race/history',
+    authed(({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const page = Math.max(1, Number(params.get('page') ?? 1));
+      const pageSize = Math.max(1, Number(params.get('pageSize') ?? 50));
+      return HttpResponse.json({
+        items: wordRaceHistory.slice((page - 1) * pageSize, page * pageSize),
+        pagination: { page, pageSize, total: wordRaceHistory.length },
+      });
     })
   ),
 

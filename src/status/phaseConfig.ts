@@ -1,5 +1,6 @@
 import type { AppState } from '../api/types';
 import { PUSH_TAGS } from '../api/push';
+import { WORD_RACE_PATH } from '../games/registry';
 import type { LocalNotification } from '../pwa/notifications';
 
 /**
@@ -126,8 +127,18 @@ export interface MinigameDefinition {
   readOnlyPhases?: readonly AppState[];
 }
 
-/** Registered minigames. Empty until the first game ships. */
-export const MINIGAMES: readonly MinigameDefinition[] = [];
+/**
+ * Registered minigames. The backend opens games only after matching (fixed rule, see
+ * docs/backend/yeni-ozellikler-2026-12.md §1); its `game.*` feature flag must be on as well.
+ */
+export const MINIGAMES: readonly MinigameDefinition[] = [
+  {
+    id: 'word-race',
+    title: 'Kelime Yarışı',
+    path: WORD_RACE_PATH,
+    phases: ['MATCHED_PHASE', 'DELIVERY_AND_CHAT_PHASE'],
+  },
+];
 
 export type MinigameAvailability = 'open' | 'read-only' | 'closed';
 
