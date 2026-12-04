@@ -9,6 +9,7 @@ import {
   accounts,
   db,
   getPhase,
+  hasNoMatch,
   makeAnswer,
   saveUser,
   seedUser,
@@ -238,6 +239,7 @@ export const handlers = [
     authed(() => {
       if (!phaseAtLeast('MATCHED_PHASE'))
         return fail(400, 'PHASE_NOT_OPEN', 'MATCHED_PHASE phase is not open');
+      if (hasNoMatch()) return fail(404, 'MATCH_NOT_FOUND', 'Match not found');
       const body: MatchInfoResponse = {
         matchedParticipant: {
           firstName: 'A***',

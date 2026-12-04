@@ -88,6 +88,28 @@ export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, LocalNotification>> =
 };
 
 /**
+ * Who a phase notification is for, the same people the backend pushes to:
+ * `verified` = e-mail verified participants (the others are left out of matching),
+ * `matched` = participants who got a match.
+ */
+export type PhaseAudience = 'verified' | 'matched';
+
+export const PHASE_ANNOUNCEMENT_AUDIENCE: Partial<Record<AppState, PhaseAudience>> = {
+  REGISTRATION_CLOSED: 'verified',
+  MATCHED_PHASE: 'matched',
+  DELIVERY_AND_CHAT_PHASE: 'matched',
+  OVER: 'matched',
+};
+
+/** Whether a user is in the audience. An unknown match status (null) counts as no. */
+export function isInPhaseAudience(
+  audience: PhaseAudience,
+  user: { emailVerified: boolean; hasMatch: boolean | null }
+): boolean {
+  return audience === 'verified' ? user.emailVerified : user.hasMatch === true;
+}
+
+/**
  * A minigame added after matching. Games are independent of any particular phase: each
  * one lists the phases it is open in, and pages ask {@link openMinigames} what to show.
  * Register a game by adding it to {@link MINIGAMES}.

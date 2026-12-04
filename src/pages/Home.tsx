@@ -1,6 +1,7 @@
 import { useAuth } from '../contexts/useAuth';
 import { useAppStatus } from '../status/useAppStatus';
 import { isFeatureOpen } from '../status/phaseConfig';
+import { NO_MATCH_MESSAGE, useHasMatch } from '../status/matchStatus';
 import { FramedButton } from '../components/ui/FramedButton';
 import { SolidButton } from '../components/ui/SolidButton';
 import { EmailVerifiedCard, EmailVerifyCard } from '../components/EmailVerifyCard';
@@ -13,7 +14,11 @@ function Home() {
   const { user, isLoading } = useAuth();
   // Live: re-renders when the phase changes (StatusProvider polls and times phase dates).
   const { phase, loading: statusLoading } = useAppStatus();
-  const showMatch = !!user?.emailVerified && isFeatureOpen('matchProfile', phase);
+  // Matches are visible in these phases, but not everyone has one (LiveBridge asks the server).
+  const hasMatch = useHasMatch(user?.id);
+  const matchPhase = isFeatureOpen('matchProfile', phase);
+  const showMatch = matchPhase && hasMatch === true;
+  const showNoMatch = matchPhase && hasMatch === false;
 
   const scrollToShowcase = () => {
     document.getElementById('home-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -58,6 +63,12 @@ function Home() {
               />
               <FramedButton to="/match">Arkadaşının Profili</FramedButton>
             </div>
+          )}
+
+          {showNoMatch && (
+            <p className="home-no-match" role="status">
+              {NO_MATCH_MESSAGE}
+            </p>
           )}
         </div>
 

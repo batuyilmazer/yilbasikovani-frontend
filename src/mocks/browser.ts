@@ -2,15 +2,18 @@ import { setupWorker } from 'msw/browser';
 import type { AppState } from '../api/types';
 import { handlers } from './handlers';
 import { socketHandlers } from './socket';
-import { PHASES, getPhase, setPhase } from './state';
+import { PHASES, getPhase, setNoMatch, setPhase } from './state';
 
 /**
  * Starts the mock backend (dev only, `VITE_MOCK=true`). `?mockPhase=OVER` in the URL or the
  * corner switcher changes the phase; the page reloads so every store picks it up.
+ * `?mockNoMatch=1` leaves the user without a match (`?mockNoMatch=0` gives it back).
  */
 export async function startMockBackend(): Promise<void> {
   const fromUrl = new URLSearchParams(location.search).get('mockPhase') as AppState | null;
   if (fromUrl && PHASES.includes(fromUrl)) setPhase(fromUrl);
+  const noMatch = new URLSearchParams(location.search).get('mockNoMatch');
+  if (noMatch !== null) setNoMatch(noMatch === '1');
 
   await setupWorker(...handlers, ...socketHandlers).start({
     onUnhandledRequest: ({ url }, print) => {

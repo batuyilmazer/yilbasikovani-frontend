@@ -25,6 +25,16 @@ export function setPhase(phase: AppState): void {
   localStorage.setItem(PHASE_KEY, phase);
 }
 
+const NO_MATCH_KEY = 'mock:noMatch';
+
+/** When on, the signed-in user is left without a match (GET /match → MATCH_NOT_FOUND). */
+export const hasNoMatch = (): boolean => localStorage.getItem(NO_MATCH_KEY) === '1';
+
+export function setNoMatch(on: boolean): void {
+  if (on) localStorage.setItem(NO_MATCH_KEY, '1');
+  else localStorage.removeItem(NO_MATCH_KEY);
+}
+
 /** The ready-made account: signs in with any password. */
 export const SEED_EMAIL = 'test@itu.edu.tr';
 

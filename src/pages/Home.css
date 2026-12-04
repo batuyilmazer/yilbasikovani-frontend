@@ -136,6 +136,19 @@
   margin-bottom: clamp(0.5rem, 2svh, 1.25rem);
 }
 
+.home-no-match {
+  max-width: 22rem;
+  margin: 0 auto;
+  padding: 0.875rem 1rem;
+  border: 1px solid #668468;
+  border-radius: 16px;
+  background-color: #263f2a;
+  color: #f5e2cf;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 /* Short phones (e.g. 375×667): keep the matched hero within one screen */
 @media (max-height: 720px) {
   .home-matched-emoji {

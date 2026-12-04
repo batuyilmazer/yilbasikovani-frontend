@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getMatchInfo } from '../api/match';
 import { describeApiError } from '../api/errorMessages';
+import { NO_MATCH_MESSAGE } from '../status/matchStatus';
 import { type MatchedParticipant, type Campus } from '../api/types';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
@@ -50,8 +51,7 @@ function MatchProfile() {
         if (!loadedRef.current)
           setError(
             describeApiError(err, {
-              MATCH_NOT_FOUND:
-                'Bu çekilişte bir eşleşmen yok. E-postanı kayıtlar kapanmadan doğrulamadıysan eşleşmeye dahil edilmemiş olabilirsin.',
+              MATCH_NOT_FOUND: NO_MATCH_MESSAGE,
               PHASE_NOT_OPEN: 'Eşleşmeler henüz açıklanmadı. Açıklandığında burada göreceksin.',
             })
           );
