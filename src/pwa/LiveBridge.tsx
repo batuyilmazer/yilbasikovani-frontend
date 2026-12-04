@@ -4,6 +4,8 @@ import { useAuth } from '../contexts/useAuth';
 import { PHASE_ANNOUNCEMENTS } from '../status/phaseConfig';
 import { useAppStatus, usePhaseChange } from '../status/useAppStatus';
 import { notifyInBackground, startClearingAttentionWhenVisible } from './attention';
+import { onAppResume } from '../live/appResume';
+import { refreshServerFeatures, useServerFeature } from '../status/serverFeatures';
 import { syncPushSubscription } from './notifications';
 import { listenToServiceWorker } from './swMessages';
 
@@ -13,9 +15,13 @@ import { listenToServiceWorker } from './swMessages';
  * - phase change noticed while in the background → icon badge and notification;
  * - icon badge cleared whenever the app is in the foreground;
  * - status refetched when read-only "last seen" mode ends;
- * - push subscription re-sent to the server after sign-in (no-op until push is enabled).
+ * - backend feature flags (GET /features) fetched at start, on phase change and on resume;
+ * - push subscription re-sent to the server after sign-in, once the `push` feature is available.
  * Renders nothing.
  */
+/** Resume events come in bursts (focus + visible); refetch the flags at most this often. */
+const FEATURES_RESUME_INTERVAL_MS = 60_000;
+
 export function LiveBridge() {
   const navigate = useNavigate();
   const { isAuthenticated, isOfflineSession, user } = useAuth();
@@ -23,7 +29,19 @@ export function LiveBridge() {
   useEffect(() => listenToServiceWorker((url) => void navigate(url)), [navigate]);
   useEffect(() => startClearingAttentionWhenVisible(), []);
 
+  // Feature availability depends on the phase, so refetch it when the phase changes too.
+  useEffect(() => {
+    void refreshServerFeatures();
+    let last = Date.now();
+    return onAppResume(() => {
+      if (Date.now() - last < FEATURES_RESUME_INTERVAL_MS) return;
+      last = Date.now();
+      void refreshServerFeatures();
+    });
+  }, []);
+
   usePhaseChange((next) => {
+    void refreshServerFeatures();
     if (!isAuthenticated) return;
     const announcement = PHASE_ANNOUNCEMENTS[next];
     if (announcement) notifyInBackground(announcement);
@@ -39,12 +57,13 @@ export function LiveBridge() {
   }, [isOfflineSession, refreshStatus]);
 
   const userId = user?.id;
+  const pushAvailable = useServerFeature('push')?.available === true;
   useEffect(() => {
-    if (!isAuthenticated || isOfflineSession || !userId) return;
+    if (!isAuthenticated || isOfflineSession || !userId || !pushAvailable) return;
     syncPushSubscription().catch(() => {
       // Push stays off on this device until the next start; local notifications still work.
     });
-  }, [isAuthenticated, isOfflineSession, userId]);
+  }, [isAuthenticated, isOfflineSession, userId, pushAvailable]);
 
   return null;
 }

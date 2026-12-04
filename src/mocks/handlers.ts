@@ -43,6 +43,18 @@ const authed =
       ? resolver(info)
       : fail(401, 'UNAUTHORIZED', 'Oturum bulunamadı');
 
+const MOCK_VAPID_PUBLIC_KEY =
+  'BCeGr9E89OMqjPC0vGss-gJyUAHsQfeFVDL_nNs8eGri0aHQzAs6tUFMYoho1kV3dFrMl3ddDqzuyNMUVkCXtks';
+
+/** Account-wide notification preferences (all on by default, like the real API). */
+let notificationPreferences = {
+  announcements: true,
+  matchReady: true,
+  chatOpened: true,
+  newMessage: true,
+  gameInvites: true,
+};
+
 const signIn = (user: User) => {
   session.start(user);
   return { access: ACCESS_TOKEN };
@@ -56,6 +68,52 @@ export const handlers = [
 
   http.get('/status', () => HttpResponse.json({ status: statusFor(getPhase()) })),
   http.get('/status/statistics', () => HttpResponse.json({ participants: 1234, matches: 617 })),
+
+  // --- backend feature flags: push and announcements on, games only after matching ---
+  http.get('/features', () => {
+    const gamePhase = getPhase() === 'MATCHED_PHASE' || getPhase() === 'DELIVERY_AND_CHAT_PHASE';
+    return HttpResponse.json({
+      features: {
+        push: { available: true },
+        announcements: { available: true },
+        place: { available: false, code: 'FEATURE_DISABLED' },
+        'game.wordRace': gamePhase ? { available: true } : { available: false, code: 'PHASE_NOT_OPEN' },
+        'game.drawChain': { available: false, code: 'FEATURE_DISABLED' },
+      },
+    });
+  }),
+
+  // --- web push (a throwaway key; nothing is ever pushed) ---
+  http.get('/push/vapid-public-key', () => HttpResponse.json({ publicKey: MOCK_VAPID_PUBLIC_KEY })),
+  http.post(
+    '/push/subscriptions',
+    authed(() => HttpResponse.json({ subscription: { id: 'mock-subscription' } }, { status: 201 }))
+  ),
+  http.delete(
+    '/push/subscriptions',
+    authed(() => new HttpResponse(null, { status: 204 }))
+  ),
+  http.get(
+    '/me/notification-preferences',
+    authed(() => HttpResponse.json({ preferences: notificationPreferences }))
+  ),
+  http.patch(
+    '/me/notification-preferences',
+    authed(async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      const entries = Object.entries(body ?? {});
+      if (
+        !entries.length ||
+        entries.some(([key, value]) => !(key in notificationPreferences) || typeof value !== 'boolean')
+      )
+        return fail(400, 'VALIDATION_ERROR', 'Invalid preferences');
+      notificationPreferences = {
+        ...notificationPreferences,
+        ...(body as Partial<typeof notificationPreferences>),
+      };
+      return HttpResponse.json({ preferences: notificationPreferences });
+    })
+  ),
 
   // --- auth ---
   http.post('/auth/login', async ({ request }) => {

@@ -1,10 +1,10 @@
 import {
-  PUSH_ENABLED,
   deletePushSubscription,
   getVapidPublicKey,
   savePushSubscription,
   type PushSubscriptionRequest,
 } from '../api/push';
+import { isServerFeatureAvailable } from '../status/serverFeatures';
 
 /**
  * Notification settings for this device.
@@ -12,9 +12,9 @@ import {
  * - Local notifications: shown by the app itself while it runs in the background (phase
  *   change noticed by the status timer, chat message on an open socket, new discovery
  *   question found by polling). Need only the browser permission.
- * - Web Push: delivered by the server even when the app is closed. Needs the backend
- *   endpoints in docs/backend/live-updates.md and VITE_PUSH_ENABLED=true; until then the
- *   push steps are skipped and only local notifications work.
+ * - Web Push: delivered by the server even when the app is closed. Used only while
+ *   the backend's `push` feature is available (GET /features); otherwise the push steps
+ *   are skipped and only local notifications work.
  *
  * The user's choice is stored in localStorage, because a granted permission cannot be
  * revoked from script: "off" here means the app stops showing notifications and removes
@@ -40,7 +40,10 @@ export function notificationsSupported(): boolean {
 }
 
 export const pushSupported = (): boolean =>
-  PUSH_ENABLED && notificationsSupported() && typeof window !== 'undefined' && 'PushManager' in window;
+  isServerFeatureAvailable('push') &&
+  notificationsSupported() &&
+  typeof window !== 'undefined' &&
+  'PushManager' in window;
 
 function readPref(): boolean {
   try {

@@ -5,6 +5,7 @@ import { useAppStatus } from '../status/useAppStatus';
 import { useCanWrite } from '../hooks/useCanWrite';
 import { SolidButton } from '../components/ui/SolidButton';
 import { Modal } from '../components/ui/Modal';
+import { NotificationPreferences } from '../pwa/NotificationPreferences';
 import processingIndicator from '../assets/processingIndicator.svg';
 import './Profile.css';
 
@@ -70,6 +71,8 @@ function ProfileSettings() {
           </SolidButton>
         </section>
       )}
+
+      <NotificationPreferences />
 
       <section className="settings-card" aria-labelledby="settings-session">
         <h2 id="settings-session" className="settings-card__title">

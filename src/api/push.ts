@@ -1,12 +1,9 @@
 import { apiFetch } from './apiFetch';
 
 /**
- * Web Push endpoints. The backend side is specified in docs/backend/live-updates.md;
- * the frontend only calls them when VITE_PUSH_ENABLED is "true" (see PUSH_ENABLED).
+ * Web Push endpoints and notification preferences. They work only while the backend's
+ * `push` feature is available (GET /features, see src/features/features.ts).
  */
-
-/** Push is wired up only once the backend ships the endpoints below. */
-export const PUSH_ENABLED = import.meta.env.VITE_PUSH_ENABLED === 'true';
 
 /** Notification types the backend sends; each one is also a preference the user can turn off. */
 export const PUSH_TYPES = ['announcements', 'matchReady', 'chatOpened', 'newMessage', 'gameInvites'] as const;
@@ -42,6 +39,8 @@ export interface PushSubscriptionRequest {
   keys: { p256dh: string; auth: string };
 }
 
+export type NotificationPreferences = Record<PushEventType, boolean>;
+
 export async function getVapidPublicKey(): Promise<string> {
   const response = await apiFetch<{ publicKey: string }>('/push/vapid-public-key', { skipAuth: true });
   if (!response?.publicKey) throw new Error('Unexpected /push/vapid-public-key response');
@@ -56,4 +55,23 @@ export async function savePushSubscription(subscription: PushSubscriptionRequest
 /** Removes this device's subscription. */
 export async function deletePushSubscription(endpoint: string): Promise<void> {
   await apiFetch('/push/subscriptions', { method: 'DELETE', body: { endpoint } });
+}
+
+/** Which notification types the user wants (account-wide, all devices). All default to true. */
+export async function getNotificationPreferences(): Promise<NotificationPreferences> {
+  const response = await apiFetch<{ preferences: NotificationPreferences }>('/me/notification-preferences');
+  if (!response?.preferences) throw new Error('Unexpected /me/notification-preferences response');
+  return response.preferences;
+}
+
+/** Changes some preferences; returns all of them as saved. */
+export async function updateNotificationPreferences(
+  patch: Partial<NotificationPreferences>
+): Promise<NotificationPreferences> {
+  const response = await apiFetch<{ preferences: NotificationPreferences }>('/me/notification-preferences', {
+    method: 'PATCH',
+    body: patch,
+  });
+  if (!response?.preferences) throw new Error('Unexpected /me/notification-preferences response');
+  return response.preferences;
 }
