@@ -1,7 +1,7 @@
 # Backend implementasyon raporu: canlı güncellemeler, faz kuralları ve Web Push
 
 > Hedef okuyucu: `itu-secretsanta-backend` geliştiricileri.
-> Frontend bu dokümandaki sözleşmeye göre yazıldı. Backend bu sözleşmeye uyduğunda ek bir frontend değişikliği gerekmez; push için yalnızca build sırasında `VITE_PUSH_ENABLED=true` verilir.
+> Frontend bu dokümandaki sözleşmeye göre yazıldı. **Aralık 2026 güncellemesi:** backend Web Push'u kendi sözleşmesiyle uyguladı ve frontend ona uyarlandı (§4). Push artık `GET /features`'taki `push` bayrağıyla açılıyor; `VITE_PUSH_ENABLED` kaldırıldı.
 > Durum etiketleri: ✅ backend'de bugün olanla çalışıyor · 🟡 önerilen iyileştirme (frontend olmadan da çalışır) · 🔴 frontend tarafı hazır, backend bekleniyor.
 
 ## 1. Özet
@@ -31,7 +31,7 @@ Tüm sayfalar (Home, Countdown, Profile, MatchProfile, DiscoveryQuestions, Chat)
 | `online` olayı                                                                        | Her zaman                                                                            |
 | Bir sonraki fazın hedef tarihi (`registrationDeadline`, `matchingDate`, `revealDate`) | Tarihten **1,5 sn sonra** (arka planda da)                                           |
 | Tarih geçti ama faz hâlâ eski                                                         | 5 sn, 10 sn, 20 sn, 30 sn, sonra 60 sn arayla; tarihten sonra **en fazla 20 dakika** |
-| `PHASE_CHANGED` push mesajı (açık sekmeye iletilir)                                   | Hemen                                                                                |
+| `matchReady` / `chatOpened` push mesajı (açık sekmeye iletilir)                       | Hemen                                                                                |
 
 Tahmini yük: aynı anda açık N kullanıcı için ≈ N/120 istek/sn. Faz tarihinde ise tüm açık istemciler 1,5 sn içinde birer istek atar. 2.000 açık sekme için bu yaklaşık 2.000 istek/2 sn demek. `/status` ucuz ve herkese açık bir endpoint olduğu için bu yük sorun olmamalı, ama cache'lenebilir olması iyi olur (bkz. §3.1).
 
@@ -73,7 +73,7 @@ Kurallar:
 
 1. ✅ `currentState` her zaman yukarıdaki beş değerden biri olmalı. Bilinmeyen bir değer gelirse frontend tüm özellikleri kapalı sayar.
 2. 🟡 **Faz geçişi hedef tarihte yapılmalı.** Frontend'in geri sayımı `REGISTRATION_OPEN → registrationDeadline`, `REGISTRATION_CLOSED → matchingDate`, `MATCHED_PHASE → revealDate` eşlemesini kullanır ve tarihten 1,5 sn sonra `/status`'u sorar. Geçiş gecikirse (örneğin eşleştirme job'u uzun sürerse) frontend 20 dakika boyunca sık aralıklarla sorar, sonra 2 dakikalık polling'e döner. Eşleştirme 20 dakikadan uzun sürecekse `matchingDate` buna göre ayarlanmalı.
-3. 🟡 **Tarihler değişirse** (admin ertelemesi), frontend bunu bir sonraki polling'de (≤ 2 dk) ya da bir `PHASE_CHANGED` push'uyla (§4) görür ve geri sayımı yeniden kurar.
+3. 🟡 **Tarihler değişirse** (admin ertelemesi), frontend bunu bir sonraki polling'de (≤ 2 dk) ya da bir faz push'uyla (§4) görür ve geri sayımı yeniden kurar.
 4. 🟡 **Cache başlığı:** `Cache-Control: no-store` (ya da en fazla `max-age=5`) önerilir. Uzun bir HTTP cache'i polling'i etkisiz bırakır.
 5. 🟡 **`serverTime`** (opsiyonel): Cihaz saati yanlışsa geri sayım ve faz zamanlayıcısı kayar. Alan eklenirse frontend saat farkını düzeltebilir. Bugün bu alan okunmuyor; eklenmesi hiçbir şeyi bozmaz.
 6. `DELIVERY_AND_CHAT_PHASE` ve `OVER` için hedef tarih yok. `OVER`'a geçiş elle yapılıyorsa ya da bir `eventEndDate` varsa, bu tarihin `/status`'a eklenmesi önerilir. Frontend bu durumda `OVER` için de geri sayım ve zamanlayıcı kurabilir; bunun için `getNextPhaseInfo`'da tek satırlık bir değişiklik yeterli.
@@ -109,17 +109,18 @@ Backend için öneriler:
 - 🟡 İleride faz listeleri runtime'da değiştirilecekse `/status`'a opsiyonel bir `games: [{ id, availability: "open" | "read-only" | "closed" }]` alanı eklenebilir. Frontend bu alan geldiğinde onu config'e tercih edecek şekilde genişletilebilir. Şimdilik frontend'deki statik config yeterli.
 - Oyun skorları ya da partner hamleleri canlı gösterilecekse §5'teki olay modeline `gameUpdated { gameId }` eklenmesi yeterli. Frontend'de `src/live/liveEvents.ts`'e tek bir tür eklenir.
 
-## 4. Web Push 🔴
+## 4. Web Push ✅
 
 Frontend tarafı hazır:
 
 - `src/pwa/notifications.ts`: izin, abonelik ve senkronizasyon.
 - `src/api/push.ts`: endpoint çağrıları ve tipler.
 - `public/push-sw.js`: service worker'daki `push` ve `notificationclick` handler'ları.
-- `src/pwa/NotificationSettings.tsx`: Profil sayfasındaki "Bildirimler" bölümü.
+- `src/pwa/NotificationSettings.tsx`: Profil sayfasındaki "Bildirimler" bölümü (bu cihazda aç/kapat).
+- `src/pwa/NotificationPreferences.tsx`: Profil Ayarları'ndaki "Bildirim tercihleri" kartı (`GET/PATCH /me/notification-preferences`).
 - Logout ve hesap silmede abonelik silinir.
 
-Backend hazır olunca frontend build'ine `VITE_PUSH_ENABLED=true` verilmesi yeterli. Bu bayrak kapalıyken frontend hiçbir push endpoint'ini çağırmaz, yalnızca yerel bildirimleri kullanır.
+Frontend push uçlarını yalnızca `GET /features` → `push.available` doğruyken çağırır (`src/status/serverFeatures.ts`). Bayrak kapalıyken yalnızca yerel bildirimler çalışır.
 
 ### 4.1 VAPID
 
@@ -187,41 +188,40 @@ model PushSubscription {
 }
 ```
 
-### 4.4 Push payload şeması
+### 4.4 Push payload şeması (backend'in uyguladığı)
 
-Service worker (`public/push-sw.js`) ve `PushPayload` tipi (`src/api/push.ts`) bu şemayı bekler:
+Service worker (`public/push-sw.js`) ve `PushPayload` tipi (`src/api/push.ts`) backend'in gönderdiği biçimi bekler:
 
 ```ts
 interface PushPayload {
-  type: 'PHASE_CHANGED' | 'NEW_MESSAGE' | 'NEW_QUESTION' | 'QUESTION_ANSWERED';
-  title: string; // bildirim başlığı (Türkçe)
-  body: string; // bildirim metni; KİLİT EKRANINDA görünür, kişisel içerik koymayın
-  url?: string; // tıklanınca açılacak uygulama içi yol, "/" ile başlamalı (varsayılan "/home")
+  type: 'announcements' | 'matchReady' | 'chatOpened' | 'newMessage' | 'gameInvites'; // = tercih alanları
+  title: string;
+  body: string; // KİLİT EKRANINDA görünür, kişisel içerik koyulmaz
+  url?: string; // uygulama içi yol (varsayılan "/home")
   tag?: string; // aynı tag'li bildirimler birbirinin yerine geçer
-  badgeCount?: number; // uygulama ikonundaki sayı; yoksa sadece nokta
+  badgeCount?: number; // backend henüz göndermiyor (#15); yoksa ikonda sadece nokta
 }
 ```
 
 Service worker'ın davranışı:
 
-- Uygulamanın açık bir sekmesi varsa mesaj sekmeye iletilir. Sekme `PHASE_CHANGED` için `/status`'u, `NEW_MESSAGE` için chat geçmişini, `NEW_QUESTION` ve `QUESTION_ANSWERED` için keşif verisini hemen yeniden çeker.
+- Uygulamanın açık bir sekmesi varsa mesaj sekmeye iletilir. Sekme `matchReady` ve `chatOpened` için `/status`'u, `newMessage` için chat geçmişini hemen yeniden çeker. `announcements` ve `gameInvites` ekranda bir şeyi değiştirmez.
 - Sekme görünürse bildirim gösterilmez, çünkü sayfa değişikliği zaten gösteriyor. Değilse bildirim ve ikon rozeti gösterilir.
 - Bildirime tıklanınca açık sekme öne getirilir ve `url`'e gidilir. Açık sekme yoksa yeni pencere açılır. Başka origin'e giden URL'ler yok sayılır.
 
-### 4.5 Ne zaman, kime, ne gönderilecek
+### 4.5 Ne zaman, kime, ne gönderiliyor
 
-Metinler ve tag'ler frontend'in yerel bildirimleriyle **aynı** olmalı (`PHASE_ANNOUNCEMENTS`, `src/status/phaseConfig.ts`). Böylece aynı olay için hem yerel hem push bildirimi gelirse ikincisi birincinin yerine geçer, iki bildirim görünmez.
+| `type`          | Tetikleyici                         | Alıcılar                      | `url`              | `tag`                   |
+| --------------- | ----------------------------------- | ----------------------------- | ------------------ | ----------------------- |
+| `matchReady`    | → `MATCHED_PHASE`                   | Eşleşmesi olanlar             | `/match`           | `match-ready`           |
+| `chatOpened`    | → `DELIVERY_AND_CHAT_PHASE`         | Eşleşmesi olanlar             | `/chat`            | `chat-opened`           |
+| `newMessage`    | Mesaj kaydedildi, alıcı çevrimdışı  | Alıcı (5 dakikada en fazla 1) | `/chat`            | `new-message`           |
+| `announcements` | Admin push kanallı duyuru yayınladı | Duyurunun kitlesi             | duyurunun `url`'i  | `announcement:<id>`     |
+| `gameInvites`   | Eş kelime yarışına davet etti       | Davet edilen                  | `/games/word-race` | `word-race-invite:<id>` |
 
-| `type`              | Tetikleyici                                                            | Alıcılar                               | `title` / `body`                                                                              | `url`                  | `tag`       |
-| ------------------- | ---------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------- | ----------- |
-| `PHASE_CHANGED`     | `currentState` → `REGISTRATION_CLOSED`                                 | E-postası doğrulanmış tüm katılımcılar | "Kayıtlar kapandı" / "Eşleşmeler yakında açıklanacak, takipte kal!"                           | `/home`                | `phase`     |
-| `PHASE_CHANGED`     | → `MATCHED_PHASE` (eşleştirme bitince)                                 | Eşleşmesi olan katılımcılar            | "Eşleşmen hazır! 🎁" / "Hediye arkadaşının profiline göz at."                                 | `/match-profile`       | `phase`     |
-| `PHASE_CHANGED`     | → `DELIVERY_AND_CHAT_PHASE`                                            | Eşleşmesi olan katılımcılar            | "Hediyeleşme başladı! 🎄" / "Artık eşleştiğin kişiyle mesajlaşabilirsin."                     | `/chat`                | `phase`     |
-| `PHASE_CHANGED`     | → `OVER`                                                               | Eşleşmesi olan katılımcılar            | "Etkinlik sona erdi" / "Katıldığın için teşekkürler!"                                         | `/home`                | `phase`     |
-| `PHASE_CHANGED`     | Faz tarihlerinden biri değişti (erteleme)                              | Doğrulanmış katılımcılar               | 🟡 Opsiyonel. Gönderilirse kısa bir bilgi metni                                               | `/home`                | `phase`     |
-| `NEW_MESSAGE`       | Chat mesajı DB'ye kaydedildi                                           | Mesajın **alıcısı** (gönderen değil)   | "Yeni mesaj 💬" / "Eşleştiğin kişi sana mesaj gönderdi." (**mesaj içeriği koyulmaz**)         | `/chat`                | `chat`      |
-| `NEW_QUESTION`      | Partner, karşı tarafın cevaplamadığı bir soruyu cevapladı (soru sordu) | Diğer katılımcı                        | "Keşif sorularında yenilik var ❓" / "Eşleştiğin kişi yeni bir soru sordu ya da cevap verdi." | `/discovery-questions` | `questions` |
-| `QUESTION_ANSWERED` | Kullanıcının sorduğu soruyu partner cevapladı                          | Soruyu soran                           | (aynı metin)                                                                                  | `/discovery-questions` | `questions` |
+Frontend'in yerel bildirimleri (`PHASE_ANNOUNCEMENTS` ve chat) aynı olaylar için **aynı metin, tag ve url'i** kullanıyor; böylece hem yerel hem push bildirimi gelirse ikincisi birincinin yerine geçer. `REGISTRATION_CLOSED` ve `OVER` için backend push göndermiyor, yalnızca yerel bildirim var (`tag: phase`). Önerilen ek bildirimler (keşif sorusu, doğrulama hatırlatması, diğer fazlar, `badgeCount`): backend issue #15.
+
+**Aşağıdaki kurallar ilk öneriden kalma; backend'in davranışı için kodu esas alın.**
 
 Gönderim kuralları:
 
@@ -240,6 +240,8 @@ Gönderim kuralları:
 Tarayıcı aboneliği yenileyebilir (`pushsubscriptionchange`). Access token yalnızca bellekte tutulduğu için service worker kimlik doğrulamalı istek atamaz. Bunun yerine frontend her açılışta mevcut aboneliği `POST /push/subscriptions` ile yeniden gönderir (upsert). Eski endpoint ilk başarısız gönderimde `410` ile temizlenir. Backend'de ek bir endpoint gerekmez.
 
 ## 5. Önerilen socket olayları 🔴
+
+> **Aralık 2026:** backend bunu henüz uygulamadı. Güncel öneri (`/live` namespace'i, olay listesi): backend issue #16.
 
 Bugün socket yalnızca chat sayfasında ve yalnızca `DELIVERY_AND_CHAT_PHASE`'de açılıyor. Keşif soruları ve faz değişimi için bir socket olayı yok, bu yüzden frontend polling kullanıyor (§2). Önerilen model:
 
@@ -262,14 +264,13 @@ Frontend tarafı: `src/live/liveEvents.ts` bu olayların karşılığını (`sta
 - **nginx:** `/push-sw.js` için `Cache-Control: no-cache` bloğu eklendi (`nginx.conf`). `sw.js` bu dosyayı `importScripts` ile yüklediği için, bayat bir kopya push handler'ını eski sürümde bırakabilirdi.
 - **CSP:** Push için `connect-src`'ye ekleme gerekmez. Push servisine bağlanan taraf tarayıcı.
 - **CORS:** `DELETE /push/subscriptions` gövdeli bir istek. `Access-Control-Allow-Methods` bu metodu içermeli, preflight geçmeli.
-- **Build env:** `VITE_PUSH_ENABLED=true` yalnızca §4'teki endpoint'ler canlıdayken verilmeli (Dockerfile build arg'ı).
 
 ## 7. Kabul kontrol listesi (backend)
 
 - [ ] `/status` faz geçişini hedef tarihte (en geç birkaç dakika içinde) yansıtıyor; `Cache-Control: no-store`.
 - [ ] `/match`, `/questions*` ve `/chat/messages` faz dışı isteklerde tutarlı bir hata kodu dönüyor.
 - [ ] `GET /push/vapid-public-key`, `POST /push/subscriptions` (endpoint'e göre upsert, kullanıcıya taşıma) ve `DELETE /push/subscriptions` (idempotent) çalışıyor.
-- [ ] Faz geçişinde §4.5'teki metinlerle `PHASE_CHANGED` push'u kuyruğa giriyor.
+- [x] Faz geçişinde `matchReady` / `chatOpened` push'u kuyruğa giriyor (§4.5).
 - [ ] Chat mesajında alıcıya throttle'lı ve içeriksiz `NEW_MESSAGE` push'u gidiyor.
 - [ ] Keşif sorusu sorulduğunda ve cevaplandığında partnere `NEW_QUESTION` ya da `QUESTION_ANSWERED` push'u gidiyor.
 - [ ] `404`/`410` dönen abonelikler siliniyor; hesap silmede abonelikler cascade ile siliniyor.
