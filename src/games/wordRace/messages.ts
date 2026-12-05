@@ -1,5 +1,5 @@
 import { describeErrorCode } from '../../api/errorMessages';
-import { ACK_TIMEOUT_CODE } from '../../api/socket';
+import { ACK_TIMEOUT_CODE, NOT_CONNECTED_CODE } from '../../api/socket';
 import type { WordRaceEndReason, WordRaceOpponent, WordRaceResult } from './types';
 
 /** The Secret Santa match is shown by this name; their real name is never sent. */
@@ -40,6 +40,7 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
   ACCOUNT_SUSPENDED: 'Hesabın askıya alındığı için oyunlara katılamıyorsun.',
   UNKNOWN_ERROR: 'Oyun sunucusuna bağlanılamadı. Biraz sonra tekrar dene.',
   [ACK_TIMEOUT_CODE]: 'Sunucudan cevap gelmedi. Bağlantını kontrol edip tekrar dene.',
+  [NOT_CONNECTED_CODE]: 'Oyun sunucusuna bağlı değilsin. Bağlantın gelince tekrar dene.',
 
   // Invites and the stranger queue
   NO_PARTNER: 'Henüz bir eşleşmen yok, bu yüzden kimseyi davet edemezsin.',

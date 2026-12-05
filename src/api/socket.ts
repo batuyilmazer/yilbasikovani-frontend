@@ -41,11 +41,17 @@ export const isSocketAuthError = (event: SocketErrorBody): boolean => AUTH_ERROR
  * instead of the one valid when the socket was created. On a token refusal the session is
  * refreshed once and the socket reconnects; other refusals, and a second token refusal before
  * `isSettled` is called, are left to the caller's handlers.
+ * @param options.onRefreshFailed called when that refresh did not give a new token: the session
+ *   ended (the app signs out by itself) or the server could not be reached. In the latter case
+ *   the next token refusal is allowed another refresh, so a later `socket.connect()` can recover.
  * @returns the socket and `settle()`, to call once the namespace confirmed the connection
  *   (re-arms the one refresh for a later expiry).
  * @throws Error if there is no access token (user is not signed in)
  */
-export function createAuthedSocket(namespace: string): { socket: Socket; settle: () => void } {
+export function createAuthedSocket(
+  namespace: string,
+  options: { onRefreshFailed?: () => void } = {}
+): { socket: Socket; settle: () => void } {
   if (!getAccessToken()) {
     throw new Error('Access token not found. Please login first.');
   }
@@ -67,9 +73,12 @@ export function createAuthedSocket(namespace: string): { socket: Socket; settle:
     void refreshSession()
       .then((refreshed) => {
         if (refreshed) socket.connect();
+        else options.onRefreshFailed?.();
       })
       .catch(() => {
-        // Offline or server error: nothing to retry with now.
+        // Offline or server error: nothing to retry with now; the caller reconnects later.
+        retriedAfterRefresh = false;
+        options.onRefreshFailed?.();
       });
   });
 
@@ -95,6 +104,8 @@ export class SocketAckError extends Error {
 
 /** No answer within the timeout (connection dropped, server busy). */
 export const ACK_TIMEOUT_CODE = 'ACK_TIMEOUT';
+/** The socket is not connected, so nothing was sent. */
+export const NOT_CONNECTED_CODE = 'NOT_CONNECTED';
 const DEFAULT_ACK_TIMEOUT_MS = 8_000;
 
 /**

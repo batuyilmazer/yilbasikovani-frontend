@@ -58,6 +58,19 @@ afterEach(() => {
 });
 
 describe('wordRaceStore', () => {
+  it('does not guess the result of a game it never saw', () => {
+    const { fire } = fakeSocket();
+    fire('wordRace:end', { gameId: 'unknown', reason: 'TIMEOUT', result: 'WIN', moves: [] });
+    expect(store.getWordRace().result).toBeNull();
+    expect(store.getWordRace().lostTrack).toBe(true);
+  });
+
+  it('answers NOT_CONNECTED when there is no socket', async () => {
+    fakeSocket();
+    captured.socket = null;
+    await expect(store.submitWord('elma')).resolves.toEqual({ ok: false, code: 'NOT_CONNECTED' });
+  });
+
   it('shows an incoming invite until it expires', () => {
     const { fire } = fakeSocket();
     fire('wordRace:invited', { inviteId: 'i1', from: 'partner', expiresAt: 48_000 + 60_000 });

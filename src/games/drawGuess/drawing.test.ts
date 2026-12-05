@@ -61,4 +61,15 @@ describe('draw-guess drawing helpers', () => {
       })
     ).toEqual({ strokes: [{ color: '#00ff00', size: 3, points: [[1, 2]] }] });
   });
+
+  it('drops bad points and keeps the brush in range', () => {
+    expect(
+      sanitizeDrawing({
+        strokes: [
+          { color: '#000000', size: 500, points: [[1, 2], ['x', 3], [9999, 1], [5]] },
+          { color: '#000000', size: 3, points: [[-1, -1]] },
+        ],
+      })
+    ).toEqual({ strokes: [{ color: '#000000', size: 40, points: [[1, 2]] }] });
+  });
 });

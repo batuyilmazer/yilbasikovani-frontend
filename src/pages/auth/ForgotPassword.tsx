@@ -5,6 +5,7 @@ import { describeApiError } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './ForgotPassword.css';
+import { isItuEmail } from '../../utils/ituEmail';
 
 type ForgotPasswordStatus = 'form' | 'success' | 'error';
 
@@ -16,16 +17,12 @@ const ForgotPassword = () => {
 
   const navigate = useNavigate();
 
-  const validateEmail = (email: string): boolean => {
-    return email.endsWith('@itu.edu.tr');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     // Validate email
-    if (!validateEmail(email)) {
+    if (!isItuEmail(email)) {
       setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
       return;
     }

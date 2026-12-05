@@ -1,3 +1,4 @@
+import { normalizeEmail } from '../utils/ituEmail';
 import { apiFetch, setAccessToken, clearAccessToken, getAccessToken, refreshSession } from './apiFetch';
 import type {
   LoginRequest,
@@ -16,7 +17,7 @@ import type {
 export async function loginApi(data: LoginRequest): Promise<LoginResponse> {
   const response = await apiFetch<LoginResponse>('/auth/login', {
     method: 'POST',
-    body: data,
+    body: { ...data, email: normalizeEmail(data.email) },
     skipAuth: true,
   });
 
@@ -34,7 +35,7 @@ export async function loginApi(data: LoginRequest): Promise<LoginResponse> {
 export async function registerApi(data: RegisterRequest): Promise<RegisterResponse> {
   const response = await apiFetch<RegisterResponse>('/auth/register', {
     method: 'POST',
-    body: data,
+    body: { ...data, email: normalizeEmail(data.email) },
     skipAuth: true,
   });
 
@@ -106,7 +107,7 @@ export async function verifyEmailWithToken(token: string): Promise<{ msg: string
 export async function requestPasswordReset(email: string): Promise<{ msg: string }> {
   return apiFetch<{ msg: string }>('/auth/reset-password-2fa', {
     method: 'POST',
-    body: { email },
+    body: { email: normalizeEmail(email) },
     skipAuth: true,
   });
 }

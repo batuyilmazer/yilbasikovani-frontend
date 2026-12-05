@@ -11,6 +11,7 @@ import GiftAvoidanceStep from './steps/GiftAvoidanceStep';
 import { buildRegistrationAnswers, parseFullName, registrationAnswersProblem } from './registration';
 import { HOBBY_MAX, HOBBY_MIN, QUESTIONS } from './registrationQuestions';
 import './Register.css';
+import { isItuEmail } from '../../utils/ituEmail';
 
 // Numbered after the hobby question: 10 single-choice questions + the optional free-text one.
 const TOTAL_QUESTIONS = QUESTIONS.length + 1;
@@ -56,10 +57,6 @@ const Register = () => {
   const { register, login } = useAuth();
   const navigate = useNavigate();
 
-  const validateEmail = (emailValue: string): boolean => {
-    return emailValue.endsWith('@itu.edu.tr');
-  };
-
   const validatePassword = (passwordValue: string): boolean => {
     return passwordValue.length >= 8;
   };
@@ -92,7 +89,7 @@ const Register = () => {
 
   // Validate credentials (step 1)
   const validateCredentials = (): boolean => {
-    if (!validateEmail(email)) {
+    if (!isItuEmail(email)) {
       setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
       setErrorSubMessage('');
       return false;

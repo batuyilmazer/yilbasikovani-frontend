@@ -1,10 +1,12 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import './Landing.css';
 import { FramedButton } from '../components/ui/FramedButton';
 import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
 
 const Landing = () => {
+  // A protected page sent the visitor here (ProtectedRoute): sign-in goes back to it.
+  const state: unknown = useLocation().state;
   const scrollToShowcase = () => {
     const countdown = document.getElementById('landing-countdown-wrapper');
     if (countdown) {
@@ -29,7 +31,10 @@ const Landing = () => {
         <div id="landing-auth-buttons">
           <FramedButton to="/auth/register">Hediyeleşmeye Katıl!</FramedButton>
           <p id="login-text">
-            Zaten daha önce hesap açtın mı? <Link to="/auth/login">Giriş Yap</Link>
+            Zaten daha önce hesap açtın mı?{' '}
+            <Link to="/auth/login" state={state}>
+              Giriş Yap
+            </Link>
           </p>
           <button type="button" id="scroll-indicator" onClick={scrollToShowcase}>
             <span>

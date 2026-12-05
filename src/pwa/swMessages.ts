@@ -13,6 +13,7 @@ export const LIVE_EVENT_FOR_PUSH: Partial<Record<PushEventType, LiveEventType>> 
   newMessage: 'chat',
   discoveryActivity: 'questions',
   eventUpdates: 'status',
+  announcements: 'announcements',
 };
 
 const isServiceWorkerMessage = (data: unknown): data is ServiceWorkerMessage =>

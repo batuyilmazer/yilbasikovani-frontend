@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Socket } from 'socket.io-client';
-import { ackErrorCode, ackRetryAfterSec, emitWithAck } from '../../api/socket';
+import { NOT_CONNECTED_CODE, ackErrorCode, ackRetryAfterSec, emitWithAck } from '../../api/socket';
 import { createServerClock } from '../../utils/serverClock';
 import { getGamesSocket, registerGameModule } from '../gamesSocket';
 import type { BarMotion } from './bar';
@@ -160,15 +160,16 @@ function onStart(state: WordRaceStartPayload) {
 function onEnd(end: WordRaceEndPayload) {
   const game = snapshot.game;
   clearTimer('partnerAway');
+  // The end payload does not say which slot this player had: without the game's state
+  // (e.g. it was missed while reconnecting) the result could show the wrong winner.
+  if (game?.gameId !== end.gameId) {
+    update({ game: null, partnerAway: null, lostTrack: true });
+    return;
+  }
   update({
     game: null,
     partnerAway: null,
-    result: {
-      ...end,
-      you: game?.you ?? 0,
-      topic: game?.topic ?? '',
-      opponent: game?.opponent ?? { partner: true },
-    },
+    result: { ...end, you: game.you, topic: game.topic, opponent: game.opponent },
   });
 }
 
@@ -325,7 +326,7 @@ export type ActionResult = { ok: true } | { ok: false; code: string; retryAfterS
 
 async function run(fn: (socket: Socket) => Promise<void>): Promise<ActionResult> {
   const socket = getGamesSocket();
-  if (!socket) return { ok: false, code: 'ACK_TIMEOUT' };
+  if (!socket) return { ok: false, code: NOT_CONNECTED_CODE };
   try {
     await fn(socket);
     return { ok: true };

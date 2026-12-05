@@ -5,6 +5,15 @@ import { describeApiError } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './Login.css';
+import { isItuEmail } from '../../utils/ituEmail';
+
+/** The in-app page ProtectedRoute was sent away from (path and query), or home. */
+function returnPath(state: unknown): string {
+  const from = (state as { from?: { pathname?: unknown; search?: unknown } } | null)?.from;
+  const pathname = typeof from?.pathname === 'string' ? from.pathname : '';
+  if (!pathname.startsWith('/') || pathname.startsWith('//')) return '/home';
+  return pathname + (typeof from?.search === 'string' ? from.search : '');
+}
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -17,11 +26,7 @@ const Login = () => {
   const location = useLocation();
 
   // Get the intended destination or default to home
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
-
-  const validateEmail = (email: string): boolean => {
-    return email.endsWith('@itu.edu.tr');
-  };
+  const from = returnPath(location.state);
 
   const validatePassword = (password: string): boolean => {
     return password.length >= 8;
@@ -32,7 +37,7 @@ const Login = () => {
     setError('');
 
     // Validate email
-    if (!validateEmail(email)) {
+    if (!isItuEmail(email)) {
       setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
       return;
     }

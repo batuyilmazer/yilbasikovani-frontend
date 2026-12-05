@@ -1,6 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import type { Socket } from 'socket.io-client';
-import { createAuthedSocket, isSocketAuthError, normalizeSocketError } from '../api/socket';
+import {
+  NOT_CONNECTED_CODE,
+  createAuthedSocket,
+  isSocketAuthError,
+  normalizeSocketError,
+} from '../api/socket';
+import { onAppResume } from '../live/appResume';
 
 /**
  * The one `/games` socket of the app. GamesBridge opens it while a game is available and the
@@ -30,6 +36,7 @@ export interface GameModule {
 
 const modules = new Set<GameModule>();
 let socket: Socket | null = null;
+let stopResume: (() => void) | null = null;
 let connection: GamesConnection = { status: 'idle' };
 const listeners = new Set<() => void>();
 
@@ -55,16 +62,30 @@ export function registerGameModule(module: GameModule): () => void {
 /** Opens the socket if it is not open yet. Safe to call repeatedly. */
 export function connectGames(): void {
   if (socket) return;
+  let refreshingToken = false;
   let created: ReturnType<typeof createAuthedSocket>;
   try {
-    created = createAuthedSocket(GAMES_NAMESPACE);
+    created = createAuthedSocket(GAMES_NAMESPACE, {
+      // The token could not be renewed (offline, server down): stop showing "connecting".
+      // Coming back to the app tries again.
+      onRefreshFailed: () => {
+        refreshingToken = false;
+        setConnection({ status: 'refused', code: NOT_CONNECTED_CODE });
+      },
+    });
   } catch {
     return; // signed out
   }
   const { socket: next, settle } = created;
   socket = next;
   setConnection({ status: 'connecting' });
-  let refreshingToken = false;
+
+  // socket.io does not retry after a refusal or a server-side close: try again on resume.
+  stopResume = onAppResume(() => {
+    if (socket !== next || next.connected || next.active) return;
+    setConnection({ status: 'connecting' });
+    next.connect();
+  });
 
   next.on('connect', () => {
     settle();
@@ -97,6 +118,8 @@ export function connectGames(): void {
 export function disconnectGames(): void {
   const current = socket;
   socket = null;
+  stopResume?.();
+  stopResume = null;
   if (current) {
     current.removeAllListeners();
     current.disconnect();

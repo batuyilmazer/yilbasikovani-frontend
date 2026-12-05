@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Landing from './pages/Landing';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageLoader } from './components/PageLoader';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ScrollToTop } from './components/ScrollToTop';
@@ -57,153 +58,159 @@ function App() {
   // When read-only "last seen" mode ends, remount the pages so they reload their data
   // (requests made while the server was unreachable are not retried on their own).
   const { isOfflineSession } = useAuth();
+  const { pathname } = useLocation();
   return (
     <>
       <ScrollToTop />
       <OfflineBanner />
       <UpdatePrompt />
       <LiveBridge />
-      <GamesBridge />
-      <Suspense key={isOfflineSession ? 'last-seen' : 'live'} fallback={<PageLoader />}>
-        <Routes>
-          {/* Landing page - public, redirects to /home if authenticated */}
-          <Route
-            path="/"
-            element={
-              <PublicOnlyRoute>
-                <Landing />
-              </PublicOnlyRoute>
-            }
-          />
+      {/* Optional: a failure in the games (e.g. their chunk) must not take the page down. */}
+      <ErrorBoundary fallback={null}>
+        <GamesBridge />
+      </ErrorBoundary>
+      <ErrorBoundary resetKey={pathname}>
+        <Suspense key={isOfflineSession ? 'last-seen' : 'live'} fallback={<PageLoader />}>
+          <Routes>
+            {/* Landing page - public, redirects to /home if authenticated */}
+            <Route
+              path="/"
+              element={
+                <PublicOnlyRoute>
+                  <Landing />
+                </PublicOnlyRoute>
+              }
+            />
 
-          {/* Protected routes */}
-          <Route
-            path="/home"
-            element={
-              <ProtectedRoute>
-                <Home />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile/settings"
-            element={
-              <ProtectedRoute>
-                <ProfileSettings />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/verify-pending"
-            element={
-              <ProtectedRoute>
-                <VerifyPending />
-              </ProtectedRoute>
-            }
-          />
-          {/* Old address, still in notifications and bookmarks from before. */}
-          <Route path="/match-profile" element={<Navigate to="/match" replace />} />
-          <Route
-            path="/match"
-            element={
-              <ProtectedRoute>
-                <MatchProfile />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/discovery-questions"
-            element={
-              <ProtectedRoute>
-                <DiscoveryQuestions />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/chat"
-            element={
-              <ProtectedRoute>
-                <Chat />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={WORD_RACE_PATH}
-            element={
-              <ProtectedRoute>
-                <WordRace />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path={DRAW_GUESS_PATH}
-            element={
-              <ProtectedRoute>
-                <DrawGuess />
-              </ProtectedRoute>
-            }
-          />
-          <Route path={GAMES_PATH} element={<Navigate to="/home" replace />} />
-          <Route
-            path="/announcements"
-            element={
-              <ProtectedRoute>
-                <Announcements />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/:section?"
-            element={
-              <ProtectedRoute>
-                <Admin />
-              </ProtectedRoute>
-            }
-          />
+            {/* Protected routes */}
+            <Route
+              path="/home"
+              element={
+                <ProtectedRoute>
+                  <Home />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <Profile />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile/settings"
+              element={
+                <ProtectedRoute>
+                  <ProfileSettings />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/verify-pending"
+              element={
+                <ProtectedRoute>
+                  <VerifyPending />
+                </ProtectedRoute>
+              }
+            />
+            {/* Old address, still in notifications and bookmarks from before. */}
+            <Route path="/match-profile" element={<Navigate to="/match" replace />} />
+            <Route
+              path="/match"
+              element={
+                <ProtectedRoute>
+                  <MatchProfile />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/discovery-questions"
+              element={
+                <ProtectedRoute>
+                  <DiscoveryQuestions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chat"
+              element={
+                <ProtectedRoute>
+                  <Chat />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={WORD_RACE_PATH}
+              element={
+                <ProtectedRoute>
+                  <WordRace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path={DRAW_GUESS_PATH}
+              element={
+                <ProtectedRoute>
+                  <DrawGuess />
+                </ProtectedRoute>
+              }
+            />
+            <Route path={GAMES_PATH} element={<Navigate to="/home" replace />} />
+            <Route
+              path="/announcements"
+              element={
+                <ProtectedRoute>
+                  <Announcements />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/:section?"
+              element={
+                <ProtectedRoute>
+                  <Admin />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Public auth routes - redirect if already authenticated */}
-          <Route
-            path="/auth/login"
-            element={
-              <PublicOnlyRoute>
-                <Login />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route
-            path="/auth/register"
-            element={
-              <PublicOnlyRoute redirectTo="/verify-pending">
-                <Register />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route
-            path="/auth/forgot-password"
-            element={
-              <PublicOnlyRoute>
-                <ForgotPassword />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
+            {/* Public auth routes - redirect if already authenticated */}
+            <Route
+              path="/auth/login"
+              element={
+                <PublicOnlyRoute>
+                  <Login />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/auth/register"
+              element={
+                <PublicOnlyRoute redirectTo="/verify-pending">
+                  <Register />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/auth/forgot-password"
+              element={
+                <PublicOnlyRoute>
+                  <ForgotPassword />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
 
-          {/* Email verification and password reset - accessible by both authenticated and unauthenticated users */}
-          <Route path="/auth/verify-email" element={<VerifyEmail />} />
-          <Route path="/auth/reset-password" element={<ResetPassword />} />
+            {/* Email verification and password reset - accessible by both authenticated and unauthenticated users */}
+            <Route path="/auth/verify-email" element={<VerifyEmail />} />
+            <Route path="/auth/reset-password" element={<ResetPassword />} />
 
-          {/* Catch all - redirect to landing */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+            {/* Catch all - redirect to landing */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     </>
   );
 }

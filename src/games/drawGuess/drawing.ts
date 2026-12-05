@@ -79,19 +79,36 @@ export function drawingProblem(drawing: Drawing): string | null {
   return null;
 }
 
-/** Reads a drawing from the server defensively: anything malformed is dropped. */
+/** Brush sizes the backend accepts (`Stroke.size`); anything else is clamped. */
+const MIN_BRUSH = 1;
+const MAX_BRUSH = 40;
+
+const isPoint = (value: unknown): value is [number, number] =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  Number.isFinite(value[0]) &&
+  Number.isFinite(value[1]) &&
+  value[0] >= 0 &&
+  value[0] <= CANVAS_WIDTH &&
+  value[1] >= 0 &&
+  value[1] <= CANVAS_HEIGHT;
+
+/**
+ * Reads a drawing from the server defensively: strokes with a bad color or no valid point are
+ * dropped, points outside the canvas are dropped and the brush size is kept in range.
+ */
 export function sanitizeDrawing(value: unknown): Drawing {
   const strokes = (value as { strokes?: unknown } | null)?.strokes;
   if (!Array.isArray(strokes)) return { strokes: [] };
   return {
-    strokes: strokes.filter(
-      (stroke): stroke is Stroke =>
-        !!stroke &&
-        typeof stroke === 'object' &&
-        typeof (stroke as Stroke).color === 'string' &&
-        /^#[0-9a-fA-F]{6}$/.test((stroke as Stroke).color) &&
-        typeof (stroke as Stroke).size === 'number' &&
-        Array.isArray((stroke as Stroke).points)
-    ),
+    strokes: strokes.flatMap((stroke: unknown): Stroke[] => {
+      if (!stroke || typeof stroke !== 'object') return [];
+      const { color, size, points } = stroke as Partial<Record<keyof Stroke, unknown>>;
+      if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) return [];
+      if (typeof size !== 'number' || !Number.isFinite(size) || !Array.isArray(points)) return [];
+      const valid = points.filter(isPoint);
+      if (valid.length === 0) return [];
+      return [{ color, size: Math.min(MAX_BRUSH, Math.max(MIN_BRUSH, size)), points: valid }];
+    }),
   };
 }
