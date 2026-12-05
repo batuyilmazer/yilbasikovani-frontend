@@ -11,15 +11,18 @@
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-size: 1.5rem;
   transition: color 0.2s ease;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .login-top-back-btn:hover {
-  color: #F5E2CF;
+  color: #f5e2cf;
 }
 
 #login-title {
@@ -41,9 +44,12 @@
 .login-field label {
   @apply font-blackhood;
   font-size: 1.75rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .login-field input {
@@ -52,25 +58,28 @@
   @apply disabled:opacity-50 disabled:cursor-not-allowed;
 }
 
-
 .login-forgot-password {
   @apply text-center -mt-1;
 }
 
 .login-forgot-password-link {
-  @apply font-blackhood bg-transparent border-none cursor-pointer;
+  @apply font-label bg-transparent border-none cursor-pointer;
+  font-weight: 600;
   font-size: 1.25rem;
   letter-spacing: 0.05em;
-  color: #608D64;
+  color: #608d64;
   transition: color 0.2s ease;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
   text-decoration: none;
   padding: 0;
 }
 
 .login-forgot-password-link:hover:not(:disabled) {
-  color: #ADBAAE;
+  color: #adbaae;
 }
 
 .login-forgot-password-link:disabled {
@@ -87,15 +96,14 @@
 
 #login-footer {
   @apply mt-6 text-center text-sm;
-  color: #608D64;
+  color: #608d64;
 }
 
 #login-footer a {
   @apply font-semibold no-underline transition-colors;
-  color: #C34044;
+  color: #c34044;
 }
 
 #login-footer a:hover {
   color: #a33538;
 }
-

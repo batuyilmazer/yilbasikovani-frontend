@@ -1,0 +1,47 @@
+import { describeApiError } from '../api/errorMessages';
+
+/** Turkish text for the codes the admin API sends. */
+export const ADMIN_ERRORS: Record<string, string> = {
+  INVALID_CREDENTIALS: 'Admin e-postası ya da şifresi hatalı.',
+  UNAUTHORIZED: 'Admin oturumunun süresi doldu. Tekrar giriş yap.',
+  FORBIDDEN: 'Admin oturumu geçersiz. Tekrar giriş yap.',
+  RATE_LIMITED: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.',
+  VALIDATION_ERROR: 'Girilen bilgilerden bazıları geçersiz.',
+
+  USER_NOT_FOUND: 'Kullanıcı bulunamadı.',
+  ALREADY_SUSPENDED: 'Kullanıcı zaten askıya alınmış.',
+  NOT_SUSPENDED: 'Kullanıcı askıda değil.',
+  EMAIL_ALREADY_VERIFIED: 'E-posta zaten doğrulanmış.',
+
+  MATCH_NOT_FOUND: 'Eşleşme bulunamadı.',
+  PARTICIPANT_NOT_FOUND: 'Katılımcı bulunamadı.',
+  SAME_PARTICIPANT: 'Bir katılımcı kendisiyle eşleştirilemez.',
+  ALREADY_MATCHED: 'Katılımcılardan biri zaten eşleşmiş.',
+  NOT_ELIGIBLE: 'Katılımcı eşleşmeye uygun değil (doğrulanmamış ya da askıda).',
+  MATCHING_NOT_DONE: 'Eşleşme fazına geçmeden önce eşleştirmeyi çalıştır.',
+
+  REPORT_NOT_FOUND: 'Rapor bulunamadı.',
+  QUESTION_NOT_FOUND: 'Soru bulunamadı.',
+  TOPIC_NOT_FOUND: 'Konu bulunamadı.',
+  TOPIC_EXISTS: 'Bu isimde bir konu zaten var.',
+
+  FEATURE_NOT_FOUND: 'Böyle bir özellik yok.',
+  PUSH_NOT_CONFIGURED: 'Sunucuda push bildirimleri ayarlanmamış (VAPID anahtarları yok).',
+
+  NO_CHANNEL: 'En az bir kanal seç (uygulama içi, push ya da e-posta).',
+  INVALID_PUBLISH_AT: 'Yayın zamanı geçmişte olamaz.',
+  PUSH_NOT_AVAILABLE: 'Push kanalı şu anda kullanılamıyor.',
+  ANNOUNCEMENT_NOT_EDITABLE: 'Yalnızca zamanlanmış duyurular düzenlenebilir.',
+  ANNOUNCEMENT_NOT_FOUND: 'Duyuru bulunamadı.',
+
+  NO_RECIPIENTS: 'Bu hedef kitlede alıcı yok.',
+  PHASE_NOT_OPEN: 'Bu işlem şu anki fazda yapılamaz.',
+
+  INVALID_DATES: 'Tarihler geçersiz: kayıt bitişi ≤ eşleştirme ≤ açıklanma olmalı.',
+  GLOBAL_SETTINGS_NOT_SET: 'Etkinlik ayarları henüz yok. Önce üç tarihi kaydet.',
+  CONFIRMATION_REQUIRED: 'Onay metni yanlış yazıldı.',
+  INVALID_PHASE_TRANSITION:
+    'Yalnızca bir sonraki faza geçilebilir. Başka bir faz için "zorla" seçeneğini işaretle.',
+};
+
+export const describeAdminError = (error: unknown): string => describeApiError(error, ADMIN_ERRORS);

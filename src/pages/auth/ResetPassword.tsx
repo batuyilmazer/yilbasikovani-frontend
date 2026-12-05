@@ -1,15 +1,22 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useOneTimeUrlToken } from '../../hooks/useOneTimeUrlToken';
 import { resetPasswordWithToken } from '../../api/auth';
-import { ApiException } from '../../api/apiFetch';
+import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './ResetPassword.css';
 
 type ResetPasswordStatus = 'form' | 'loading' | 'success' | 'error' | 'no-token';
 
+const RESET_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
+  used: 'Bu şifre sıfırlama linki daha önce kullanılmış. Lütfen yeni bir link talep edin.',
+  expired: 'Şifre sıfırlama linki geçersiz veya süresi dolmuş. Lütfen yeni bir link talep edin.',
+  unauthorized:
+    'Bu link şifre sıfırlama için geçerli değil. Lütfen e-postadaki linki kullanın ya da yeni bir link talep edin.',
+};
+
 const ResetPassword = () => {
-  const [searchParams] = useSearchParams();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -17,7 +24,7 @@ const ResetPassword = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
-  const token = searchParams.get('token');
+  const token = useOneTimeUrlToken();
 
   // Check token on mount
   useEffect(() => {
@@ -64,37 +71,27 @@ const ResetPassword = () => {
       setStatus('success');
       // Redirect to login after 3 seconds
       setTimeout(() => {
-        navigate('/auth/login', { replace: true });
+        void navigate('/auth/login', { replace: true });
       }, 3000);
     } catch (err) {
       setStatus('error');
-      if (err instanceof ApiException) {
-        if (err.message.includes('Token used')) {
-          setError('Bu şifre sıfırlama linki daha önce kullanılmış. Lütfen yeni bir link talep edin.');
-        } else if (err.message.includes('expired') || err.message.includes('invalid')) {
-          setError('Şifre sıfırlama linki geçersiz veya süresi dolmuş. Lütfen yeni bir link talep edin.');
-        } else if (err.code === 'UNAUTHORIZED') {
-          setError('Token geçersiz. Lütfen e-postadaki linki tekrar kullanın.');
-        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
-          const messages = err.details.map((d) => d.message).join(' ');
-          setError(messages);
-        } else {
-          setError(err.message || 'Bir hata oluştu. Lütfen tekrar deneyin.');
-        }
-      } else {
-        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
-      }
+      const problem = getEmailTokenProblem(err);
+      setError(
+        problem
+          ? RESET_TOKEN_MESSAGES[problem]
+          : describeApiError(err, { VALIDATION_ERROR: 'Şifren en az 8 karakter olmalı.' })
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleGoLogin = () => {
-    navigate('/auth/login', { replace: true });
+    void navigate('/auth/login', { replace: true });
   };
 
   const handleGoForgotPassword = () => {
-    navigate('/auth/forgot-password', { replace: true });
+    void navigate('/auth/forgot-password', { replace: true });
   };
 
   if (!token) {
@@ -104,8 +101,8 @@ const ResetPassword = () => {
           <div className="reset-password-icon error">?</div>
           <h1 className="reset-password-title error">Geçersiz Link</h1>
           <p className="reset-password-message">
-            Şifre sıfırlama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak
-            kopyaladığınızdan emin olun.
+            Şifre sıfırlama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak kopyaladığınızdan
+            emin olun.
           </p>
           <div className="reset-password-actions">
             <FramedButton onClick={handleGoForgotPassword} className="reset-password-btn">
@@ -125,7 +122,14 @@ const ResetPassword = () => {
       <div className="reset-password-card">
         {status === 'form' && (
           <>
-            <img id="reset-password-title" src="/images/text_yeniSifreBelirle.png" alt="Yeni Şifre Belirle" />
+            <img
+              id="reset-password-title"
+              src="/images/text_yeniSifreBelirle.webp"
+              width={1440}
+              height={791}
+              decoding="async"
+              alt="Yeni Şifre Belirle"
+            />
             <p className="reset-password-description">
               Yeni şifreni belirle. Şifren en az 8 karakter olmalıdır.
             </p>
@@ -136,12 +140,15 @@ const ResetPassword = () => {
                 <FramedInput
                   type="password"
                   id="newPassword"
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="En az 8 karakter"
                   required
                   minLength={8}
                   disabled={isSubmitting}
+                  // Single-purpose page: the user came here to fill this one field.
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
                   autoFocus
                 />
               </div>
@@ -150,6 +157,7 @@ const ResetPassword = () => {
                 <FramedInput
                   type="password"
                   id="confirmPassword"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Şifreni tekrar gir"
@@ -182,9 +190,7 @@ const ResetPassword = () => {
             <p className="reset-password-message">
               Şifren başarıyla güncellendi. Yeni şifrenle giriş yapabilirsin.
             </p>
-            <p className="reset-password-note">
-              Giriş sayfasına yönlendiriliyorsun...
-            </p>
+            <p className="reset-password-note">Giriş sayfasına yönlendiriliyorsun...</p>
             <FramedButton onClick={handleGoLogin} className="reset-password-btn">
               Giriş Sayfasına Git
             </FramedButton>
@@ -215,4 +221,3 @@ const ResetPassword = () => {
 };
 
 export default ResetPassword;
-

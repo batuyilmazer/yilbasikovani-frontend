@@ -26,7 +26,10 @@
   /* SVG'nin şekline göre biraz yukarı kaydır */
   transform: translateY(-4px);
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .framed-button--disabled {
@@ -34,3 +37,23 @@
   @apply hover:scale-100 active:scale-100;
 }
 
+/* Compact frame for buttons inside cards (e-mail verification) */
+.framed-button--compact {
+  width: 251px;
+  height: 54px;
+  max-width: 100%;
+}
+
+.framed-button--compact .framed-button__bg {
+  width: 251px;
+  height: 54px;
+}
+
+.framed-button--compact .framed-button__text {
+  @apply font-label;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  /* optical centre of the slanted shape */
+  transform: translate(1px, -1px);
+}

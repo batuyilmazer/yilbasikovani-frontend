@@ -1,21 +1,6 @@
 // AppState enum - mirrors backend
 export type AppState =
-  | 'REGISTRATION_OPEN'
-  | 'REGISTRATION_CLOSED'
-  | 'MATCHED_PHASE'
-  | 'DELIVERY_AND_CHAT_PHASE'
-  | 'OVER';
-
-
-// TODO: Edit Labels
-// AppState display names for UI
-export const APP_STATE_LABELS: Record<AppState, string> = {
-  REGISTRATION_OPEN: 'Kayıt Açık',
-  REGISTRATION_CLOSED: 'Kayıt Kapandı',
-  MATCHED_PHASE: 'Eşleşme Tamamlandı',
-  DELIVERY_AND_CHAT_PHASE: 'Hediyeleşme Dönemi',
-  OVER: 'Etkinlik Sona Erdi',
-};
+  'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'MATCHED_PHASE' | 'DELIVERY_AND_CHAT_PHASE' | 'OVER';
 
 // App Status response
 export interface AppStatus {
@@ -23,6 +8,9 @@ export interface AppStatus {
   registrationDeadline: string;
   matchingDate: string;
   revealDate: string;
+  /** End of the gift exchange / event; optional, set by the admin (null or missing: not set). */
+  eventEndDate?: string | null;
+  verifiedUserCount?: number;
 }
 
 // Gender enum - mirrors backend
@@ -37,15 +25,6 @@ export const GENDER_LABELS: Record<Gender, string> = {
 
 // Campus enum - mirrors backend
 export type Campus = 'AYAZAGA' | 'TASKSILA' | 'MACKA' | 'TUZLA' | 'GUMUSSUYU';
-
-// Campus display names for UI
-export const CAMPUS_LABELS: Record<Campus, string> = {
-  AYAZAGA: 'Ayazağa',
-  TASKSILA: 'Taşkışla',
-  MACKA: 'Maçka',
-  TUZLA: 'Tuzla',
-  GUMUSSUYU: 'Gümüşsuyu',
-};
 
 // Department enum - mirrors backend
 export type Department =
@@ -166,13 +145,28 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   DIGER: 'Diğer',
 };
 
+/**
+ * Registration questionnaire (proposed backend contract, replaces the 15-character
+ * `matchSignature`): see docs/backend/kayit-sorulari-sozlesmesi.md.
+ */
+export interface RegistrationAnswers {
+  /** 3–7 distinct hobby keys (registrationQuestions.ts HOBBIES). */
+  interests: string[];
+  /** 1-based option number of each single-choice question (questions 2–11), 10 entries. */
+  answers: number[];
+  /** Question 12, optional: what the gift should avoid. Shown only to the gift buyer. */
+  giftAvoidance?: string;
+}
+
 // User types
 export interface Participant {
   firstName: string;
   lastName: string;
   gender: Gender;
   department: Department;
-  matchSignature: string;
+  interests?: string[];
+  answers?: number[];
+  giftAvoidance?: string | null;
 }
 
 export interface User {
@@ -180,6 +174,10 @@ export interface User {
   email: string;
   emailVerified: boolean;
   participant: Participant | null;
+  /** Name shown in games played with strangers; null until chosen (or reset by an admin). */
+  nickname?: string | null;
+  /** Organizer account: sees the admin panel button. Not sent by the backend yet (see src/admin/access.ts). */
+  isAdmin?: boolean;
 }
 
 export interface Session {
@@ -219,64 +217,55 @@ export interface LoginRequest {
   password: string;
 }
 
-export interface RegisterRequest {
+export interface RegisterRequest extends RegistrationAnswers {
   email: string;
   password: string;
   firstName: string;
   lastName: string;
   gender: Gender;
   department: Department;
-  matchSignature: string;
-}
-
-// Statistics types
-export interface InterestAreaStatistic {
-  area: string;
-  count: number;
-  percentage: number;
-}
-
-export interface TestAnswerStatistic {
-  answer: string;
-  count: number;
-  percentage: number;
-}
-
-export interface TestQuestionStatistic {
-  questionOrder: string;
-  answers: TestAnswerStatistic[];
-}
-
-export interface Statistics {
-  interestAreas: InterestAreaStatistic[];
-  testAnswerStatistics: TestQuestionStatistic[];
-}
-
-export interface StatisticsResponse {
-  statistics: Statistics;
 }
 
 // Match types
+// GET /match sends firstName/lastName masked (e.g. "A***") and no gender or department.
 export interface MatchedParticipant {
   firstName: string;
   lastName: string;
-  gender: Gender;
-  department: Department;
-  matchSignature: string;
+  gender?: Gender;
+  department?: Department;
+  interests?: string[];
+  /** Question 12 of the partner: what your gift should avoid. Missing or null when left empty. */
+  giftAvoidance?: string | null;
   campus: Campus;
 }
 
 export interface MatchInfoResponse {
   matchedParticipant: MatchedParticipant;
-  blend: number;
+  /** Removed by the 2026 matching plan (backend #13): only admins will see the score. */
+  blend?: number;
 }
 
 // Discovery Questions types
+/**
+ * TEXT: free-text answer. CHOICE: the answer is one of `options`, sent as its text.
+ * A backend that does not send `type` yet only has free-text questions.
+ */
+export type DiscoveryQuestionType = 'TEXT' | 'CHOICE';
+
 export interface DiscoveryQuestion {
   id: string;
   text: string;
+  type?: DiscoveryQuestionType;
+  options?: string[];
   createdAt: string;
 }
+
+/** True when the question is answered by picking one of its options. */
+export const isChoiceQuestion = (question: DiscoveryQuestion): boolean =>
+  question.type === 'CHOICE' && !!question.options?.length;
+
+/** Longest free-text answer the backend accepts. */
+export const MAX_DISCOVERY_ANSWER_LENGTH = 1000;
 
 export interface QuestionAnswer {
   id: string;
@@ -327,4 +316,3 @@ export interface SendMessageRequest {
 // Socket.IO new message event (server'dan gelen yeni mesaj)
 // Backend'den ChatMessage formatında gelir
 export type NewMessageEvent = ChatMessage;
-

@@ -1,8 +1,5 @@
 import { apiFetch } from './apiFetch';
-import type {
-  DiscoveryQuestion,
-  QuestionAnswer,
-} from './types';
+import type { DiscoveryQuestion, QuestionAnswer } from './types';
 
 /**
  * Get all discovery questions
@@ -31,13 +28,9 @@ export async function getPartnerAnswers(): Promise<QuestionAnswer[]> {
 /**
  * Answer a discovery question
  */
-export async function answerQuestion(
-  questionId: string,
-  answer: string
-): Promise<void> {
+export async function answerQuestion(questionId: string, answer: string): Promise<void> {
   await apiFetch<{ success: boolean; message: string }>('/questions/answer', {
     method: 'POST',
     body: { questionId, answer },
   });
 }
-

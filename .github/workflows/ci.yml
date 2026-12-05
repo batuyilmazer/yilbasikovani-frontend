@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  pull_request:
+    branches: ['main', 'dev']
+  push:
+    branches: ['dev']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Same major as the Dockerfile's build stage.
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format
+        run: npm run format:check
+
+      # Coverage thresholds (vite.config.ts) fail the step when tests are removed or skipped.
+      - name: Test
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Bundle size
+        run: npm run size
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      # Build tools run on this machine and in the Docker build: fail on critical ones too.
+      - name: Audit build dependencies
+        run: npm audit --audit-level=critical

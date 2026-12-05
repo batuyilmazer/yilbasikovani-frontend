@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
 import FramedInput from '../../../components/ui/FramedInput/FramedInput';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 import FramedCheckbox from '../../../components/ui/FramedCheckbox/FramedCheckbox';
 import Modal from '../../../components/ui/Modal/Modal';
-import kvkkContent from '../../../contents/kvkk.md?raw';
+import kvkkHtml from '../../../contents/kvkk.md';
 
 interface CredentialsStepProps {
   email: string;
@@ -44,7 +43,10 @@ const CredentialsStep = ({
   return (
     <>
       <img
-        src="/images/text_hesapolustur.png"
+        src="/images/text_hesapolustur.webp"
+        width={1373}
+        height={972}
+        decoding="async"
         alt="Hesap Oluştur"
         className="register-title-image"
       />
@@ -55,6 +57,7 @@ const CredentialsStep = ({
           <FramedInput
             type="email"
             id="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ornek@itu.edu.tr"
@@ -67,6 +70,7 @@ const CredentialsStep = ({
           <FramedInput
             type="password"
             id="password"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="En az 8 karakter"
@@ -76,11 +80,7 @@ const CredentialsStep = ({
           />
         </div>
         <div className="register-kvkk-checkbox">
-          <FramedCheckbox
-            checked={kvkkAccepted}
-            onChange={setKvkkAccepted}
-            disabled={isSubmitting}
-          />
+          <FramedCheckbox checked={kvkkAccepted} onChange={setKvkkAccepted} disabled={isSubmitting} />
           <span className="register-kvkk-text">
             <a href="/kvkk" onClick={handleKvkkLinkClick} className="register-kvkk-link">
               KVKK Aydınlatma Metni
@@ -93,11 +93,11 @@ const CredentialsStep = ({
         </FramedButton>
       </form>
       <Modal isOpen={isKvkkModalOpen} onClose={() => setIsKvkkModalOpen(false)} title="KVKK Aydınlatma Metni">
-        <ReactMarkdown>{kvkkContent}</ReactMarkdown>
+        {/* Build-time HTML from repo markdown (trusted content) */}
+        <div dangerouslySetInnerHTML={{ __html: kvkkHtml }} />
       </Modal>
     </>
   );
 };
 
 export default CredentialsStep;
-

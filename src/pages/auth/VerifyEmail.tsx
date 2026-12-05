@@ -1,22 +1,32 @@
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useOneTimeUrlToken } from '../../hooks/useOneTimeUrlToken';
 import { verifyEmailWithToken } from '../../api/auth';
-import { useAuth } from '../../contexts/AuthContext';
-import { ApiException } from '../../api/apiFetch';
+import { useAuth } from '../../contexts/useAuth';
+import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
 import { FramedButton } from '../../components/ui/FramedButton';
+import { markVerificationAttempted } from '../../utils/verificationAttempt';
 import './VerifyEmail.css';
 
 type VerifyStatus = 'loading' | 'success' | 'error' | 'no-token';
 
+const VERIFY_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
+  used: 'Bu doğrulama linki daha önce kullanılmış.',
+  expired: 'Doğrulama linki geçersiz veya süresi dolmuş.',
+  unauthorized:
+    'Bu link e-posta doğrulaması için geçerli değil. Lütfen giriş yapıp yeni bir doğrulama maili isteyin.',
+};
+
 const VerifyEmail = () => {
-  const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<VerifyStatus>('loading');
   const [errorMessage, setErrorMessage] = useState('');
   const navigate = useNavigate();
-  const { refreshUser, isAuthenticated } = useAuth();
-  const hasVerified = useRef(false); // React Strict Mode için: doğrulamanın sadece bir kez yapılmasını sağlar
+  const { user, refreshUser, isAuthenticated } = useAuth();
+  // Tokens are single-use: mark the request as started before sending it so
+  // StrictMode's double effect run cannot fire a second (failing) request.
+  const verificationStarted = useRef(false);
 
-  const token = searchParams.get('token');
+  const token = useOneTimeUrlToken();
 
   useEffect(() => {
     const verifyEmail = async () => {
@@ -25,51 +35,43 @@ const VerifyEmail = () => {
         return;
       }
 
-      // Eğer zaten doğrulama yapıldıysa tekrar yapma (React Strict Mode için)
-      if (hasVerified.current) {
+      if (verificationStarted.current) {
         return;
       }
+      verificationStarted.current = true;
 
       try {
         await verifyEmailWithToken(token);
-        hasVerified.current = true; // Başarılı olduğunda işaretle
         setStatus('success');
-        // Refresh user data to update emailVerified status
-        if (isAuthenticated) {
-          await refreshUser();
-        }
       } catch (err) {
-        // Eğer zaten başarılı doğrulama yapıldıysa, hata gösterme (React Strict Mode için)
-        if (hasVerified.current) {
-          return;
-        }
-
         setStatus('error');
-        if (err instanceof ApiException) {
-          if (err.message.includes('Token used')) {
-            setErrorMessage('Bu doğrulama linki daha önce kullanılmış.');
-          } else if (err.message.includes('expired') || err.message.includes('invalid')) {
-            setErrorMessage('Doğrulama linki geçersiz veya süresi dolmuş.');
-          } else if (err.code === 'UNAUTHORIZED') {
-            setErrorMessage('Doğrulama başarısız. Lütfen giriş yapın ve tekrar deneyin.');
-          } else {
-            setErrorMessage(err.message);
-          }
-        } else {
-          setErrorMessage('Bir hata oluştu. Lütfen tekrar deneyin.');
-        }
+        const problem = getEmailTokenProblem(err);
+        setErrorMessage(problem ? VERIFY_TOKEN_MESSAGES[problem] : describeApiError(err));
       }
     };
 
-    verifyEmail();
-  }, [token]); // isAuthenticated ve refreshUser'ı dependency'den çıkardık
+    void verifyEmail();
+  }, [token]);
+
+  // Refresh the cached user so emailVerified updates, also when auth finishes loading after verification.
+  useEffect(() => {
+    if (status === 'success' && isAuthenticated) {
+      void refreshUser();
+    }
+  }, [status, isAuthenticated, refreshUser]);
+
+  // A failed link counts as a verification attempt ("doğrulanamadı" from now on).
+  const userEmail = user?.email;
+  useEffect(() => {
+    if (status === 'error') markVerificationAttempted(userEmail);
+  }, [status, userEmail]);
 
   const handleGoHome = () => {
-    navigate(isAuthenticated ? '/home' : '/');
+    void navigate(isAuthenticated ? '/home' : '/');
   };
 
   const handleGoLogin = () => {
-    navigate('/auth/login');
+    void navigate('/auth/login');
   };
 
   return (
@@ -122,8 +124,8 @@ const VerifyEmail = () => {
             <div className="verify-email-icon error">?</div>
             <h1 className="verify-email-title error">Geçersiz Link</h1>
             <p className="verify-email-message">
-              Doğrulama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak
-              kopyaladığınızdan emin olun.
+              Doğrulama linki eksik veya geçersiz. Lütfen e-postadaki linki tam olarak kopyaladığınızdan emin
+              olun.
             </p>
             <FramedButton onClick={handleGoHome} className="verify-email-btn">
               Ana Sayfaya Git
@@ -136,4 +138,3 @@ const VerifyEmail = () => {
 };
 
 export default VerifyEmail;
-

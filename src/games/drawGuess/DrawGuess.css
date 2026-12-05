@@ -1,0 +1,139 @@
+/* Draw-guess page (/games/draw-guess). Layout and cards come from ../wordRace/WordRace.css. */
+.draw-guess-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  border: 1.5px solid #eabc88;
+  background: #ffffff;
+}
+
+.draw-guess-canvas--editable {
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.draw-guess-canvas--editable.is-erasing {
+  cursor: cell;
+}
+
+.draw-guess-canvas--small {
+  max-width: 10rem;
+  border-width: 1px;
+}
+
+.draw-guess-editor,
+.draw-guess-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.draw-guess-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.draw-guess-tools__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.draw-guess-swatch {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 226, 207, 0.35);
+  cursor: pointer;
+  padding: 0;
+}
+
+.draw-guess-swatch.is-active {
+  border-color: #f5e2cf;
+  box-shadow: 0 0 0 2px #eabc88;
+}
+
+.draw-guess-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.9rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(234, 188, 136, 0.5);
+  background: transparent;
+  color: #f5e2cf;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.draw-guess-tool.is-active {
+  background: #eabc88;
+  color: #1e351f;
+}
+
+.draw-guess-tool:disabled,
+.draw-guess-swatch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.draw-guess-tool__dot {
+  display: inline-block;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.draw-guess-label {
+  font-size: 0.95rem;
+}
+
+.draw-guess-muted {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #adbaae;
+}
+
+.draw-guess-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.draw-guess-history__item {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.draw-guess-history__item .draw-guess-canvas--small {
+  width: 8rem;
+  flex-shrink: 0;
+}
+
+.draw-guess-history__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.draw-guess-history__text p {
+  margin: 0;
+}
+
+.draw-guess-history__who {
+  color: #eabc88;
+  font-weight: 600;
+}

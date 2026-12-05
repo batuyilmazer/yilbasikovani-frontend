@@ -1,55 +1,28 @@
+import type { InputHTMLAttributes } from 'react';
 import './FramedInput.css';
 import inputFrame from '../../../assets/inputFrame.svg';
 
-interface FramedInputProps {
+interface FramedInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'value' | 'onChange'
+> {
   type?: 'text' | 'email' | 'password';
-  id?: string;
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  placeholder?: string;
-  required?: boolean;
-  disabled?: boolean;
-  minLength?: number;
-  maxLength?: number;
-  className?: string;
-  name?: string;
-  autoFocus?: boolean;
 }
 
-export const FramedInput = ({
-  type = 'text',
-  id,
-  value,
-  onChange,
-  placeholder,
-  required,
-  disabled,
-  minLength,
-  maxLength,
-  className = '',
-  name,
-  autoFocus,
-}: FramedInputProps) => {
+/**
+ * Text input drawn inside the hand-drawn frame. Any other input attribute
+ * (autoComplete, inputMode, aria-*, ...) is passed through to the <input>;
+ * `className` styles the wrapper.
+ */
+export const FramedInput = ({ type = 'text', className = '', ...inputProps }: FramedInputProps) => {
   return (
     <div className={`framed-input ${className}`.trim()}>
       <img src={inputFrame} alt="" className="framed-input__bg" />
-      <input
-        type={type}
-        id={id}
-        name={name}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        required={required}
-        disabled={disabled}
-        autoFocus={autoFocus}
-        minLength={minLength}
-        maxLength={maxLength}
-        className="framed-input__field"
-      />
+      <input type={type} {...inputProps} className="framed-input__field" />
     </div>
   );
 };
 
 export default FramedInput;
-

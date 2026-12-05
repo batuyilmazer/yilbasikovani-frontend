@@ -39,7 +39,10 @@ const PersonalInfoStep = ({
   return (
     <>
       <img
-        src="/images/text_seninhakkinda.png"
+        src="/images/text_seninhakkinda.webp"
+        width={1492}
+        height={897}
+        decoding="async"
         alt="Senin Hakkında"
         className="register-title-image mb-8"
       />
@@ -50,6 +53,7 @@ const PersonalInfoStep = ({
           <FramedInput
             type="text"
             id="fullName"
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="İsim Soyisim"
@@ -93,12 +97,7 @@ const PersonalInfoStep = ({
           </FramedSelect>
         </div>
         <div className="register-navigation">
-          <button
-            type="button"
-            className="register-back-btn"
-            onClick={onBack}
-            disabled={isSubmitting}
-          >
+          <button type="button" className="register-back-btn" onClick={onBack} disabled={isSubmitting}>
             &lt; Geri
           </button>
           <FramedButton type="submit" disabled={isSubmitting} className="register-submit-btn">

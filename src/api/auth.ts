@@ -1,4 +1,5 @@
-import { apiFetch, setAccessToken, clearAccessToken } from './apiFetch';
+import { normalizeEmail } from '../utils/ituEmail';
+import { apiFetch, setAccessToken, clearAccessToken, getAccessToken, refreshSession } from './apiFetch';
 import type {
   LoginRequest,
   LoginResponse,
@@ -16,14 +17,14 @@ import type {
 export async function loginApi(data: LoginRequest): Promise<LoginResponse> {
   const response = await apiFetch<LoginResponse>('/auth/login', {
     method: 'POST',
-    body: data,
+    body: { ...data, email: normalizeEmail(data.email) },
     skipAuth: true,
   });
-  
+
   if (response.access) {
     setAccessToken(response.access);
   }
-  
+
   return response;
 }
 
@@ -34,14 +35,14 @@ export async function loginApi(data: LoginRequest): Promise<LoginResponse> {
 export async function registerApi(data: RegisterRequest): Promise<RegisterResponse> {
   const response = await apiFetch<RegisterResponse>('/auth/register', {
     method: 'POST',
-    body: data,
+    body: { ...data, email: normalizeEmail(data.email) },
     skipAuth: true,
   });
-  
+
   if (response.access) {
     setAccessToken(response.access);
   }
-  
+
   return response;
 }
 
@@ -53,26 +54,14 @@ export async function getMe(): Promise<MeResponse> {
 }
 
 /**
- * Refresh access token
- * Sets new access token on success
+ * Restores an access token from the refresh cookie (see refreshSession).
+ * Returns null when the server rejects the session; rethrows network and temporary
+ * server errors so callers can tell "offline" from "logged out".
  */
 export async function refreshAccess(): Promise<RefreshResponse | null> {
-  try {
-    const response = await apiFetch<RefreshResponse>('/auth/refresh', {
-      method: 'POST',
-      skipAuth: true,
-      skipRefresh: true, // Prevent infinite loop
-    });
-    
-    if (response.access) {
-      setAccessToken(response.access);
-    }
-    
-    return response;
-  } catch {
-    clearAccessToken();
-    return null;
-  }
+  const refreshed = await refreshSession();
+  const access = getAccessToken();
+  return refreshed && access ? { access } : null;
 }
 
 /**
@@ -83,22 +72,9 @@ export async function logoutApi(): Promise<LogoutResponse> {
     method: 'POST',
     skipRefresh: true,
   });
-  
-  clearAccessToken();
-  
-  return response;
-}
 
-/**
- * Logout from all devices
- */
-export async function logoutAllApi(): Promise<LogoutResponse> {
-  const response = await apiFetch<LogoutResponse>('/auth/logout-all', {
-    method: 'POST',
-  });
-  
   clearAccessToken();
-  
+
   return response;
 }
 
@@ -131,7 +107,7 @@ export async function verifyEmailWithToken(token: string): Promise<{ msg: string
 export async function requestPasswordReset(email: string): Promise<{ msg: string }> {
   return apiFetch<{ msg: string }>('/auth/reset-password-2fa', {
     method: 'POST',
-    body: { email },
+    body: { email: normalizeEmail(email) },
     skipAuth: true,
   });
 }
@@ -141,10 +117,7 @@ export async function requestPasswordReset(email: string): Promise<{ msg: string
  * @param token - The 2FA token from the password reset email link
  * @param newPassword - The new password (min 8 characters)
  */
-export async function resetPasswordWithToken(
-  token: string,
-  newPassword: string
-): Promise<{ msg: string }> {
+export async function resetPasswordWithToken(token: string, newPassword: string): Promise<{ msg: string }> {
   return apiFetch<{ msg: string }>(`/auth/reset-password?token=${encodeURIComponent(token)}`, {
     method: 'POST',
     body: { newPassword },
@@ -160,9 +133,8 @@ export async function deleteAccountApi(): Promise<{ msg: string }> {
   const response = await apiFetch<{ msg: string }>('/auth/delete-account', {
     method: 'POST',
   });
-  
+
   clearAccessToken();
-  
+
   return response;
 }
-

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../../contexts/AuthContext';
-import { ApiException } from '../../api/apiFetch';
+import { useAuth } from '../../contexts/useAuth';
+import { describeApiError } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './Login.css';
+import { isItuEmail } from '../../utils/ituEmail';
+import { returnPath } from '../../utils/returnPath';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -17,11 +19,7 @@ const Login = () => {
   const location = useLocation();
 
   // Get the intended destination or default to home
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
-
-  const validateEmail = (email: string): boolean => {
-    return email.endsWith('@itu.edu.tr');
-  };
+  const from = returnPath(location.state);
 
   const validatePassword = (password: string): boolean => {
     return password.length >= 8;
@@ -32,7 +30,7 @@ const Login = () => {
     setError('');
 
     // Validate email
-    if (!validateEmail(email)) {
+    if (!isItuEmail(email)) {
       setError('E-posta adresi @itu.edu.tr ile bitmelidir.');
       return;
     }
@@ -47,21 +45,9 @@ const Login = () => {
 
     try {
       await login({ email, password });
-      navigate(from, { replace: true });
+      void navigate(from, { replace: true });
     } catch (err) {
-      if (err instanceof ApiException) {
-        // Handle specific error codes
-        if (err.code === 'INVALID_CREDENTIALS') {
-          setError('E-posta veya şifre hatalı.');
-        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
-          const messages = err.details.map((d) => d.message).join(' ');
-          setError(messages);
-        } else {
-          setError(err.message);
-        }
-      } else {
-        setError('Bir hata oluştu. Lütfen tekrar deneyin.');
-      }
+      setError(describeApiError(err, { VALIDATION_ERROR: 'Geçerli bir İTÜ e-posta adresi ve şifre gir.' }));
     } finally {
       setIsSubmitting(false);
     }
@@ -70,15 +56,18 @@ const Login = () => {
   return (
     <div id="login-container">
       {/* Top-left back button */}
-      <button
-        type="button"
-        className="login-top-back-btn"
-        onClick={() => navigate('/')}
-      >
+      <button type="button" className="login-top-back-btn" onClick={() => navigate('/')}>
         &lt; Geri
       </button>
 
-      <img id="login-title" src="/images/text_girisyap.png" alt="Giriş Yap" />
+      <img
+        id="login-title"
+        src="/images/text_girisyap.webp"
+        width={912}
+        height={944}
+        decoding="async"
+        alt="Giriş Yap"
+      />
       {error && <p id="login-error">{error}</p>}
       <form id="login-form" onSubmit={handleSubmit}>
         <div className="login-field">
@@ -86,6 +75,7 @@ const Login = () => {
           <FramedInput
             type="email"
             id="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ornek@itu.edu.tr"
@@ -98,6 +88,7 @@ const Login = () => {
           <FramedInput
             type="password"
             id="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="En az 8 karakter"

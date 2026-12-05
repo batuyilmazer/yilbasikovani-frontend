@@ -9,11 +9,15 @@
 }
 
 .multi-select-count {
-  @apply text-center mt-4 mb-1 font-blackhood;
+  @apply text-center mt-4 mb-1 font-label;
+  font-weight: 700;
   font-size: 1.25rem;
-  color: #ADBAAE;
+  color: #adbaae;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 /* Scroll wrapper - clips overflow */
@@ -69,13 +73,21 @@
 .multi-select-option::before {
   content: '';
   @apply absolute inset-0 rounded pointer-events-none;
-  background: 
-    repeating-linear-gradient(0deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(90deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(180deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(270deg, #EDD1B5 0, #EDD1B5 18px, transparent 18px, transparent 36px);
-  background-size: 3px 100%, 100% 3px, 3px 100%, 100% 3px;
-  background-position: 0 0, 0 0, 100% 0, 0 100%;
+  background:
+    repeating-linear-gradient(0deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(90deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(180deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(270deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px);
+  background-size:
+    3px 100%,
+    100% 3px,
+    3px 100%,
+    100% 3px;
+  background-position:
+    0 0,
+    0 0,
+    100% 0,
+    0 100%;
   background-repeat: no-repeat;
 }
 
@@ -84,13 +96,21 @@
 }
 
 .multi-select-option--selected::before {
-  background: 
-    repeating-linear-gradient(0deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(90deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(180deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(270deg, #C34044 0, #C34044 18px, transparent 18px, transparent 36px);
-  background-size: 3px 100%, 100% 3px, 3px 100%, 100% 3px;
-  background-position: 0 0, 0 0, 100% 0, 0 100%;
+  background:
+    repeating-linear-gradient(0deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(90deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(180deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px),
+    repeating-linear-gradient(270deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px);
+  background-size:
+    3px 100%,
+    100% 3px,
+    3px 100%,
+    100% 3px;
+  background-position:
+    0 0,
+    0 0,
+    100% 0,
+    0 100%;
   background-repeat: no-repeat;
 }
 
@@ -99,14 +119,16 @@
   @apply hover:scale-100;
 }
 
-
 .multi-select-label {
   @apply font-blackhood text-center select-none whitespace-nowrap;
   font-size: 1.5rem;
-  color: #EDD1B5;
+  color: #edd1b5;
   letter-spacing: 0.05em;
   font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'dlig' 0;
 }
 
 .multi-select-option--selected .multi-select-label {

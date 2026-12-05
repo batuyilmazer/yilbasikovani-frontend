@@ -21,7 +21,7 @@ export const FramedSelect = ({
   children,
 }: FramedSelectProps) => {
   const isPlaceholder = value === '';
-  
+
   return (
     <div className={`framed-select ${className}`.trim()}>
       <img src={inputFrame} alt="" className="framed-select__bg" />
@@ -40,4 +40,3 @@ export const FramedSelect = ({
 };
 
 export default FramedSelect;
-

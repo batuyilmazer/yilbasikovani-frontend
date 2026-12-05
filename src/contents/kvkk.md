@@ -62,7 +62,7 @@ Toplanan kişisel verileriniz aşağıdaki amaçlarla işlenmektedir:
 
 ### 3.2. Eşleştirme ve Etkileşim Verileri
 
-- **Match Signature:** Eşleştirme algoritması için kullanılan 15 karakterlik imza (hobiler ve tercih cevaplarınızdan oluşturulur)
+- **Kayıt Anketi Cevapları:** Seçtiğiniz 3–7 hobi, 10 tercih sorusuna verdiğiniz cevaplar ve isteğe bağlı "hediyende olmasın" notunuz (eşleştirme algoritması için)
 
 - **Eşleştirme Bilgileri:** Size eşleştirilen katılımcı bilgileri (etkinlik fazına göre açıklanır)
 
@@ -70,13 +70,19 @@ Toplanan kişisel verileriniz aşağıdaki amaçlarla işlenmektedir:
 
 - **Partner Cevapları:** Eşleştirildiğiniz kişinin keşif soruları cevapları (karşılıklılık prensibi ile)
 
+- **Takma Ad:** Tanımadığınız kişilerle oynanan oyunlarda gösterilen, sizin seçtiğiniz takma ad (isteğe bağlı)
+
+- **Oyun Verileri:** Kelime yarışı oyunlarınız (rakip, kelimeler, sonuç) ve eşinizle oynadığınız çiz-tahmin et oyunundaki çizimler, cevaplar ve tahminler
+
 
 
 ### 3.3. İletişim İçeriği
 
 - **Chat Mesajları:** Eşleştirildiğiniz kişi ile yaptığınız mesajlaşma içeriği
 
-- **Raporlar:** Yaptığınız şikayet/rapor içerikleri (varsa)
+- **Raporlar:** Yaptığınız şikayet/rapor içerikleri ve hakkınızda yapılan raporlar (varsa)
+
+Chat mesajları ve oyun içerikleri; raporların incelenmesi, kötüye kullanımın önlenmesi ve etkinlik kurallarının uygulanması amacıyla yetkili organizatörler tarafından görüntülenebilir.
 
 
 
@@ -98,6 +104,8 @@ Toplanan kişisel verileriniz aşağıdaki amaçlarla işlenmektedir:
 
 - **E-posta Doğrulama Durumu:** E-posta adresinizin doğrulanma durumu
 
+- **Bildirim Aboneliği ve Tercihleri:** Bildirimleri açarsanız tarayıcınızın oluşturduğu push abonelik adresi ve anahtarları ile hangi bildirim türlerini almak istediğiniz
+
 
 
 ### 3.5. Çerezler (Cookies)
@@ -105,6 +113,10 @@ Toplanan kişisel verileriniz aşağıdaki amaçlarla işlenmektedir:
 - **Refresh Token Cookie:** Oturum yönetimi için (30 gün süreyle)
 
 - **Device ID Cookie:** Cihaz tanımlama için
+
+### 3.6. Cihazınızda Saklanan Veriler
+
+Uygulama, çevrimdışı çalışabilmek ve tercihlerinizi hatırlamak için tarayıcınızın yerel depolamasında şunları tutar: son profil bilgilerinizin bir kopyası, eşleşme, keşif soruları ve chat mesajlarının çevrimdışı kopyası, bildirim ve kurulum tercihleriniz, son görülen duyuru. Bu veriler cihazınızdan çıkmaz ve oturumu kapattığınızda (tercihler hariç) silinir.
 
 
 
@@ -142,19 +154,23 @@ Kişisel verileriniz, hizmetlerin sağlanması amacıyla aşağıdaki üçüncü
 
 - **Redis:** Kuyruk yönetimi ve cache için
 
+- **Tarayıcı Bildirim Servisleri:** Bildirimleri açarsanız, bildirimler tarayıcınızın push servisi (ör. Google, Apple, Mozilla) üzerinden şifrelenmiş olarak iletilir
+
 
 
 ### 5.2. Eşleştirilen Katılımcılara Aktarım
 
 Etkinlik fazına göre, eşleştirildiğiniz katılımcıya aşağıdaki bilgileriniz aktarılabilir:
 
-- İsim ve soyisim
+- Adınızın ve soyadınızın baş harfleri (ör. "A\*\*\*")
 
-- Bölüm bilgisi
+- Kampüsünüz, hobileriniz ve "hediyende olmasın" notunuz
 
 - Keşif soruları cevaplarınız (sadece kendi cevaplarınızı verdiğinizde)
 
-- Chat mesajlarınız
+- Chat mesajlarınız ve eşinizle oynadığınız oyunların içeriği
+
+Tanımadığınız kişilerle oynadığınız oyunlarda rakibiniz yalnızca takma adınızı görür.
 
 
 
@@ -290,9 +306,9 @@ Ayrıca, Kişisel Verileri Koruma Kurulu'na (KVKK) şikayette bulunabilirsiniz:
 
 
 
-**Son Güncelleme Tarihi:** 7 Aralık 2025  
+**Son Güncelleme Tarihi:** 5 Aralık 2026  
 
-**Versiyon:** 1.0
+**Versiyon:** 1.1
 
 
 

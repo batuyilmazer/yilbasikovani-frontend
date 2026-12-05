@@ -1,191 +1,140 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { requestVerificationEmail } from '../api/auth';
-import { getStatus } from '../api/status';
-import { type AppStatus } from '../api/types';
+import { useAuth } from '../contexts/useAuth';
+import { useAppStatus } from '../status/useAppStatus';
+import { isFeatureOpen, openMinigames } from '../status/phaseConfig';
+import { getServerFeatures, subscribeServerFeatures } from '../status/serverFeatures';
+import { useSyncExternalStore } from 'react';
+import { NO_MATCH_MESSAGE, useHasMatch } from '../status/matchStatus';
 import { FramedButton } from '../components/ui/FramedButton';
+import { SolidButton } from '../components/ui/SolidButton';
+import { EmailVerifiedCard, EmailVerifyCard } from '../components/EmailVerifyCard';
 import Countdown from '../components/Countdown';
-import ReactMarkdown from 'react-markdown';
-import showcaseWhat from '../contents/showcase_What.md?raw';
-import showcaseHow from '../contents/showcase_How.md?raw';
-import showcaseExtras from '../contents/showcase_Extras.md?raw';
+import { Showcase } from '../components/Showcase';
+import { InstallPrompt } from '../pwa/InstallPrompt';
+import { MINIGAME_FEATURES } from '../games/registry';
+import { AnnouncementsButton } from '../announcements/AnnouncementsButton';
+import { AdminButton } from '../admin/AdminButton';
+import { useUnreadChatCount } from '../live/useUnreadChatCount';
+import { UnreadPill } from '../components/UnreadPill';
 import './Home.css';
-import './Showcase.css';
 
 function Home() {
-  const { user, isLoading } = useAuth();
-  const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailSent, setEmailSent] = useState(false);
-  const [emailError, setEmailError] = useState('');
-  const [status, setStatus] = useState<AppStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const appStatus = await getStatus();
-        setStatus(appStatus);
-      } catch (error) {
-        console.error('Status alınamadı:', error);
-      } finally {
-        setStatusLoading(false);
-      }
-    };
-    fetchStatus();
-  }, []);
-
-  const handleSendVerificationEmail = async () => {
-    setSendingEmail(true);
-    setEmailError('');
-    setEmailSent(false);
-
-    try {
-      await requestVerificationEmail();
-      setEmailSent(true);
-    } catch {
-      setEmailError('E-posta gönderilemedi. Lütfen tekrar deneyin.');
-    } finally {
-      setSendingEmail(false);
-    }
-  };
+  const { user, isLoading, isOfflineSession } = useAuth();
+  // Live: re-renders when the phase changes (StatusProvider polls and times phase dates).
+  const { phase, loading: statusLoading } = useAppStatus();
+  // Matches are visible in these phases, but not everyone has one (LiveBridge asks the server).
+  const hasMatch = useHasMatch(user?.id);
+  const matchPhase = isFeatureOpen('matchProfile', phase);
+  const showMatch = matchPhase && hasMatch === true;
+  const showNoMatch = matchPhase && hasMatch === false;
+  // New chat messages are pointed out on the way to the chat (match profile → Mesajlaş).
+  const unread = useUnreadChatCount(showMatch && isFeatureOpen('chat', phase) && !isOfflineSession);
+  // Games (with the match or a stranger), only while the backend has them switched on.
+  const serverFeatures = useSyncExternalStore(subscribeServerFeatures, getServerFeatures);
+  const games = user?.emailVerified
+    ? openMinigames(phase).filter(
+        ({ game }) => serverFeatures[MINIGAME_FEATURES[game.id]]?.available === true
+      )
+    : [];
 
   const scrollToShowcase = () => {
-    const countdown = document.querySelector('.home-countdown-wrapper');
-    if (countdown) {
-      countdown.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    document.getElementById('home-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   if (isLoading || statusLoading) {
-    return (
-      <div style={{ textAlign: 'center', padding: '2rem' }}>
-        Yükleniyor...
-      </div>
-    );
+    return <div style={{ textAlign: 'center', padding: '2rem' }}>Yükleniyor...</div>;
   }
 
   return (
     <>
       <div className="home-container">
-        {/* Logo */}
+        <AdminButton />
+        <AnnouncementsButton />
         <div className="home-logo">
-          <img src="/images/Logo.png" alt="ITU Tree Logo" />
+          <img src="/images/Logo.webp" width={903} height={324} alt="ITU Tree Logo" />
         </div>
 
-        <div className="home-body">
-          <div className="home-body-content">
-            {/* Success Message for Verified Users in Registration Open Phase */}
-            {user && user.emailVerified && status && status.currentState === 'REGISTRATION_OPEN' && (
-              <div className="email-verify-success-banner">
-                <div className="email-verify-content">
-                  <span className="email-verify-icon">🎉</span>
-                  <div className="email-verify-text">
-                    <p>Tebrikler! Hediye arkadaşınla eşleşmen için her şey hazır, eşleşmelerden sonra uğramayı unutma!</p>
-                  </div>
-                </div>
-              </div>
-            )}
+        <SolidButton to="/profile" className="home-profile-button">
+          Kendi Profilin
+        </SolidButton>
 
-            {/* Matched Phase Success Message */}
-            {user && user.emailVerified && status && (status.currentState === 'MATCHED_PHASE' || status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
-              <div className="home-matched-section">
-                <div className="home-matched-emoji">🎁</div>
-                <img 
-                  src="/images/text_biriyleEslestin.png" 
-                  alt="Biriyle Eşleştin!" 
-                  className="home-matched-image"
-                />
-              </div>
-            )}
-
-            {/* Email Verification Banner */}
-            {user && !user.emailVerified && (
-              <div className="email-verify-banner">
-                <div className="email-verify-content">
-                  <span className="email-verify-icon">⚠️</span>
-                  <div className="email-verify-text">
-                    <strong>E-posta adresin doğrulanmadı</strong>
-                    <p>Eşleşebilmek için epostanı doğrula. Epostan doğrulanmadığı takdirde sisteme katılamazsın.</p>
-                    <p>Epostası doğrulanmayan hesaplar 30 dakika sonra otomatik olarak silinir.</p>
-                  </div>
-                </div>
-                {emailSent ? (
-                  <span className="email-verify-success">
-                    ✅ Doğrulama e-postası gönderildi! E-postanın ulaşması birkaç dakika sürebilir. Gelen kutunu kontrol et.
-                  </span>
-                ) : (
-                  <button
-                    onClick={handleSendVerificationEmail}
-                    disabled={sendingEmail}
-                    className="email-verify-btn"
-                  >
-                    {sendingEmail ? 'Gönderiliyor...' : 'Doğrulama Epostası Gönder'}
-                  </button>
-                )}
-                {emailError && <span className="email-verify-error">{emailError}</span>}
-              </div>
-            )}
-          </div>
-
-          <div className="home-body-bottom">
-            <div className="home-nav-buttons">
-              {/* Match Profile Button - Only in MATCHED_PHASE and DELIVERY_AND_CHAT_PHASE */}
-              {user && user.emailVerified && status && (status.currentState === 'MATCHED_PHASE' || status.currentState === 'DELIVERY_AND_CHAT_PHASE') && (
-                <FramedButton to="/match-profile">
-                  Arkadaşının Profili
-                </FramedButton>
-              )}
-              <p className="home-profile-text">
-                <Link to="/profile">Kendi Profilin</Link>
-              </p>
-            </div>
-
-            {/* Scroll Indicator */}
-            <div className="home-scroll-indicator" onClick={scrollToShowcase}>
-              <span>Aşağı Kaydır <span className="scroll-arrow">↓</span></span>
-            </div>
-          </div>
+        <div className="home-countdown">
+          <Countdown />
         </div>
-      </div>
 
-      {/* Countdown Component */}
-      <div className="home-countdown-wrapper">
-        <Countdown />
+        <div className="home-body-content">
+          {user && !user.emailVerified && <EmailVerifyCard />}
+
+          {user?.emailVerified && phase === 'REGISTRATION_OPEN' && <EmailVerifiedCard />}
+
+          {showMatch && (
+            <div className="home-matched-section">
+              <div className="home-matched-emoji" aria-hidden="true">
+                🎁
+              </div>
+              <img
+                src="/images/text_biriyleEslestin.webp"
+                width={1104}
+                height={696}
+                decoding="async"
+                alt="Biriyle Eşleştin!"
+                className="home-matched-image"
+              />
+              <FramedButton to="/match">
+                Arkadaşının Profili
+                {unread > 0 && <UnreadPill count={unread} />}
+              </FramedButton>
+            </div>
+          )}
+
+          {games.length > 0 && (
+            <div className="home-games">
+              <p className="home-games-title">Oyunlar</p>
+              {games.map(({ game }) => (
+                <SolidButton key={game.id} to={game.path} variant="primary" block>
+                  {game.title}
+                </SolidButton>
+              ))}
+            </div>
+          )}
+
+          {showNoMatch && (
+            <p className="home-no-match" role="status">
+              {NO_MATCH_MESSAGE}
+            </p>
+          )}
+        </div>
+
+        <button type="button" className="home-scroll-indicator" onClick={scrollToShowcase}>
+          <span>
+            Aşağı Kaydır{' '}
+            <span className="scroll-arrow" aria-hidden="true">
+              ↓
+            </span>
+          </span>
+        </button>
       </div>
 
       {/* Showcase Content */}
       <div id="home-showcase">
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_Nedir.png" alt="İTÜ Yılbaşı Kovanı Nedir?" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseWhat}</ReactMarkdown>
-          </div>
-        </section>
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_nasilCalisir.png" alt="Nasıl Çalışır?" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseHow}</ReactMarkdown>
-          </div>
-        </section>
-        <section className="showcase-section">
-          <div className="showcase-title-image">
-            <img src="/images/text_oneCikan.png" alt="Öne Çıkan Özellikler" />
-          </div>
-          <div className="showcase-content">
-          <ReactMarkdown>{showcaseExtras}</ReactMarkdown>
-          </div>
-        </section>
+        <Showcase />
       </div>
+
+      {/* Signed-in users get the install hint; it shows once until dismissed */}
+      <InstallPrompt />
 
       {/* Footer */}
       <footer id="home-footer">
-        <img src="/images/imageItuacm.png" alt="ITU ACM" />
-        <p>Coded by ITU ACM Student Chapter, with <em>la passion</em></p>
+        <img
+          src="/images/imageItuacm.webp"
+          width={1069}
+          height={593}
+          loading="lazy"
+          decoding="async"
+          alt="ITU ACM"
+        />
+        <p>
+          Coded by ITU ACM Student Chapter, with <em>la passion</em>
+        </p>
       </footer>
     </>
   );
