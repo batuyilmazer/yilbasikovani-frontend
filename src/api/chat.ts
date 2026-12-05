@@ -55,8 +55,8 @@ export const isChatAuthError = (event: ChatErrorEvent): boolean => isSocketAuthE
  * connecting, `joinedRoom` confirms the match room and re-arms the one token refresh.
  * @throws Error if there is no access token (user is not signed in)
  */
-export function createChatSocket(): Socket {
-  const { socket, settle } = createAuthedSocket(CHAT_NAMESPACE);
+export function createChatSocket(options: Parameters<typeof createAuthedSocket>[1] = {}): Socket {
+  const { socket, settle } = createAuthedSocket(CHAT_NAMESPACE, options);
   socket.on('joinedRoom', settle);
   return socket;
 }

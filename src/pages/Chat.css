@@ -329,3 +329,47 @@
 .chat-input::-webkit-scrollbar-thumb:hover {
   background: rgba(173, 186, 174, 0.5);
 }
+
+.chat-day-separator {
+  @apply flex items-center justify-center;
+  color: #adbaae;
+  font-size: 0.8rem;
+}
+
+.chat-day-separator span {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background-color: rgba(173, 186, 174, 0.12);
+}
+
+.chat-load-older,
+.chat-new-below {
+  align-self: center;
+  padding: 0.4rem 1rem;
+  border: 1px solid rgba(173, 186, 174, 0.3);
+  border-radius: 999px;
+  background-color: rgba(173, 186, 174, 0.12);
+  color: #f5e2cf;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chat-load-older:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chat-new-below {
+  margin: 0.5rem 0;
+}
+
+.chat-inline-error {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background-color: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  font-size: 0.85rem;
+  text-align: center;
+}
