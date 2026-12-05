@@ -9,7 +9,7 @@ import { OfflineBanner } from './pwa/OfflineBanner';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
 import { LiveBridge } from './pwa/LiveBridge';
 import { GamesBridge } from './games/GamesBridge';
-import { GAMES_PATH, WORD_RACE_PATH } from './games/registry';
+import { DRAW_GUESS_PATH, GAMES_PATH, WORD_RACE_PATH } from './games/registry';
 import { useAuth } from './contexts/useAuth';
 import './App.css';
 
@@ -22,6 +22,7 @@ const MatchProfile = lazy(() => import('./pages/MatchProfile'));
 const DiscoveryQuestions = lazy(() => import('./pages/DiscoveryQuestions'));
 const Chat = lazy(() => import('./pages/Chat'));
 const WordRace = lazy(() => import('./games/wordRace/WordRacePage'));
+const DrawGuess = lazy(() => import('./games/drawGuess/DrawGuessPage'));
 const Announcements = lazy(() => import('./announcements/AnnouncementsPage'));
 const Admin = lazy(() => import('./admin/AdminPage'));
 const Login = lazy(() => import('./pages/auth/Login'));
@@ -144,7 +145,15 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path={GAMES_PATH} element={<Navigate to={WORD_RACE_PATH} replace />} />
+          <Route
+            path={DRAW_GUESS_PATH}
+            element={
+              <ProtectedRoute>
+                <DrawGuess />
+              </ProtectedRoute>
+            }
+          />
+          <Route path={GAMES_PATH} element={<Navigate to="/home" replace />} />
           <Route
             path="/announcements"
             element={

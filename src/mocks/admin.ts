@@ -6,6 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
 import { DEPARTMENT_LABELS, type AppState, type Department, type Gender } from '../api/types';
 import { PHASES, db, getPhase, setPhase } from './state';
+import { allDrawGuesses } from './drawGuess';
 import { announcements, contentReports, type Audience, type MockAnnouncement } from './content';
 import { wordRaceHistory } from './wordRace';
 
@@ -247,7 +248,13 @@ const features = [
     config: { turnSeconds: 7 },
     updatedAt: ago(50),
   },
-  { key: 'game.drawChain', description: 'Çizim zinciri', enabled: false, config: null, updatedAt: ago(50) },
+  {
+    key: 'game.drawGuess',
+    description: 'Eşle çiz-tahmin',
+    enabled: true,
+    config: { maxPerDay: 20 },
+    updatedAt: ago(50),
+  },
 ];
 
 // --- settings ---
@@ -256,6 +263,7 @@ const settings = {
   registrationDeadline: new Date(Date.now() - 6 * DAY).toISOString(),
   matchingDate: new Date(Date.now() - 3 * DAY).toISOString(),
   revealDate: new Date(Date.now() + 10 * DAY).toISOString(),
+  eventEndDate: new Date(Date.now() + 14 * DAY).toISOString() as string | null,
   updatedAt: ago(72),
 };
 const presentSettings = () => ({ id: 1, currentState: getPhase(), ...settings });
@@ -843,12 +851,26 @@ export const adminHandlers = [
     })
   ),
   http.get(
-    '/admin/games/draw-chain',
-    admin(({ request }) => paged(request, []))
+    '/admin/games/draw-guess',
+    admin(({ request }) => {
+      const q = new URL(request.url).searchParams;
+      const userId = q.get('userId');
+      return paged(
+        request,
+        allDrawGuesses().filter(
+          (row) =>
+            (!userId || row.artistId === userId || row.guesserId === userId) &&
+            (!q.get('matchId') || row.matchId === q.get('matchId'))
+        )
+      );
+    })
   ),
   http.get(
-    '/admin/games/draw-chain/:id',
-    admin(() => fail(404, 'NOT_FOUND'))
+    '/admin/games/draw-guess/:id',
+    admin(({ params: route }) => {
+      const item = allDrawGuesses().find((row) => row.id === route.id);
+      return item ? HttpResponse.json({ item }) : fail(404, 'DRAWING_NOT_FOUND');
+    })
   ),
 
   // --- content reports (shared with POST /reports) ---
@@ -992,7 +1014,8 @@ export const adminHandlers = [
       const merged = { ...settings, ...patch };
       if (!(
         Date.parse(merged.registrationDeadline) <= Date.parse(merged.matchingDate) &&
-        Date.parse(merged.matchingDate) <= Date.parse(merged.revealDate)
+        Date.parse(merged.matchingDate) <= Date.parse(merged.revealDate) &&
+        (!merged.eventEndDate || Date.parse(merged.revealDate) <= Date.parse(merged.eventEndDate))
       ))
         return fail(400, 'INVALID_DATES');
       Object.assign(settings, patch, { updatedAt: now() });

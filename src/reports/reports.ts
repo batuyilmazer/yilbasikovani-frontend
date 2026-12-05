@@ -2,11 +2,11 @@ import { apiFetch } from '../api/apiFetch';
 import { describeApiError } from '../api/errorMessages';
 
 /**
- * Content reports (`POST /reports`): a nickname, a word race game or a draw chain step.
+ * Content reports (`POST /reports`): a nickname, a word race game or a draw-guess drawing.
  * Reviewed by the organizers in the admin panel. Match reports (chat, questions) are a
  * different endpoint (`POST /match/report`).
  */
-export type ReportTargetType = 'NICKNAME' | 'WORD_RACE_GAME' | 'DRAW_CHAIN_STEP';
+export type ReportTargetType = 'NICKNAME' | 'WORD_RACE_GAME' | 'DRAW_GUESS';
 export type ReportReason = 'REAL_NAME' | 'OFFENSIVE' | 'SPAM' | 'CHEATING' | 'OTHER';
 
 export const REPORT_DESCRIPTION_MAX = 1000;
@@ -23,7 +23,7 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
 export const REPORT_REASONS_FOR: Record<ReportTargetType, ReportReason[]> = {
   NICKNAME: ['REAL_NAME', 'OFFENSIVE', 'SPAM', 'OTHER'],
   WORD_RACE_GAME: ['OFFENSIVE', 'CHEATING', 'REAL_NAME', 'SPAM', 'OTHER'],
-  DRAW_CHAIN_STEP: ['OFFENSIVE', 'SPAM', 'CHEATING', 'OTHER'],
+  DRAW_GUESS: ['OFFENSIVE', 'SPAM', 'OTHER'],
 };
 
 export interface ReportRequest {

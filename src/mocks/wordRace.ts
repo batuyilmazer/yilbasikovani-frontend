@@ -18,9 +18,18 @@ import type {
  */
 
 type Emit = (event: string, data: unknown) => void;
-type Ack = { ok: true; [key: string]: unknown } | { error: { code: string; message: string } };
+type Ack =
+  { ok: true; [key: string]: unknown } | { error: { code: string; message: string; details?: unknown } };
 
-const SETTINGS = { baseSpeed: 0.12, speedUpPerMove: 0.04, inviteTtlSec: 60, reconnectGraceSec: 20 };
+const SETTINGS = {
+  baseSpeed: 0.12,
+  speedUpPerMove: 0.04,
+  inviteTtlSec: 60,
+  reconnectGraceSec: 20,
+  startDelaySec: 3,
+  inviteCooldownSec: 30,
+  queueTimeoutSec: 60,
+};
 const TOPIC = {
   id: 'mock-fruits',
   name: 'Meyveler',
@@ -88,6 +97,7 @@ interface Game {
   pos: number;
   speed: number;
   turnStartedAt: number;
+  startsAt: number;
   used: Set<string>;
   moves: WordRaceMove[];
   timer?: ReturnType<typeof setTimeout>;
@@ -98,16 +108,21 @@ interface Game {
 let emit: Emit = () => {};
 let game: Game | null = null;
 let incoming: { inviteId: string; expiresAt: number } | null = null;
-let outgoing: { inviteId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+let outgoing: { inviteId: string; expiresAt: number; timer: ReturnType<typeof setTimeout> } | null = null;
 let queueTimer: ReturnType<typeof setTimeout> | null = null;
+let queueExpiresAt: number | null = null;
+let queueTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+let lastInviteAt = 0;
 let botInvited = false;
 let nextId = 1;
 export const wordRaceHistory: WordRaceHistoryItem[] = [];
 
-const fail = (code: string, message: string): Ack => ({ error: { code, message } });
+const fail = (code: string, message: string, details?: unknown): Ack => ({
+  error: details === undefined ? { code, message } : { code, message, details },
+});
 const edge = (slot: Slot) => (slot === 0 ? -1 : 1);
 const posAt = (g: Game, now: number) =>
-  Math.max(-1, Math.min(1, g.pos + edge(g.turn) * g.speed * ((now - g.turnStartedAt) / 1000)));
+  Math.max(-1, Math.min(1, g.pos + edge(g.turn) * g.speed * (Math.max(0, now - g.turnStartedAt) / 1000)));
 const deadlineOf = (g: Game) => g.turnStartedAt + (Math.abs(edge(g.turn) - g.pos) / g.speed) * 1000;
 
 function stateOf(g: Game): WordRaceStatePayload {
@@ -117,6 +132,8 @@ function stateOf(g: Game): WordRaceStatePayload {
     mode: g.mode,
     topic: { id: TOPIC.id, name: TOPIC.name },
     you: YOU,
+    opponent: g.opponent,
+    startsAt: g.startsAt,
     turn: g.turn,
     pos: posAt(g, now),
     speed: g.speed,
@@ -175,20 +192,33 @@ function scheduleBot(g: Game) {
     () => {
       if (game === g && g.turn === BOT) play(g, BOT, word);
     },
-    1000 + Math.random() * 2500
+    Math.max(0, g.startsAt - Date.now()) + 1000 + Math.random() * 2500
   );
 }
 
+function clearQueue() {
+  if (queueTimer) clearTimeout(queueTimer);
+  if (queueTimeoutTimer) clearTimeout(queueTimeoutTimer);
+  queueTimer = null;
+  queueTimeoutTimer = null;
+  queueExpiresAt = null;
+}
+
+function closeInvite(inviteId: string, reason: 'EXPIRED' | 'CANCELLED' | 'DECLINED' | 'ACCEPTED') {
+  emit('wordRace:inviteClosed', { inviteId, reason });
+}
+
 function start(mode: WordRaceMode = 'MATCH') {
+  if (incoming) closeInvite(incoming.inviteId, 'ACCEPTED');
   incoming = null;
   if (outgoing) clearTimeout(outgoing.timer);
   outgoing = null;
-  if (queueTimer) clearTimeout(queueTimer);
-  queueTimer = null;
+  clearQueue();
   const opponent: WordRaceOpponent =
     mode === 'MATCH'
       ? { partner: true }
       : { nickname: STRANGER_NICKNAMES[Math.floor(Math.random() * STRANGER_NICKNAMES.length)] };
+  const startsAt = Date.now() + SETTINGS.startDelaySec * 1000;
   const g: Game = {
     id: `mock-game-${nextId++}`,
     mode,
@@ -196,7 +226,8 @@ function start(mode: WordRaceMode = 'MATCH') {
     turn: Math.random() < 0.5 ? YOU : BOT,
     pos: 0,
     speed: SETTINGS.baseSpeed,
-    turnStartedAt: Date.now(),
+    turnStartedAt: startsAt,
+    startsAt,
     used: new Set(),
     moves: [],
     startedAt: new Date().toISOString(),
@@ -217,18 +248,26 @@ export function connectWordRace(send: Emit): () => void {
     botInvited = true;
     inviteTimer = setTimeout(() => {
       if (game || outgoing) return;
-      incoming = {
+      const invite = {
         inviteId: `mock-invite-${nextId++}`,
         expiresAt: Date.now() + SETTINGS.inviteTtlSec * 1000,
       };
-      emit('wordRace:invited', { ...incoming, from: 'partner' });
+      incoming = invite;
+      emit('wordRace:invited', { ...invite, from: 'partner', serverNow: Date.now() });
+      setTimeout(() => {
+        if (incoming?.inviteId !== invite.inviteId) return;
+        incoming = null;
+        closeInvite(invite.inviteId, 'EXPIRED');
+      }, SETTINGS.inviteTtlSec * 1000);
     }, 6000);
+  } else if (incoming) {
+    // Like the backend (#19): a pending invite is sent again on connect.
+    emit('wordRace:invited', { ...incoming, from: 'partner', serverNow: Date.now() });
   }
   return () => {
     clearTimeout(inviteTimer);
-    // Like the backend, a dropped connection leaves the queue.
-    if (queueTimer) clearTimeout(queueTimer);
-    queueTimer = null;
+    // Like the backend, closing the last connection leaves the queue.
+    clearQueue();
     emit = () => {};
   };
 }
@@ -237,39 +276,81 @@ export function connectWordRace(send: Emit): () => void {
 export function handleWordRaceEvent(name: string, data: Record<string, unknown>): Ack {
   switch (name) {
     case 'wordRace:state':
-      return { ok: true, state: game ? stateOf(game) : null };
+      return {
+        ok: true,
+        state: game ? stateOf(game) : null,
+        queued: queueTimer !== null,
+        queueExpiresAt,
+        incomingInvite: incoming,
+        outgoingInvite: outgoing && { inviteId: outgoing.inviteId, expiresAt: outgoing.expiresAt },
+        serverNow: Date.now(),
+      };
 
     case 'wordRace:queue': {
       if (game) return fail('ALREADY_IN_GAME', 'You are already in a game.');
       if (!db.user.nickname) return fail('NICKNAME_REQUIRED', 'Choose a nickname first.');
       if (queueTimer) return fail('ALREADY_QUEUED', 'You are already in the queue.');
-      queueTimer = setTimeout(() => start('RANDOM'), 3000);
-      return { ok: true, queued: true };
+      // A bot stranger shows up after 3 s, or (one time in five) nobody does and the queue times out.
+      const nobody = Math.random() < 0.2;
+      queueExpiresAt = Date.now() + SETTINGS.queueTimeoutSec * 1000;
+      queueTimer = setTimeout(() => {
+        if (!nobody) start('RANDOM');
+      }, 3000);
+      queueTimeoutTimer = setTimeout(() => {
+        clearQueue();
+        emit('wordRace:queueTimeout', {});
+      }, SETTINGS.queueTimeoutSec * 1000);
+      return { ok: true, queued: true, expiresAt: queueExpiresAt, serverNow: Date.now() };
     }
 
     case 'wordRace:leaveQueue': {
       const left = queueTimer !== null;
-      if (queueTimer) clearTimeout(queueTimer);
-      queueTimer = null;
+      clearQueue();
       return { ok: true, left };
     }
 
     case 'wordRace:invite': {
       if (game) return fail('ALREADY_IN_GAME', 'You are already in a game.');
-      if (outgoing) return { ok: true, inviteId: outgoing.inviteId, expiresAt: Date.now() + 50_000 };
+      if (outgoing)
+        return {
+          ok: true,
+          inviteId: outgoing.inviteId,
+          expiresAt: outgoing.expiresAt,
+          serverNow: Date.now(),
+        };
+      const wait = lastInviteAt + SETTINGS.inviteCooldownSec * 1000 - Date.now();
+      if (wait > 0)
+        return fail('RATE_LIMITED', 'Please wait before inviting again.', {
+          retryAfterSec: Math.ceil(wait / 1000),
+        });
+      lastInviteAt = Date.now();
       const inviteId = `mock-invite-${nextId++}`;
       const expiresAt = Date.now() + SETTINGS.inviteTtlSec * 1000;
       // The bot declines one invite in four, otherwise accepts after 2.5 s.
       const declines = Math.random() < 0.25;
       outgoing = {
         inviteId,
+        expiresAt,
         timer: setTimeout(() => {
           outgoing = null;
-          if (declines) emit('wordRace:declined', { inviteId });
-          else start();
+          if (declines) {
+            emit('wordRace:declined', { inviteId });
+            closeInvite(inviteId, 'DECLINED');
+          } else {
+            closeInvite(inviteId, 'ACCEPTED');
+            start();
+          }
         }, 2500),
       };
-      return { ok: true, inviteId, expiresAt };
+      return { ok: true, inviteId, expiresAt, serverNow: Date.now() };
+    }
+
+    case 'wordRace:cancelInvite': {
+      if (!outgoing) return fail('INVITE_NOT_FOUND', 'Invite not found or expired.');
+      clearTimeout(outgoing.timer);
+      closeInvite(outgoing.inviteId, 'CANCELLED');
+      outgoing = null;
+      return { ok: true, cancelled: true };
     }
 
     case 'wordRace:accept': {
@@ -281,11 +362,13 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
     case 'wordRace:decline':
       if (!incoming || incoming.inviteId !== data.inviteId)
         return fail('INVITE_NOT_FOUND', 'Invite not found.');
+      closeInvite(incoming.inviteId, 'DECLINED');
       incoming = null;
       return { ok: true, declined: true };
 
     case 'wordRace:word': {
       if (!game) return fail('NOT_IN_GAME', 'You are not in a game.');
+      if (Date.now() < game.startsAt) return fail('GAME_NOT_STARTED', 'The game has not started yet.');
       if (game.turn !== YOU) return fail('NOT_YOUR_TURN', 'It is not your turn.');
       const key = normalize(typeof data.word === 'string' ? data.word.slice(0, 60) : '');
       const word = ACCEPTED.get(key);

@@ -2,11 +2,13 @@ import { ws } from 'msw';
 import type { ChatMessage } from '../api/types';
 import { ACCESS_TOKEN, db, getPhase } from './state';
 import { connectWordRace, handleWordRaceEvent } from './wordRace';
+import { connectDrawGuess } from './drawGuess';
 
 /**
  * Minimal socket.io server over MSW's WebSocket interception:
  * - `/chat`: handshake, `joinedRoom`, `sendMessage` → `newMessage`, and a canned partner reply;
- * - `/games`: the word race against a bot (./wordRace.ts), events answered with acks.
+ * - `/games`: the word race against a bot (./wordRace.ts), events answered with acks, and the
+ *   draw-guess live events (./drawGuess.ts).
  * Like the backend, it refuses a bad token in the handshake (`connect_error` with `data.code`)
  * and refuses the default namespace. Namespaces share one connection (socket.io multiplexing).
  *
@@ -87,7 +89,12 @@ export const socketHandlers = [
           }
           client.send(`40${GAMES_NAMESPACE},${JSON.stringify({ sid: `mock-games-${Date.now()}` })}`);
           closeGames?.();
-          closeGames = connectWordRace(sendTo(GAMES_NAMESPACE));
+          const closeWordRace = connectWordRace(sendTo(GAMES_NAMESPACE));
+          const closeDrawGuess = connectDrawGuess(sendTo(GAMES_NAMESPACE));
+          closeGames = () => {
+            closeWordRace();
+            closeDrawGuess();
+          };
           return;
         }
         client.send(`40${CHAT_NAMESPACE},${JSON.stringify({ sid: `mock-sock-${Date.now()}` })}`);
@@ -130,6 +137,7 @@ export const socketHandlers = [
           createdAt: new Date().toISOString(),
         };
         db.messages.push(mine);
+        db.chatReadAt = Date.now(); // like the backend: sending marks the chat read
         send('newMessage', mine);
 
         setTimeout(() => {

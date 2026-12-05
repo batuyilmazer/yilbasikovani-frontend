@@ -13,10 +13,12 @@ import { InstallPrompt } from '../pwa/InstallPrompt';
 import { MINIGAME_FEATURES } from '../games/registry';
 import { AnnouncementsButton } from '../announcements/AnnouncementsButton';
 import { AdminButton } from '../admin/AdminButton';
+import { useUnreadChatCount } from '../live/useUnreadChatCount';
+import { UnreadPill } from '../components/UnreadPill';
 import './Home.css';
 
 function Home() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isOfflineSession } = useAuth();
   // Live: re-renders when the phase changes (StatusProvider polls and times phase dates).
   const { phase, loading: statusLoading } = useAppStatus();
   // Matches are visible in these phases, but not everyone has one (LiveBridge asks the server).
@@ -24,6 +26,8 @@ function Home() {
   const matchPhase = isFeatureOpen('matchProfile', phase);
   const showMatch = matchPhase && hasMatch === true;
   const showNoMatch = matchPhase && hasMatch === false;
+  // New chat messages are pointed out on the way to the chat (match profile → Mesajlaş).
+  const unread = useUnreadChatCount(showMatch && isFeatureOpen('chat', phase) && !isOfflineSession);
   // Games (with the match or a stranger), only while the backend has them switched on.
   const serverFeatures = useSyncExternalStore(subscribeServerFeatures, getServerFeatures);
   const games = user?.emailVerified
@@ -75,7 +79,10 @@ function Home() {
                 alt="Biriyle Eşleştin!"
                 className="home-matched-image"
               />
-              <FramedButton to="/match">Arkadaşının Profili</FramedButton>
+              <FramedButton to="/match">
+                Arkadaşının Profili
+                {unread > 0 && <UnreadPill count={unread} />}
+              </FramedButton>
             </div>
           )}
 

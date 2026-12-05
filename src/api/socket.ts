@@ -13,6 +13,8 @@ import { API_BASE_URL } from './config';
 export interface SocketErrorBody {
   code: string;
   message: string;
+  /** Extra data of an ack error, e.g. `{ retryAfterSec }` with RATE_LIMITED. */
+  details?: unknown;
 }
 
 /** Handshake refusals caused by the access token: worth one refresh and reconnect. */
@@ -27,7 +29,7 @@ export function normalizeSocketError(event: unknown): SocketErrorBody {
     Partial<SocketErrorBody> | undefined;
   const code = typeof body?.code === 'string' && body.code ? body.code : 'UNKNOWN_ERROR';
   const message = typeof body?.message === 'string' ? body.message : '';
-  return { code, message };
+  return body?.details === undefined ? { code, message } : { code, message, details: body.details };
 }
 
 /** True for errors caused by the access token (missing, invalid, expired or revoked). */
@@ -82,10 +84,12 @@ export function createAuthedSocket(namespace: string): { socket: Socket; settle:
 /** A client event the server answered with `{ error }`, or that got no answer in time. */
 export class SocketAckError extends Error {
   readonly code: string;
-  constructor({ code, message }: SocketErrorBody) {
+  readonly details?: unknown;
+  constructor({ code, message, details }: SocketErrorBody) {
     super(message || code);
     this.name = 'SocketAckError';
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -124,3 +128,11 @@ export async function emitWithAck<T extends object = Record<string, never>>(
 /** The error code of anything thrown by {@link emitWithAck}; UNKNOWN_ERROR otherwise. */
 export const ackErrorCode = (error: unknown): string =>
   error instanceof SocketAckError ? error.code : 'UNKNOWN_ERROR';
+
+/** `details.retryAfterSec` of a RATE_LIMITED ack error, when the server sent one. */
+export function ackRetryAfterSec(error: unknown): number | undefined {
+  if (!(error instanceof SocketAckError)) return undefined;
+  const details = error.details as { retryAfterSec?: unknown } | undefined;
+  const sec = details?.retryAfterSec;
+  return typeof sec === 'number' && sec > 0 ? sec : undefined;
+}

@@ -199,7 +199,7 @@ interface PushPayload {
   body: string; // KİLİT EKRANINDA görünür, kişisel içerik koyulmaz
   url?: string; // uygulama içi yol (varsayılan "/home")
   tag?: string; // aynı tag'li bildirimler birbirinin yerine geçer
-  badgeCount?: number; // backend henüz göndermiyor (#15); yoksa ikonda sadece nokta
+  badgeCount?: number; // newMessage'da okunmamış mesaj sayısı (#15); yoksa ikonda sadece nokta
 }
 ```
 

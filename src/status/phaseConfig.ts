@@ -1,6 +1,6 @@
 import type { AppState } from '../api/types';
 import { PUSH_TAGS } from '../api/push';
-import { WORD_RACE_PATH } from '../games/registry';
+import { DRAW_GUESS_PATH, WORD_RACE_PATH } from '../games/registry';
 import type { LocalNotification } from '../pwa/notifications';
 
 /**
@@ -65,6 +65,7 @@ export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, LocalNotification>> =
     body: 'Eşleşmeler yakında açıklanacak, takipte kal!',
     tag: PHASE_TAG,
     url: '/home',
+    type: 'eventUpdates',
   },
   MATCHED_PHASE: {
     title: 'Eşleşmen hazır! 🎁',
@@ -85,6 +86,7 @@ export const PHASE_ANNOUNCEMENTS: Partial<Record<AppState, LocalNotification>> =
     body: 'Katıldığın için teşekkürler!',
     tag: PHASE_TAG,
     url: '/home',
+    type: 'eventUpdates',
   },
 };
 
@@ -136,6 +138,12 @@ export const MINIGAMES: readonly MinigameDefinition[] = [
     id: 'word-race',
     title: 'Kelime Yarışı',
     path: WORD_RACE_PATH,
+    phases: ['MATCHED_PHASE', 'DELIVERY_AND_CHAT_PHASE'],
+  },
+  {
+    id: 'draw-guess',
+    title: 'Çiz, Tahmin Et',
+    path: DRAW_GUESS_PATH,
     phases: ['MATCHED_PHASE', 'DELIVERY_AND_CHAT_PHASE'],
   },
 ];

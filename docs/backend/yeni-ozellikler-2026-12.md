@@ -14,7 +14,7 @@ Kaynak: `arcaerdogar/itu-secretsanta-backend` ana dalı (P5 fazı). Bu rapor fro
 | Takma ad           | –                | –                                   | Gerekli          | –            | Küçük, oyun ön koşulu |
 | İçerik raporu      | –                | –                                   | Gerekli          | –            | Küçük, ortak bileşen  |
 | Kelime yarışı      | `game.wordRace`  | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | Rastgele mod | Büyük                 |
-| Çizim zinciri      | `game.drawChain` | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | Evet         | Büyük                 |
+| Eşle çiz-tahmin    | `game.drawGuess` | Sabit: MATCHED ve DELIVERY_AND_CHAT | Gerekli          | –            | ✅ (#18)              |
 | Admin API          | –                | –                                   | Ayrı admin token | –            | ✅ `/admin` (bu repo) |
 
 Bütün yeni özellikler **kapalı** geliyor: veritabanında bayrak kaydı yoksa özellik yok sayılıyor. Admin panelinden açılıyorlar.
@@ -29,7 +29,7 @@ Frontend'in hangi menüyü, kartı ya da sayfayı göstereceğini öğrendiği t
     "push": { "available": true },
     "announcements": { "available": true },
     "game.wordRace": { "available": false, "code": "PHASE_NOT_OPEN" },
-    "game.drawChain": { "available": false, "code": "FEATURE_DISABLED" }
+    "game.drawGuess": { "available": false, "code": "FEATURE_DISABLED" }
   }
 }
 ```
@@ -50,7 +50,7 @@ Frontend'in hangi menüyü, kartı ya da sayfayı göstereceğini öğrendiği t
 
 - Uçlar: `GET /push/vapid-public-key`, `POST /push/subscriptions`, `DELETE /push/subscriptions` (hepsi `push` bayrağına bağlı).
 - Tercihler: `GET/PATCH /me/notification-preferences` (PATCH kısmi; en az bir alan) → `{ announcements, matchReady, chatOpened, newMessage, gameInvites }` (hepsi varsayılan `true`).
-- Backend'in gönderdiği tipler: `matchReady`, `chatOpened`, `newMessage`, `announcements`, `gameInvites`. Frontend bu adları, tag'leri ve `/match` rotasını kullanıyor. Ek bildirim önerileri: backend issue #15.
+- Backend'in gönderdiği tipler: `matchReady`, `chatOpened`, `newMessage`, `announcements`, `gameInvites`. Frontend bu adları, tag'leri ve `/match` rotasını kullanıyor. Backend #15 ile `discoveryActivity` ve `eventUpdates` türleri, `GET /chat/unread-count`, `POST /chat/read`, push'ta `badgeCount` ve `/status`'ta isteğe bağlı `eventEndDate` geldi. ✅ Frontend: iki yeni tercih anahtarı (eski sunucuda eksik anahtar açık sayılıyor), yerel keşif ve faz bildirimleri aynı tür ve etiketle, "Mesajlaş" ve "Arkadaşının Profili" butonlarında okunmamış sayısı, sohbet açıkken gelen mesajlar okundu işaretleniyor, sohbet fazında ana sayfa geri sayımı `eventEndDate`'e kadar sayıyor, admin ayarlarında "Etkinlik bitişi" (boşaltınca `null`), e-posta doğrulama sayfasında bildirim açma kartı (backend 1/10/20. dakikada doğrulama hatırlatması gönderiyor).
 - Bildirim gövdesi `{ type, title, body, url, tag }`. `url` uygulama içi yol (ör. `/games/word-race`, `/announcements`).
 
 ## 3. Duyurular
@@ -196,46 +196,32 @@ Hatalar: `ALREADY_IN_GAME`, `ALREADY_QUEUED`, `NICKNAME_REQUIRED`, `NO_PARTNER`,
 
 REST: `GET /games/word-race/history?page&pageSize` (bitmiş oyunlar).
 
-### 6.2 Çizim zinciri (`game.drawChain`)
+### 6.1.1 Kelime yarışı düzeltmeleri (backend #19, `agent/P0-01-test-infra` @ `53a9c47`)
 
-"Telefon" tarzı oyun, 3–8 kişi. N oyuncu N tur oynuyor:
+- **Geri sayım:** her durumda `startsAt` var (`startDelaySec`, varsayılan 3 sn). Bu ana kadar çubuk kaymıyor, kelime `GAME_NOT_STARTED` ile reddediliyor. Formül: `pos(t) = pos + yön × speed × max(0, t − max(serverNow, startsAt))`.
+- **Rakip:** `opponent` artık her durumda (`{ partner: true }` ya da `{ nickname }`), yalnızca `wordRace:start`'ta değil.
+- **Davet:** `wordRace:invited` ve `wordRace:invite` ack'inde `serverNow` var. Bağlanınca bekleyen gelen davet o sokete yeniden gönderiliyor. `wordRace:cancelInvite` daveti geri çekiyor; her kapanışta iki tarafa `wordRace:inviteClosed { inviteId, reason: EXPIRED|CANCELLED|DECLINED|ACCEPTED }` gidiyor. Aynı eşe yeniden davet için `inviteCooldownSec` (30 sn) bekleniyor: `RATE_LIMITED`, `details.retryAfterSec`.
+- **Kuyruk:** en fazla `queueTimeoutSec` (60 sn), sonra `wordRace:queueTimeout`. `wordRace:queue` ack'i `{ queued, expiresAt, serverNow }`. Kuyruktan yalnızca son sekme kapanınca çıkılıyor.
+- **`wordRace:state` ack'i:** `{ state, queued, queueExpiresAt, incomingInvite, outgoingInvite, serverNow }`.
+- Ack hataları artık `details` taşıyabiliyor: `{ error: { code, message, details? } }`.
+- ✅ Frontend hepsini uyguluyor: oyun başında geri sayım, "Daveti geri çek", bekleme süresi mesajı, kuyrukta kalan süre ve zaman aşımı notu, yenilemeden sonra davet ve kuyruğun geri gelmesi.
 
-1. Tur 0'da (WRITE) herkes bir cümle yazar.
-2. Tek turlarda (DRAW) önüne gelen cümleyi çizer.
-3. Çift turlarda (DESCRIBE) önüne gelen çizimi anlatır.
+### 6.2 Eşle çiz-tahmin (`game.drawGuess`, backend #18)
 
-Herkes gönderince tur erken bitiyor; süre dolunca eksik olanlar boş gönderilmiş sayılıyor. Oyun sonunda bütün zincirler herkese gösteriliyor.
+Çizim zinciri (oda, 3–8 kişi) kaldırıldı; yerine Secret Santa eşleri arasında eşzamansız bir oyun geldi:
 
-- **Oda:** `drawChain:create` 5 karakterlik bir oda kodu üretir (karışan harfler yok). `drawChain:join { code }`, `drawChain:leave`, `drawChain:rooms` (açık odalar). Oyunu yalnızca oda sahibi başlatabilir (`drawChain:start`, en az 3 kişi). Takma ad gerekli.
-- **Gönderim:** `drawChain:submit { text }` (en fazla 120 karakter, küfür filtresi var) ya da `drawChain:submit { drawing }`.
-- **Çizim biçimi (vektör):** mantıksal tuval 400×300, istemci kendi ekranına ölçekliyor.
+1. Çizen bir resim çizer ve ne çizdiğini yazar (`answer`, en fazla 60 karakter).
+2. Eşi resmi görür, yazıyı görmez ve bir kez tahmin eder.
+3. Tahminden sonra yazı ve tahmin ikisine de açılır (`isCorrect`, sunucu normalize ederek karşılaştırıyor).
 
-  ```json
-  {
-    "strokes": [
-      {
-        "color": "#222222",
-        "size": 4,
-        "points": [
-          [12, 30],
-          [14, 31]
-        ]
-      }
-    ]
-  }
-  ```
-
-  Sınırlar: en fazla 1000 çizgi, toplam 20.000 nokta, JSON en fazla 200 KB.
-
-- **Sunucu olayları:**
-  - `drawChain:room { code, status, minPlayers, maxPlayers, players: [{ nickname, isHost, left }] }`
-  - `drawChain:round { gameId, round, totalRounds, kind: WRITE|DRAW|DESCRIBE, deadline, serverNow, input: null | { text } | { drawing } }`
-  - `drawChain:progress { round, submitted, total }`
-  - `drawChain:reveal` (bütün zincirler)
-- **Süreler** (ayarlanabilir): yazma 60 sn, çizim 90 sn, anlatma 45 sn.
-- **Hatalar:** `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_STARTED`, `ALREADY_IN_ROOM`, `NOT_IN_ROOM`, `NOT_HOST`, `NOT_ENOUGH_PLAYERS`, `ALREADY_SUBMITTED`, `INVALID_SUBMISSION`, `TEXT_NOT_ALLOWED`, `NICKNAME_REQUIRED`.
-- **REST:** `GET /games/draw-chain/history`, `GET /games/draw-chain/:id` (bitmiş oyunun zincirleri, yalnızca oyunculara).
-- Oyun sırasında kopan oyuncunun koltuğu korunuyor, ama adımları boş geçiyor. Lobide koparsa odadan çıkarılıyor.
+- **Kurallar:** yalnızca MATCHED/DELIVERY fazları ve bayrak açıkken. Kişi başına aynı anda tek tahmin bekleyen çizim (`DRAWING_PENDING`), 24 saatte en fazla `maxPerDay` (20) çizim (`RATE_LIMITED`).
+- **REST:** `GET /games/draw-guess?page&pageSize` (eşleşmedeki bütün çizimler, yeniden eskiye), `POST /games/draw-guess { answer, drawing }` → 201 `{ item }`, `GET /games/draw-guess/:id`, `POST /games/draw-guess/:id/guess { guess }` → `{ item }`.
+- **Öğe:** `{ id, role: ARTIST|GUESSER, status: WAITING_GUESS|REVEALED, drawing, answer (tahmin edene tahminden önce null), guess, isCorrect, createdAt, guessedAt }`.
+- **Çizim biçimi:** mantıksal tuval 400×300, `{ strokes: [{ color: "#rrggbb", size: 1–40, points: [[x, y], …] }] }`. Sınırlar: 1000 çizgi, 20.000 nokta, 200 KB JSON.
+- **Canlı olaylar** (`/games`): `drawGuess:new { item }` (tahmin edene), `drawGuess:revealed { item }` (çizene). Uygulama kapalıysa push (`gameInvites`, `url: /games/draw-guess`).
+- **Rapor hedefi:** `DRAW_GUESS` (tahmin eden çizimi, çizen tahmini raporlar).
+- **Admin:** `GET /admin/games/draw-guess` (`userId`, `matchId` filtreleri), `GET /admin/games/draw-guess/:id`.
+- ✅ Frontend: `src/games/drawGuess/`, rota `/games/draw-guess`. Tuval (pointer events, 9 renk, silgi, 3 kalınlık, geri al, temizle; noktalar tamsayı ve 15.000 ile sınırlı, 200 KB gönderimden önce kontrol ediliyor), tahmin kartı, bekleyen çizim kartı, sonuç bandı, geçmiş ve raporlama. Yeni çizim ve tahmin başka sayfadayken toast olarak çıkıyor. Admin panelinde "Çiz-tahmin çizimleri". Mock'ta bot eş çiziyor ve tahmin ediyor (`src/mocks/drawGuess.ts`).
 
 ### Oyunlar için frontend işi (büyük)
 
@@ -243,7 +229,7 @@ Herkes gönderince tur erken bitiyor; süre dolunca eksik olanlar boş gönderil
 - ✅ Kelime yarışı frontend'e bağlandı (`src/games/wordRace/`, rota `/games/word-race`). İki mod var: eşe davet (MATCH, eş her yerde "Match'in" olarak görünüyor, takma ad gerekmiyor) ve "Yabancıyla oyna" (RANDOM, `wordRace:queue`; `NICKNAME_REQUIRED` gelince takma ad penceresi açılıyor, kaydedince arama kendiliğinden tekrar deneniyor). Eşleşmesi olmayan doğrulanmış kullanıcılar yalnızca yabancıyla oynayabiliyor. `/games` socket'i oyun açıkken uygulama genelinde bağlı (`src/games/GamesBridge.tsx`), davet her sayfada toast olarak çıkıyor.
 - ✅ Takma ad: profil ayarlarında kart ve oyundaki seçim penceresi (`src/nickname/`), backend kuralları istemcide de kontrol ediliyor (küfür listesi hariç). Ortak altyapı: `src/api/socket.ts` (`createAuthedSocket`, `emitWithAck`), `src/utils/serverClock.ts`. Mock modunda bot eşle oynanabiliyor (`src/mocks/wordRace.ts`).
 - Çubuk konumu için not: `wordRace:state` içindeki `pos`, `turnStartedAt` anındaki değil `serverNow` anındaki konum. Frontend formülü `pos + yön × speed × (şimdi − serverNow)` olarak uyguluyor.
-- Çizim zinciri: oda oluştur/katıl, lobi, çizim tuvali (pointer events, renk ve kalınlık, geri al), tur zamanlayıcısı, ilerleme, sonda zincirlerin gösterimi, geçmiş, adım raporlama.
+- ✅ Eşle çiz-tahmin: bkz. §6.2.
 - Push `url`'leri `/games/word-race` gibi yollar, rotalar buna göre adlandırılmalı.
 
 ## 7. Admin API (`/admin/*`)
@@ -290,4 +276,4 @@ Bu özelliklerin hepsinden önce yapılması mantıklı olan işler:
 | 2    | Duyurular sayfası                       | Küçük; admin hemen kullanabilir, push `url`'i buraya açılıyor |
 | 3    | Takma ad + `ReportDialog`               | Oyunların ön koşulu                                           |
 | 4    | Kelime yarışı                           | Eşleşmeden sonra açılıyor; eşle etkileşim                     |
-| 5    | Çizim zinciri                           | En büyük iş (çizim tuvali, çok oyunculu oda)                  |
+| 5    | ✅ Eşle çiz-tahmin (#18)                | Çizim zincirinin yerine; tuval + REST                         |

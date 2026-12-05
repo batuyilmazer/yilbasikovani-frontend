@@ -3,13 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { connectGames, disconnectGames } from './gamesSocket';
 import { PARTNER_NAME, describeWordRaceError } from './wordRace/messages';
 import { acceptInvite, declineInvite, onWordRaceStart, useWordRace } from './wordRace/wordRaceStore';
-import { WORD_RACE_PATH } from './registry';
+import { clearDrawGuessNotices, useDrawGuessLive } from './drawGuess/drawGuessStore';
+import { DRAW_GUESS_PATH, WORD_RACE_PATH } from './registry';
 import '../pwa/pwa.css';
 
 /**
  * Mounted by GamesBridge while the user can play: keeps the `/games` socket open, shows the
- * partner's invite on every page and opens the game page when a game starts.
- * Split from GamesBridge so socket.io-client stays out of the main chunk.
+ * partner's word race invite and new drawings on every page, and opens the word race when a
+ * game starts. Split from GamesBridge so socket.io-client stays out of the main chunk.
  */
 export default function GamesRuntime() {
   useEffect(() => {
@@ -32,8 +33,44 @@ export default function GamesRuntime() {
   );
 
   const { incoming, game } = useWordRace();
-  if (onGamePage || !incoming || game) return null;
-  return <InviteToast inviteId={incoming.inviteId} />;
+  const drawGuess = useDrawGuessLive();
+  if (game) return null;
+  // The invite is time-limited, so it goes first.
+  if (incoming && !onGamePage) return <InviteToast inviteId={incoming.inviteId} />;
+  if ((drawGuess.incoming || drawGuess.revealed) && pathname !== DRAW_GUESS_PATH) {
+    return (
+      <DrawGuessToast
+        text={
+          drawGuess.incoming
+            ? `${PARTNER_NAME} senin için bir şey çizdi 🎨`
+            : `${PARTNER_NAME} çizimini tahmin etti 👀`
+        }
+        action={drawGuess.incoming ? 'Tahmin et' : 'Gör'}
+        onOpen={() => void navigate(DRAW_GUESS_PATH)}
+      />
+    );
+  }
+  return null;
+}
+
+function DrawGuessToast({ text, action, onOpen }: { text: string; action: string; onOpen: () => void }) {
+  return (
+    <div className="pwa-toast" role="status">
+      <p className="pwa-toast__text">{text}</p>
+      <div className="pwa-toast__actions">
+        <button
+          type="button"
+          className="pwa-toast__button pwa-toast__button--ghost"
+          onClick={() => clearDrawGuessNotices()}
+        >
+          Sonra
+        </button>
+        <button type="button" className="pwa-toast__button" onClick={onOpen}>
+          {action}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function InviteToast({ inviteId }: { inviteId: string }) {

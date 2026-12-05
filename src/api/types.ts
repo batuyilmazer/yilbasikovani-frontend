@@ -8,6 +8,8 @@ export interface AppStatus {
   registrationDeadline: string;
   matchingDate: string;
   revealDate: string;
+  /** End of the gift exchange / event; optional, set by the admin (null or missing: not set). */
+  eventEndDate?: string | null;
   verifiedUserCount?: number;
 }
 

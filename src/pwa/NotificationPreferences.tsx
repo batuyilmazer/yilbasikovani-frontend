@@ -19,6 +19,16 @@ const OPTIONS: { type: PushEventType; label: string; hint: string }[] = [
     label: 'Yeni mesaj geldiğinde',
     hint: 'En fazla 5 dakikada bir; mesajın kendisi yazmaz.',
   },
+  {
+    type: 'discoveryActivity',
+    label: 'Keşif sorularında yenilik olduğunda',
+    hint: 'Eşin bir soruyu cevapladığında; en fazla yarım saatte bir.',
+  },
+  {
+    type: 'eventUpdates',
+    label: 'Etkinlik hatırlatmaları',
+    hint: 'Kayıtların kapanması, hediyeleşme hatırlatması ve etkinliğin sonu.',
+  },
   { type: 'announcements', label: 'Duyurular', hint: 'Etkinlikle ilgili önemli haberler.' },
   { type: 'gameInvites', label: 'Oyun davetleri', hint: 'Eşin seni bir oyuna çağırdığında.' },
 ];
@@ -34,6 +44,7 @@ const LOAD_ERROR = 'Bildirim tercihlerin yüklenemedi. Sayfayı yenileyip tekrar
 export function NotificationPreferences() {
   const push = useServerFeature('push');
   const wordRace = useServerFeature('game.wordRace');
+  const drawGuess = useServerFeature('game.drawGuess');
   const canWrite = useCanWrite();
   const userId = useAuth().user?.id;
   const preferences = useNotificationPreferencesOf(userId);
@@ -57,15 +68,16 @@ export function NotificationPreferences() {
 
   if (!pushAvailable) return null;
 
-  // Game invites only matter where the game exists (it may still wait for its phase).
-  const options = OPTIONS.filter(
-    ({ type }) => type !== 'gameInvites' || (wordRace !== undefined && wordRace.code !== 'FEATURE_DISABLED')
+  // Game invites only matter where a game exists (it may still wait for its phase).
+  const gameExists = [wordRace, drawGuess].some(
+    (game) => game !== undefined && game.code !== 'FEATURE_DISABLED'
   );
+  const options = OPTIONS.filter(({ type }) => type !== 'gameInvites' || gameExists);
 
   const toggle = async (type: PushEventType) => {
     if (!preferences || !userId || saving) return;
     const previous = preferences;
-    const value = !preferences[type];
+    const value = !(preferences[type] ?? true);
     setNotificationPreferences(userId, { ...preferences, [type]: value }); // optimistic
     setSaving(type);
     setError('');
@@ -102,7 +114,7 @@ export function NotificationPreferences() {
                   type="checkbox"
                   role="switch"
                   className="notification-prefs__switch"
-                  checked={preferences[type]}
+                  checked={preferences[type] ?? true}
                   onChange={() => void toggle(type)}
                   disabled={!canWrite || saving !== null}
                 />

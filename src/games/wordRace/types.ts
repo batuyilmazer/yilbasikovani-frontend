@@ -15,6 +15,9 @@ export interface WordRaceMove {
   word: string;
 }
 
+/** Who the opponent is: the Secret Santa match (MATCH mode) or a stranger shown by nickname (RANDOM). */
+export type WordRaceOpponent = { partner: true } | { nickname: string | null };
+
 /** Sent in `wordRace:start`, `wordRace:move` and `wordRace:state`. */
 export interface WordRaceStatePayload {
   gameId: string;
@@ -22,9 +25,19 @@ export interface WordRaceStatePayload {
   topic: { id: string; name: string };
   /** This player's slot; slot 0's edge is -1, slot 1's is +1. */
   you: Slot;
+  /** Sent in every state since backend #19; older servers sent it only in `wordRace:start`. */
+  opponent?: WordRaceOpponent;
+  /**
+   * End of the countdown before the first turn: until then the bar stands still and words are
+   * refused (GAME_NOT_STARTED). Missing on servers without the countdown.
+   */
+  startsAt?: number;
   /** Whose turn it is; the bar moves towards that player's edge. */
   turn: Slot;
-  /** Bar position at `serverNow`, in [-1, 1]. */
+  /**
+   * Bar position at `serverNow`, in [-1, 1]. At time t (server clock) the bar is at
+   * `pos + edge(turn) × speed × max(0, t − max(serverNow, startsAt))`.
+   */
   pos: number;
   /** Bar speed in units per second (centre to edge is 1). */
   speed: number;
@@ -35,10 +48,7 @@ export interface WordRaceStatePayload {
   moves: WordRaceMove[];
 }
 
-/** Who the opponent is: the Secret Santa match (MATCH mode) or a stranger shown by nickname (RANDOM). */
-export type WordRaceOpponent = { partner: true } | { nickname: string | null };
-
-/** `wordRace:start` adds the opponent to the state. */
+/** `wordRace:start` always carries the opponent. */
 export interface WordRaceStartPayload extends WordRaceStatePayload {
   opponent: WordRaceOpponent;
 }
@@ -54,6 +64,26 @@ export interface WordRaceInvitedPayload {
   inviteId: string;
   from: 'partner';
   expiresAt: number;
+  serverNow?: number;
+}
+
+/** A pending invite as listed in the `wordRace:state` ack. */
+export interface WordRacePendingInvite {
+  inviteId: string;
+  expiresAt: number;
+}
+
+/** Why an invite closed (`wordRace:inviteClosed`, sent to both sides). */
+export type WordRaceInviteCloseReason = 'EXPIRED' | 'CANCELLED' | 'DECLINED' | 'ACCEPTED';
+
+/** The `wordRace:state` ack: the running game plus the lobby (queue and invites). */
+export interface WordRaceStateAck {
+  state: WordRaceStatePayload | null;
+  queued?: boolean;
+  queueExpiresAt?: number | null;
+  incomingInvite?: WordRacePendingInvite | null;
+  outgoingInvite?: WordRacePendingInvite | null;
+  serverNow?: number;
 }
 
 /** One finished game in `GET /games/word-race/history`. */

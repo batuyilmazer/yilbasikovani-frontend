@@ -31,6 +31,7 @@ function statusFor(phase: AppState): AppStatus {
     registrationDeadline: at(0),
     matchingDate: at(1),
     revealDate: at(3),
+    eventEndDate: at(4),
     verifiedUserCount: 1234,
   };
 }
@@ -55,6 +56,8 @@ let notificationPreferences = {
   chatOpened: true,
   newMessage: true,
   gameInvites: true,
+  discoveryActivity: true,
+  eventUpdates: true,
 };
 
 const signIn = (user: User) => {
@@ -80,7 +83,7 @@ export const handlers = [
         announcements: { available: true },
         place: { available: false, code: 'FEATURE_DISABLED' },
         'game.wordRace': gamePhase ? { available: true } : { available: false, code: 'PHASE_NOT_OPEN' },
-        'game.drawChain': { available: false, code: 'FEATURE_DISABLED' },
+        'game.drawGuess': gamePhase ? { available: true } : { available: false, code: 'PHASE_NOT_OPEN' },
       },
     });
   }),
@@ -335,6 +338,26 @@ export const handlers = [
     })
   ),
 
+  // --- unread chat messages (#15): the partner's messages after the last read ---
+  http.get(
+    '/chat/unread-count',
+    authed(() => {
+      if (!phaseAtLeast('DELIVERY_AND_CHAT_PHASE'))
+        return fail(400, 'PHASE_NOT_OPEN', 'DELIVERY_AND_CHAT_PHASE phase is not open');
+      const count = db.messages.filter(
+        (message) => message.senderId !== db.user.id && Date.parse(message.createdAt) > db.chatReadAt
+      ).length;
+      return HttpResponse.json({ count });
+    })
+  ),
+  http.post(
+    '/chat/read',
+    authed(() => {
+      db.chatReadAt = Date.now();
+      return new HttpResponse(null, { status: 204 });
+    })
+  ),
+
   // --- chat history (live messages: ./socket.ts) ---
   http.get(
     '/chat/messages',
@@ -346,6 +369,7 @@ export const handlers = [
       const offset = Number(params.get('offset') ?? 0);
       // Newest first, like the backend's paging.
       const newestFirst: ChatMessage[] = [...db.messages].reverse();
+      if (offset === 0) db.chatReadAt = Date.now(); // like the backend: the newest page marks it read
       const page = newestFirst.slice(offset, offset + limit);
       return HttpResponse.json({
         messages: page,

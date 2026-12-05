@@ -28,6 +28,13 @@ describe('getNextPhaseInfo', () => {
   it.each(['DELIVERY_AND_CHAT_PHASE', 'OVER'] as const)('%s has no countdown target', (current) => {
     expect(getNextPhaseInfo(statusFor(current))).toEqual({ nextPhase: 'OVER', targetDate: null });
   });
+  it('counts the chat phase down to the end of the event once the admin set it', () => {
+    const info = getNextPhaseInfo({
+      ...statusFor('DELIVERY_AND_CHAT_PHASE'),
+      eventEndDate: '2026-12-31T21:00:00.000Z',
+    });
+    expect(info).toEqual({ nextPhase: 'OVER', targetDate: new Date('2026-12-31T21:00:00.000Z') });
+  });
 });
 
 describe('getStatus', () => {

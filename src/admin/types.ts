@@ -178,13 +178,18 @@ export interface AdminWordRaceGame {
   _count?: { moves: number };
 }
 
-export interface AdminDrawChainGame {
+/** A draw-guess drawing as the admin sees it (answer always visible). */
+export interface AdminDrawGuess {
   id: string;
-  roomCode: string;
-  status: GameStatus;
-  startedAt: string;
-  endedAt: string | null;
-  players: { seat: number; userId: string }[];
+  matchId: string;
+  artistId: string;
+  guesserId: string;
+  answer: string;
+  drawing: unknown;
+  guess: string | null;
+  isCorrect: boolean | null;
+  createdAt: string;
+  guessedAt: string | null;
 }
 
 export type AnnouncementStatus = 'SCHEDULED' | 'PUBLISHED' | 'CANCELLED' | 'ARCHIVED';
@@ -209,6 +214,8 @@ export interface Settings {
   registrationDeadline: string;
   matchingDate: string;
   revealDate: string;
+  /** Optional end of the event (gift reminder 2 days before); null clears it. */
+  eventEndDate?: string | null;
   updatedAt: string;
 }
 

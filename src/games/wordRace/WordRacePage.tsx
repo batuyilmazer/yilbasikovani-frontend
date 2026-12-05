@@ -17,16 +17,17 @@ import {
   RESULT_TITLES,
   WORD_RACE_ERRORS,
   describeEnd,
+  describeInviteError,
   describeWordRaceError,
   opponentWords,
   type OpponentWords,
 } from './messages';
 import {
   acceptInvite,
+  cancelInvite,
   declineInvite,
   dismissResult,
   forfeit,
-  forgetOutgoingInvite,
   invitePartner,
   joinQueue,
   leaveQueue,
@@ -118,7 +119,7 @@ function IncomingInvite({ invite, now }: { invite: NonNullable<WordRaceSnapshot[
 }
 
 /** The stranger queue: joining asks for a nickname first if there is none (NICKNAME_REQUIRED). */
-function StrangerCard({ race }: { race: WordRaceSnapshot }) {
+function StrangerCard({ race, now }: { race: WordRaceSnapshot; now: number }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -143,6 +144,7 @@ function StrangerCard({ race }: { race: WordRaceSnapshot }) {
         <>
           <p className="word-race-waiting" role="status">
             <span className="word-race-spinner" aria-hidden="true" /> Rakip aranıyor…
+            {race.queueExpiresAt && <strong>{secondsUntil(race.queueExpiresAt, now)} sn</strong>}
           </p>
           <SolidButton variant="outline" onClick={() => void leaveQueue()}>
             Aramayı bırak
@@ -150,8 +152,11 @@ function StrangerCard({ race }: { race: WordRaceSnapshot }) {
         </>
       ) : (
         <>
-          {race.queueDropped && (
+          {race.queueOutcome === 'dropped' && (
             <p className="word-race-notice">Bağlantın koptuğu için aramadan çıktın. Tekrar dene.</p>
+          )}
+          {race.queueOutcome === 'timeout' && (
+            <p className="word-race-notice">Şu an rakip bulunamadı. Biraz sonra tekrar dene.</p>
           )}
           <p className="word-race-muted">
             Rastgele bir oyuncuyla eşleş.{' '}
@@ -189,6 +194,13 @@ function MatchCard({ race, now }: { race: WordRaceSnapshot; now: number }) {
     setError('');
     const result = await invitePartner();
     setBusy(false);
+    if (!result.ok) setError(describeInviteError(result));
+  };
+  const cancel = async () => {
+    setBusy(true);
+    setError('');
+    const result = await cancelInvite();
+    setBusy(false);
     if (!result.ok) setError(describeWordRaceError(result.code));
   };
 
@@ -202,8 +214,8 @@ function MatchCard({ race, now }: { race: WordRaceSnapshot; now: number }) {
           <p className="word-race-waiting" role="status">
             Match'inin cevabı bekleniyor… <strong>{secondsUntil(race.outgoing.expiresAt, now)} sn</strong>
           </p>
-          <SolidButton variant="outline" onClick={forgetOutgoingInvite}>
-            Beklemeyi bırak
+          <SolidButton variant="outline" onClick={() => void cancel()} disabled={busy}>
+            Daveti geri çek
           </SolidButton>
         </>
       ) : (
@@ -239,7 +251,7 @@ function Lobby({ race, now, hasMatch }: { race: WordRaceSnapshot; now: number; h
       )}
       {race.incoming && <IncomingInvite invite={race.incoming} now={now} />}
       {hasMatch && <MatchCard race={race} now={now} />}
-      <StrangerCard race={race} />
+      <StrangerCard race={race} now={now} />
     </>
   );
 }
@@ -263,6 +275,9 @@ function Game({
   const inputRef = useRef<HTMLInputElement>(null);
   const yourTurn = game.motion.turn === game.you;
   const opponent = opponentWords(game.opponent);
+  // Countdown before the first turn: the bar stands still and words are refused until then.
+  const countdown = secondsUntil(game.startsAt, now);
+  const started = countdown === 0;
 
   // Focus the input when the turn comes back.
   useEffect(() => {
@@ -272,7 +287,7 @@ function Game({
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = word.trim();
-    if (!trimmed || sending || !yourTurn) return;
+    if (!trimmed || sending || !yourTurn || !started) return;
     setSending(true);
     const result = await submitWord(trimmed);
     setSending(false);
@@ -294,6 +309,12 @@ function Game({
         <p className="word-race-notice" role="status">
           {opponent.subject} bağlantısını kaybetti. {secondsUntil(partnerAway.until, now)} saniye içinde
           dönmezse sen kazanırsın.
+        </p>
+      )}
+      {!started && (
+        <p className="word-race-countdown" role="status" aria-live="assertive">
+          <span className="word-race-countdown__number">{countdown}</span>
+          {yourTurn ? 'İlk sıra sende!' : `İlk sıra ${opponent.locative}.`}
         </p>
       )}
       <WordRaceBar motion={game.motion} you={game.you} deadline={game.deadline} opponent={opponent} />
@@ -322,7 +343,11 @@ function Game({
           aria-invalid={!!error}
           aria-describedby={error ? 'word-race-input-error' : undefined}
         />
-        <SolidButton type="submit" variant="primary" disabled={!yourTurn || sending || !word.trim()}>
+        <SolidButton
+          type="submit"
+          variant="primary"
+          disabled={!yourTurn || !started || sending || !word.trim()}
+        >
           Gönder
         </SolidButton>
       </form>
@@ -378,7 +403,8 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
     setError('');
     const outcome = withStranger ? await joinQueue() : await invitePartner();
     setBusy(false);
-    if (!outcome.ok) setError(describeWordRaceError(outcome.code));
+    if (!outcome.ok)
+      setError(withStranger ? describeWordRaceError(outcome.code) : describeInviteError(outcome));
   };
   return (
     <section className={`word-race-card word-race-result is-${result.result.toLowerCase()}`} role="status">
@@ -431,7 +457,8 @@ function WordRacePage() {
   const hasMatch = useHasMatch(user?.id);
   const connection = useGamesConnection();
   const race = useWordRace();
-  const ticking = !!(race.incoming || race.outgoing || race.partnerAway);
+  // While a game runs the clock also drives the countdown before the first turn.
+  const ticking = !!(race.incoming || race.outgoing || race.partnerAway || race.queueExpiresAt || race.game);
   const now = useNow(250, ticking);
 
   if (statusLoading || feature === undefined) {

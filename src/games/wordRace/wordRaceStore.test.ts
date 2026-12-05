@@ -30,6 +30,9 @@ function fakeSocket(replies: Record<string, unknown> = {}) {
   return { fire: (event: string, payload: unknown) => handlers.get(event)!(payload), emitWithAck, socket };
 }
 
+/** Lets pending acks resolve without moving the fake clock. */
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
 const state = (patch: Partial<WordRaceStatePayload> = {}): WordRaceStatePayload => ({
   gameId: 'g1',
   mode: 'MATCH',
@@ -86,12 +89,99 @@ describe('wordRaceStore', () => {
     expect(store.getWordRace().result?.opponent).toEqual({ nickname: 'kar_tanesi' });
   });
 
-  it('waits in the stranger queue until the connection drops', async () => {
-    const { fire } = fakeSocket({ 'wordRace:queue': { ok: true, queued: true } });
+  it('waits in the stranger queue until the server gives up', async () => {
+    const { fire } = fakeSocket({
+      'wordRace:queue': { ok: true, queued: true, expiresAt: 110_000, serverNow: 50_000 },
+    });
     await expect(store.joinQueue()).resolves.toEqual({ ok: true });
-    expect(store.getWordRace().queued).toBe(true);
-    fire('disconnect', 'transport close');
-    expect(store.getWordRace()).toMatchObject({ queued: false, queueDropped: true });
+    expect(store.getWordRace()).toMatchObject({ queued: true, queueExpiresAt: 108_000 });
+    fire('wordRace:queueTimeout', {});
+    expect(store.getWordRace()).toMatchObject({ queued: false, queueOutcome: 'timeout' });
+  });
+
+  it('learns after a reconnect whether the server kept the player queued', async () => {
+    const replies: Record<string, unknown> = { 'wordRace:queue': { ok: true, queued: true } };
+    const { socket } = fakeSocket(replies);
+    await store.joinQueue();
+    replies['wordRace:state'] = {
+      ok: true,
+      state: null,
+      queued: true,
+      queueExpiresAt: 70_000,
+      serverNow: 50_000,
+    };
+    captured.module!.onConnect!(socket as unknown as Socket);
+    await flush();
+    expect(store.getWordRace()).toMatchObject({ queued: true, queueExpiresAt: 68_000 });
+    replies['wordRace:state'] = { ok: true, state: null, queued: false, queueExpiresAt: null };
+    captured.module!.onConnect!(socket as unknown as Socket);
+    await vi.waitFor(() => expect(store.getWordRace().queueOutcome).toBe('dropped'));
+    expect(store.getWordRace().queued).toBe(false);
+  });
+
+  it('gets pending invites back from the state ack after a reload', async () => {
+    const { socket } = fakeSocket({
+      'wordRace:state': {
+        ok: true,
+        state: null,
+        queued: false,
+        queueExpiresAt: null,
+        incomingInvite: { inviteId: 'in1', expiresAt: 80_000 },
+        outgoingInvite: null,
+        serverNow: 50_000,
+      },
+    });
+    captured.module!.onConnect!(socket as unknown as Socket);
+    await flush();
+    expect(store.getWordRace().incoming).toEqual({ inviteId: 'in1', expiresAt: 78_000 });
+  });
+
+  it('closes an incoming invite when the partner withdraws it', () => {
+    const { fire } = fakeSocket();
+    fire('wordRace:invited', { inviteId: 'i1', from: 'partner', expiresAt: 110_000, serverNow: 50_000 });
+    expect(store.getWordRace().incoming?.expiresAt).toBe(108_000);
+    fire('wordRace:inviteClosed', { inviteId: 'i1', reason: 'CANCELLED' });
+    expect(store.getWordRace().incoming).toBeNull();
+  });
+
+  it('withdraws an outgoing invite', async () => {
+    const { emitWithAck } = fakeSocket({
+      'wordRace:invite': { ok: true, inviteId: 'i3', expiresAt: 108_000 },
+    });
+    await store.invitePartner();
+    await expect(store.cancelInvite()).resolves.toEqual({ ok: true });
+    expect(emitWithAck).toHaveBeenCalledWith('wordRace:cancelInvite', {});
+    expect(store.getWordRace()).toMatchObject({ outgoing: null, outgoingOutcome: null });
+  });
+
+  it('passes the wait of a refused re-invite on to the page', async () => {
+    fakeSocket({
+      'wordRace:invite': { error: { code: 'RATE_LIMITED', message: 'wait', details: { retryAfterSec: 12 } } },
+    });
+    await expect(store.invitePartner()).resolves.toEqual({
+      ok: false,
+      code: 'RATE_LIMITED',
+      retryAfterSec: 12,
+    });
+  });
+
+  it('holds the bar still during the countdown before the first turn', () => {
+    const { fire } = fakeSocket();
+    // Server clock 2 s ahead; the game starts 3 s after the event.
+    fire('wordRace:start', {
+      ...state({ startsAt: 53_000, turnStartedAt: 53_000, deadline: 63_000 }),
+      opponent: { nickname: 'kar_tanesi' },
+    });
+    const game = store.getWordRace().game!;
+    expect(game.startsAt).toBe(51_000);
+    expect(game.motion.anchor).toBe(51_000);
+    expect(game.deadline).toBe(61_000);
+  });
+
+  it('takes the opponent from any state, e.g. after a reload', () => {
+    const { fire } = fakeSocket();
+    fire('wordRace:state', state({ mode: 'RANDOM', opponent: { nickname: 'GeyikBey' } }));
+    expect(store.getWordRace().game?.opponent).toEqual({ nickname: 'GeyikBey' });
   });
 
   it('passes NICKNAME_REQUIRED on to the page', async () => {

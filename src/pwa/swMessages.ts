@@ -11,6 +11,8 @@ export const LIVE_EVENT_FOR_PUSH: Partial<Record<PushEventType, LiveEventType>> 
   matchReady: 'status',
   chatOpened: 'status',
   newMessage: 'chat',
+  discoveryActivity: 'questions',
+  eventUpdates: 'status',
 };
 
 const isServiceWorkerMessage = (data: unknown): data is ServiceWorkerMessage =>

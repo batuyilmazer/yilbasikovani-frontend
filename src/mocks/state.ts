@@ -91,6 +91,8 @@ export const db: {
   myAnswers: QuestionAnswer[];
   partnerAnswers: QuestionAnswer[];
   messages: ChatMessage[];
+  /** When the user last read the chat (ms); the partner's later messages are unread. */
+  chatReadAt: number;
 } = {
   user: {
     id: 'user-me',
@@ -113,6 +115,7 @@ export const db: {
   myAnswers: [],
   partnerAnswers: [],
   messages: [],
+  chatReadAt: 0,
 };
 
 export const seedUser: User = structuredClone(db.user);

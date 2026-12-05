@@ -4,13 +4,14 @@ import { useAuth } from '../contexts/useAuth';
 import {
   createChatSocket,
   getChatMessages,
+  markChatRead,
   isChatAuthError,
   mergeChatMessages,
   normalizeChatError,
 } from '../api/chat';
 import { getMe } from '../api/auth';
 import { describeApiError, describeErrorCode } from '../api/errorMessages';
-import { onAppResume } from '../live/appResume';
+import { isPageVisible, onAppResume } from '../live/appResume';
 import { useLiveRefresh } from '../live/useLiveRefresh';
 import { PUSH_TAGS } from '../api/push';
 import { notifyInBackground } from '../pwa/attention';
@@ -148,6 +149,19 @@ function Chat() {
     let reconnectingAfterAuthError = false;
     // Set when the server explained why it is about to close the connection.
     let closedWithReason = false;
+    // A partner message arrived while the app was in the background: mark it read once the
+    // user is back (the server counts it as unread until then, for the badge and push count).
+    let unreadWhileHidden = false;
+    let readTimer: ReturnType<typeof setTimeout> | undefined;
+    const markReadSoon = () => {
+      clearTimeout(readTimer);
+      readTimer = setTimeout(() => {
+        unreadWhileHidden = false;
+        void markChatRead().catch(() => {
+          // Only affects the unread count; the next message or visit marks it again.
+        });
+      }, 1_000);
+    };
 
     try {
       // createChatSocket() automatically gets token from getAccessToken()
@@ -199,6 +213,8 @@ function Chat() {
         if (message.senderId === participantId) {
           lastSentRef.current = '';
         } else {
+          if (isPageVisible()) markReadSoon();
+          else unreadWhileHidden = true;
           // Only a hint without the content, which could show on a lock screen.
           notifyInBackground({
             title: 'Yeni mesaj 💌',
@@ -238,10 +254,12 @@ function Chat() {
       // when the user comes back to the app or the device is back online.
       stopResume = onAppResume(() => {
         if (!liveSocket.connected && !liveSocket.active) liveSocket.connect();
+        if (unreadWhileHidden && isPageVisible()) markReadSoon();
       });
 
       return () => {
         stopResume?.();
+        clearTimeout(readTimer);
         if (socket) {
           socket.disconnect();
         }

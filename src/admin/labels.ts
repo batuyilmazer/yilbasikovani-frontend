@@ -46,7 +46,7 @@ export type EmailType = keyof typeof EMAIL_TYPE_NAMES;
 export const CONTENT_TARGET_NAMES = {
   NICKNAME: 'Takma ad',
   WORD_RACE_GAME: 'Kelime yarışı oyunu',
-  DRAW_CHAIN_STEP: 'Çizim zinciri adımı',
+  DRAW_GUESS: 'Çiz-tahmin çizimi',
 } as const;
 
 export const REPORT_REASON_NAMES: Record<string, string> = {

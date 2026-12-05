@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/useAuth';
 import { EmailVerifyCard } from '../../components/EmailVerifyCard';
+import { NotificationSettings } from '../../pwa/NotificationSettings';
 import './VerifyPending.css';
 
 const POLL_MS = 10_000;
@@ -37,6 +38,10 @@ function VerifyPending() {
       <p className="verify-pending-step">Kayıt · Son Adım</p>
       <h1 className="verify-pending-title">E-postanı Doğrula</h1>
       <EmailVerifyCard context="register" />
+      {/* The backend reminds unverified accounts by push before it deletes them (30 min). */}
+      <div className="verify-pending-notifications">
+        <NotificationSettings offText="Doğrulamayı unutursan hatırlatalım mı? Eşleşmen açıklandığında ve yeni mesaj geldiğinde de haber veririz." />
+      </div>
     </div>
   );
 }

@@ -1,17 +1,20 @@
 import { useSyncExternalStore } from 'react';
 import type { Socket } from 'socket.io-client';
-import { ackErrorCode, emitWithAck } from '../../api/socket';
+import { ackErrorCode, ackRetryAfterSec, emitWithAck } from '../../api/socket';
 import { createServerClock } from '../../utils/serverClock';
 import { getGamesSocket, registerGameModule } from '../gamesSocket';
 import type { BarMotion } from './bar';
 import type {
   Slot,
   WordRaceEndPayload,
+  WordRaceInviteCloseReason,
   WordRaceInvitedPayload,
+  WordRacePendingInvite,
   WordRaceMode,
   WordRaceMove,
   WordRaceOpponent,
   WordRaceStartPayload,
+  WordRaceStateAck,
   WordRaceStatePayload,
 } from './types';
 
@@ -24,10 +27,12 @@ import type {
 export interface WordRaceGame {
   gameId: string;
   mode: WordRaceMode;
-  /** Sent only in `wordRace:start`; kept across later state updates of the same game. */
+  /** From the state (or `wordRace:start` on older servers); kept across updates of the same game. */
   opponent: WordRaceOpponent;
   topic: string;
   you: Slot;
+  /** Local time at which the countdown ends and the bar starts moving (0: no countdown). */
+  startsAt: number;
   motion: BarMotion;
   /** Local time at which the bar reaches the edge of the player whose turn it is. */
   deadline: number;
@@ -43,8 +48,13 @@ export interface WordRaceSnapshot {
   outgoingOutcome: 'declined' | 'expired' | null;
   /** Waiting in the stranger queue. */
   queued: boolean;
-  /** The connection dropped while queued; the server takes the player out of the queue then. */
-  queueDropped: boolean;
+  /** Local time at which the server gives up looking for an opponent (null: unknown). */
+  queueExpiresAt: number | null;
+  /**
+   * Why the player is no longer in the queue: nobody came in time (`timeout`), or the server
+   * dropped them while this device was disconnected (`dropped`).
+   */
+  queueOutcome: 'timeout' | 'dropped' | null;
   game: WordRaceGame | null;
   /** The partner dropped; they lose if they are not back by `until` (local time). */
   partnerAway: { until: number } | null;
@@ -59,7 +69,8 @@ const EMPTY: WordRaceSnapshot = {
   outgoing: null,
   outgoingOutcome: null,
   queued: false,
-  queueDropped: false,
+  queueExpiresAt: null,
+  queueOutcome: null,
   game: null,
   partnerAway: null,
   result: null,
@@ -106,22 +117,25 @@ export function toGame(
   opponent: WordRaceOpponent = defaultOpponent(state.mode)
 ): WordRaceGame {
   clock.sync(state.serverNow, receivedAt);
+  const startsAt = state.startsAt ? clock.toLocal(state.startsAt) : 0;
   return {
     gameId: state.gameId,
     mode: state.mode,
-    opponent,
+    opponent: state.opponent ?? opponent,
     topic: state.topic.name,
     you: state.you,
-    // `pos` is the position at `serverNow`, which is when this event was received.
-    motion: { pos: state.pos, speed: state.speed, turn: state.turn, anchor: receivedAt },
+    startsAt,
+    // `pos` is the position at `serverNow` (when this event was received); during the
+    // countdown the bar stands still until `startsAt`.
+    motion: { pos: state.pos, speed: state.speed, turn: state.turn, anchor: Math.max(receivedAt, startsAt) },
     deadline: clock.toLocal(state.deadline),
     moves: state.moves,
   };
 }
 
-function onState(state: WordRaceStatePayload, opponent?: WordRaceOpponent) {
+function onState(state: WordRaceStatePayload) {
   const known = snapshot.game?.gameId === state.gameId ? snapshot.game.opponent : undefined;
-  const game = toGame(state, Date.now(), opponent ?? known);
+  const game = toGame(state, Date.now(), known);
   clearTimer('outgoing');
   clearTimer('incoming');
   update({
@@ -130,14 +144,15 @@ function onState(state: WordRaceStatePayload, opponent?: WordRaceOpponent) {
     outgoing: null,
     outgoingOutcome: null,
     queued: false,
-    queueDropped: false,
+    queueExpiresAt: null,
+    queueOutcome: null,
     lostTrack: false,
     result: snapshot.result?.gameId === game.gameId ? snapshot.result : null,
   });
 }
 
 function onStart(state: WordRaceStartPayload) {
-  onState(state, state.opponent);
+  onState(state);
   update({ partnerAway: null, result: null });
   startListeners.forEach((listener) => listener());
 }
@@ -157,20 +172,83 @@ function onEnd(end: WordRaceEndPayload) {
   });
 }
 
-function onInvited(invite: WordRaceInvitedPayload) {
-  // The event carries no `serverNow`; the offset from the last game event (or none) is used.
+/** Shows the partner's invite (server times) until it closes or expires. */
+function showIncoming(invite: WordRacePendingInvite) {
   const expiresAt = clock.toLocal(invite.expiresAt);
   update({ incoming: { inviteId: invite.inviteId, expiresAt } });
-  // The backend tells only the sender that an invite expired.
+  // `wordRace:inviteClosed` normally ends it; this covers a missed event.
   timerAt('incoming', expiresAt, () => {
     if (snapshot.incoming?.inviteId === invite.inviteId) update({ incoming: null });
   });
 }
 
-function onOutgoingClosed(outcome: 'declined' | 'expired', inviteId: string) {
+/** Tracks this player's invite (server times) until the partner answers or it expires. */
+function showOutgoing(invite: WordRacePendingInvite) {
+  const expiresAt = clock.toLocal(invite.expiresAt);
+  update({ outgoing: { inviteId: invite.inviteId, expiresAt }, outgoingOutcome: null });
+  // Fallback in case `wordRace:inviteClosed` is missed (socket dropped meanwhile).
+  timerAt('outgoing', expiresAt + 2_000, () => onOutgoingClosed('expired', invite.inviteId));
+}
+
+function onInvited(invite: WordRaceInvitedPayload) {
+  if (invite.serverNow) clock.sync(invite.serverNow);
+  showIncoming(invite);
+}
+
+function onOutgoingClosed(outcome: 'declined' | 'expired' | null, inviteId: string) {
   if (snapshot.outgoing?.inviteId !== inviteId) return;
   clearTimer('outgoing');
   update({ outgoing: null, outgoingOutcome: outcome });
+}
+
+const CLOSE_OUTCOMES: Record<WordRaceInviteCloseReason, 'declined' | 'expired' | null> = {
+  DECLINED: 'declined',
+  EXPIRED: 'expired',
+  CANCELLED: null,
+  ACCEPTED: null,
+};
+
+/** `wordRace:inviteClosed` reaches both sides of an invite. */
+function onInviteClosed({ inviteId, reason }: { inviteId: string; reason: WordRaceInviteCloseReason }) {
+  if (snapshot.incoming?.inviteId === inviteId) {
+    clearTimer('incoming');
+    update({ incoming: null });
+  }
+  onOutgoingClosed(CLOSE_OUTCOMES[reason] ?? null, inviteId);
+}
+
+function setQueued(expiresAt: number | null) {
+  clearTimer('queue');
+  update({ queued: true, queueExpiresAt: expiresAt, queueOutcome: null, result: null, lostTrack: false });
+  // `wordRace:queueTimeout` normally ends it; this covers a missed event.
+  if (expiresAt) timerAt('queue', expiresAt + 2_000, () => leftQueue('timeout'));
+}
+
+function leftQueue(outcome: WordRaceSnapshot['queueOutcome']) {
+  clearTimer('queue');
+  if (snapshot.queued) update({ queued: false, queueExpiresAt: null, queueOutcome: outcome });
+}
+
+/** The lobby part of the `wordRace:state` ack (fields are missing on servers before #19). */
+function restoreLobby(ack: WordRaceStateAck) {
+  if (ack.serverNow) clock.sync(ack.serverNow);
+  if (ack.incomingInvite !== undefined) {
+    if (ack.incomingInvite) showIncoming(ack.incomingInvite);
+    else if (snapshot.incoming) {
+      clearTimer('incoming');
+      update({ incoming: null });
+    }
+  }
+  if (ack.outgoingInvite !== undefined) {
+    if (ack.outgoingInvite) {
+      if (snapshot.outgoing?.inviteId !== ack.outgoingInvite.inviteId) showOutgoing(ack.outgoingInvite);
+    } else if (snapshot.outgoing) {
+      // Closed while this device was away; the answer is unknown.
+      onOutgoingClosed(null, snapshot.outgoing.inviteId);
+    }
+  }
+  if (ack.queued) setQueued(ack.queueExpiresAt ? clock.toLocal(ack.queueExpiresAt) : null);
+  else leftQueue('dropped');
 }
 
 function onPartnerDisconnected({ reconnectGraceSec }: { reconnectGraceSec: number }) {
@@ -191,9 +269,9 @@ registerGameModule({
     socket.on('wordRace:start', onStart);
     socket.on('wordRace:state', (state: WordRaceStatePayload) => onState(state));
     socket.on('wordRace:move', (state: WordRaceStatePayload) => onState(state));
-    socket.on('disconnect', () => {
-      if (snapshot.queued) update({ queued: false, queueDropped: true });
-    });
+    // A dropped connection keeps the queue while another tab is open; the `wordRace:state`
+    // ack after the reconnect says whether the player is still queued.
+    socket.on('wordRace:queueTimeout', () => leftQueue('timeout'));
     socket.on('wordRace:end', onEnd);
     socket.on('wordRace:invited', onInvited);
     socket.on('wordRace:declined', ({ inviteId }: { inviteId: string }) =>
@@ -202,6 +280,7 @@ registerGameModule({
     socket.on('wordRace:inviteExpired', ({ inviteId }: { inviteId: string }) =>
       onOutgoingClosed('expired', inviteId)
     );
+    socket.on('wordRace:inviteClosed', onInviteClosed);
     socket.on('wordRace:opponentDisconnected', onPartnerDisconnected);
     socket.on('wordRace:opponentReconnected', () => {
       clearTimer('partnerAway');
@@ -209,12 +288,22 @@ registerGameModule({
     });
   },
   onConnect(socket: Socket) {
-    // After a reconnect: the server sends `wordRace:state` by itself when a game is running;
-    // ask too, to notice a game that ended while this device was away.
-    emitWithAck<{ state: WordRaceStatePayload | null }>(socket, 'wordRace:state')
-      .then(({ state }) => {
-        if (state) onState(state);
-        else if (snapshot.game) update({ game: null, partnerAway: null, lostTrack: true });
+    // After a (re)connect: the server sends `wordRace:state` by itself when a game is running;
+    // ask too, to notice a game that ended while this device was away and to get back the
+    // queue and pending invites (e.g. after a reload).
+    emitWithAck<WordRaceStateAck>(socket, 'wordRace:state')
+      .then((ack) => {
+        if (ack.state) {
+          onState(ack.state);
+          return;
+        }
+        if (snapshot.game) update({ game: null, partnerAway: null, lostTrack: true });
+        if (ack.queued === undefined) {
+          // Older server: it drops the queue on every disconnect.
+          leftQueue('dropped');
+          return;
+        }
+        restoreLobby(ack);
       })
       .catch(() => {
         // The server's own `wordRace:state` event (if any) still arrives.
@@ -228,8 +317,11 @@ registerGameModule({
   },
 });
 
-/** Result of an action: nothing on success, the error code otherwise. */
-export type ActionResult = { ok: true } | { ok: false; code: string };
+/**
+ * Result of an action: nothing on success, the error code otherwise (with the wait the server
+ * asks for when the code is RATE_LIMITED).
+ */
+export type ActionResult = { ok: true } | { ok: false; code: string; retryAfterSec?: number };
 
 async function run(fn: (socket: Socket) => Promise<void>): Promise<ActionResult> {
   const socket = getGamesSocket();
@@ -238,52 +330,64 @@ async function run(fn: (socket: Socket) => Promise<void>): Promise<ActionResult>
     await fn(socket);
     return { ok: true };
   } catch (error) {
-    return { ok: false, code: ackErrorCode(error) };
+    const retryAfterSec = ackRetryAfterSec(error);
+    return retryAfterSec
+      ? { ok: false, code: ackErrorCode(error), retryAfterSec }
+      : { ok: false, code: ackErrorCode(error) };
   }
 }
 
-/** Sends an invite to the Secret Santa match. Inviting again while one is pending returns the same invite. */
+/**
+ * Sends an invite to the Secret Santa match. Inviting again while one is pending returns the same
+ * invite; a new invite soon after the last one is refused with RATE_LIMITED (`retryAfterSec`).
+ */
 export const invitePartner = () =>
   run(async (socket) => {
-    const { inviteId, expiresAt } = await emitWithAck<{ inviteId: string; expiresAt: number }>(
+    const invite = await emitWithAck<WordRacePendingInvite & { serverNow?: number }>(
       socket,
       'wordRace:invite'
     );
-    const local = clock.toLocal(expiresAt);
-    update({
-      outgoing: { inviteId, expiresAt: local },
-      outgoingOutcome: null,
-      result: null,
-      lostTrack: false,
-    });
-    // Fallback in case `wordRace:inviteExpired` is missed (socket dropped meanwhile).
-    timerAt('outgoing', local + 2_000, () => onOutgoingClosed('expired', inviteId));
+    if (invite.serverNow) clock.sync(invite.serverNow);
+    showOutgoing(invite);
+    update({ result: null, lostTrack: false });
   });
 
 /**
  * Joins the stranger queue. Answers NICKNAME_REQUIRED when no nickname is set; when someone
- * is already waiting the game starts at once (`wordRace:start` follows).
+ * is already waiting the game starts at once (`wordRace:start` follows). The server gives up
+ * after a while (`wordRace:queueTimeout`).
  */
 export const joinQueue = () =>
   run(async (socket) => {
-    const { queued } = await emitWithAck<{ queued: boolean; gameId?: string }>(socket, 'wordRace:queue');
-    if (queued) update({ queued: true, queueDropped: false, result: null, lostTrack: false });
+    const ack = await emitWithAck<{
+      queued: boolean;
+      gameId?: string;
+      expiresAt?: number;
+      serverNow?: number;
+    }>(socket, 'wordRace:queue');
+    if (ack.serverNow) clock.sync(ack.serverNow);
+    if (ack.queued) setQueued(ack.expiresAt ? clock.toLocal(ack.expiresAt) : null);
   });
 
 export const leaveQueue = () =>
   run(async (socket) => {
-    update({ queued: false });
+    clearTimer('queue');
+    update({ queued: false, queueExpiresAt: null, queueOutcome: null });
     await emitWithAck(socket, 'wordRace:leaveQueue');
   });
 
-/**
- * Stops waiting for the partner. The backend cannot withdraw an invite yet, so it stays valid
- * on the partner's side until it expires.
- */
-export function forgetOutgoingInvite(): void {
-  clearTimer('outgoing');
-  update({ outgoing: null, outgoingOutcome: null });
-}
+/** Withdraws this player's invite; the partner's toast closes too (`wordRace:inviteClosed`). */
+export const cancelInvite = () =>
+  run(async (socket) => {
+    const inviteId = snapshot.outgoing?.inviteId;
+    try {
+      await emitWithAck(socket, 'wordRace:cancelInvite');
+    } catch (error) {
+      // Already closed on the server (expired or answered meanwhile): nothing left to withdraw.
+      if (ackErrorCode(error) !== 'INVITE_NOT_FOUND') throw error;
+    }
+    if (inviteId) onOutgoingClosed(null, inviteId);
+  });
 
 export const acceptInvite = (inviteId: string) =>
   run(async (socket) => {

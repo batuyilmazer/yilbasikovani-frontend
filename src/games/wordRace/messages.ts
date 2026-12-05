@@ -52,6 +52,7 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
 
   // Playing
   NOT_IN_GAME: 'Bu oyun artık devam etmiyor.',
+  GAME_NOT_STARTED: 'Oyun henüz başlamadı, geri sayımın bitmesini bekle.',
   NOT_YOUR_TURN: 'Sıra sende değil, rakibinin kelimesini bekle.',
   GAME_OVER: 'Süre doldu, oyun bitti.',
   WORD_NOT_IN_TOPIC: 'Bu kelime konuya uymuyor ya da listede yok.',
@@ -60,6 +61,16 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
 };
 
 export const describeWordRaceError = (code: string): string => describeErrorCode(code, WORD_RACE_ERRORS);
+
+/** Text for a failed invite: RATE_LIMITED says how long to wait before inviting again. */
+export function describeInviteError(result: { code: string; retryAfterSec?: number }): string {
+  if (result.code === 'RATE_LIMITED') {
+    return result.retryAfterSec
+      ? `Match'ini yeniden davet etmek için ${result.retryAfterSec} saniye bekle.`
+      : "Match'ini yeniden davet etmeden önce biraz bekle.";
+  }
+  return describeWordRaceError(result.code);
+}
 
 export const RESULT_TITLES: Record<WordRaceResult, string> = {
   WIN: 'Kazandın!',

@@ -29,3 +29,9 @@
     'clig' 0,
     'dlig' 0;
 }
+
+.verify-pending-notifications {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 1.5rem;
+}

@@ -12,6 +12,7 @@ import { FramedButton } from '../components/ui/FramedButton';
 import { useCanWrite } from '../hooks/useCanWrite';
 import { useLiveRefresh } from '../live/useLiveRefresh';
 import { notifyInBackground } from '../pwa/attention';
+import { PUSH_TAGS } from '../api/push';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { countPartnerUpdates } from './discoveryUpdates';
@@ -68,8 +69,10 @@ function DiscoveryQuestions() {
         notifyInBackground({
           title: 'Keşif sorularında yenilik var ❓',
           body: 'Eşleştiğin kişi yeni bir soru sordu ya da cevap verdi.',
-          tag: 'questions',
+          // The backend's push uses the same tag and type, so the two replace each other.
+          tag: PUSH_TAGS.discoveryActivity,
           url: '/discovery-questions',
+          type: 'discoveryActivity',
         });
       }
     } catch (err) {

@@ -65,7 +65,7 @@ export interface NextPhaseInfo {
 }
 
 export function getNextPhaseInfo(status: AppStatus): NextPhaseInfo {
-  const { currentState, registrationDeadline, matchingDate, revealDate } = status;
+  const { currentState, registrationDeadline, matchingDate, revealDate, eventEndDate } = status;
 
   switch (currentState) {
     case 'REGISTRATION_OPEN':
@@ -87,9 +87,10 @@ export function getNextPhaseInfo(status: AppStatus): NextPhaseInfo {
       };
 
     case 'DELIVERY_AND_CHAT_PHASE':
+      // The end of the event is optional; without it there is nothing to count down to.
       return {
         nextPhase: 'OVER',
-        targetDate: null,
+        targetDate: eventEndDate ? new Date(eventEndDate) : null,
       };
 
     case 'OVER':

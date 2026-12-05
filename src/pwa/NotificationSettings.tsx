@@ -16,8 +16,11 @@ const DESCRIPTION: Record<Exclude<NotificationState, 'unsupported'>, string> = {
   denied: 'Bildirimlere tarayıcı ayarlarından izin vermedin. Açmak için site ayarlarından izin ver.',
 };
 
-/** Profile section to turn notifications on or off on this device. Hidden where unsupported. */
-export function NotificationSettings() {
+/**
+ * Section to turn notifications on or off on this device. Hidden where unsupported.
+ * `offText` replaces the pitch shown while they are off (e.g. on the verification page).
+ */
+export function NotificationSettings({ offText }: { offText?: string } = {}) {
   const canWrite = useCanWrite();
   const [state, setState] = useState<NotificationState>(getNotificationState);
   const [busy, setBusy] = useState(false);
@@ -52,7 +55,7 @@ export function NotificationSettings() {
         <img src={bell} width={30} height={30} alt="" className="pwa-notifications__bell" />
         Bildirimler
       </h2>
-      <p className="pwa-notifications__text">{DESCRIPTION[state]}</p>
+      <p className="pwa-notifications__text">{state === 'off' && offText ? offText : DESCRIPTION[state]}</p>
       {state !== 'denied' && (
         <button
           type="button"

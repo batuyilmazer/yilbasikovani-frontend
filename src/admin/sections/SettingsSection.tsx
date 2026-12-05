@@ -7,28 +7,33 @@ import { PHASE_CONFIRMATION_TEXT, PHASE_NAMES } from '../labels';
 import { EnumSelect, Feedback, Section, TextField } from '../ui';
 import type { Settings } from '../types';
 
-type DateField = 'registrationDeadline' | 'matchingDate' | 'revealDate';
+type DateField = 'registrationDeadline' | 'matchingDate' | 'revealDate' | 'eventEndDate';
 const DATE_LABELS: Record<DateField, string> = {
   registrationDeadline: 'Kayıt bitişi',
   matchingDate: 'Eşleştirme',
   revealDate: 'Açıklanma',
+  eventEndDate: 'Etkinlik bitişi (isteğe bağlı)',
 };
+/** The only date that may be left empty; emptying it removes it. */
+const OPTIONAL_FIELD: DateField = 'eventEndDate';
 
 function DatesForm({ settings, onSaved }: { settings: Settings | null; onSaved: (s: Settings) => void }) {
   const [values, setValues] = useState<Record<DateField, string>>({
     registrationDeadline: isoToLocalInput(settings?.registrationDeadline),
     matchingDate: isoToLocalInput(settings?.matchingDate),
     revealDate: isoToLocalInput(settings?.revealDate),
+    eventEndDate: isoToLocalInput(settings?.eventEndDate ?? undefined),
   });
   const action = useAction();
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    // Only changed dates are sent; a first setup needs all three.
-    const patch: Partial<Record<DateField, string>> = {};
+    // Only changed dates are sent; a first setup needs the three required ones.
+    const patch: Partial<Record<DateField, string | null>> = {};
     for (const field of Object.keys(DATE_LABELS) as DateField[]) {
-      if (values[field] && values[field] !== isoToLocalInput(settings?.[field]))
-        patch[field] = localInputToIso(values[field]);
+      const saved = isoToLocalInput(settings?.[field] ?? undefined);
+      if (values[field] && values[field] !== saved) patch[field] = localInputToIso(values[field]);
+      else if (field === OPTIONAL_FIELD && !values[field] && saved) patch[field] = null;
     }
     if (!Object.keys(patch).length) return;
     const result = await action.run(
@@ -52,7 +57,9 @@ function DatesForm({ settings, onSaved }: { settings: Settings | null; onSaved: 
         ))}
       </div>
       <p className="admin-muted">
-        Saatler bu bilgisayarın saat diliminde. Sıra: kayıt bitişi ≤ eşleştirme ≤ açıklanma.
+        Saatler bu bilgisayarın saat diliminde. Sıra: kayıt bitişi ≤ eşleştirme ≤ açıklanma ≤ etkinlik bitişi.
+        Etkinlik bitişinden 2 gün önce eşleşenlere hediye hatırlatması gider; ana sayfadaki geri sayım da
+        sohbet fazında bu tarihe kadar sayar. Boş bırakılırsa silinir.
       </p>
       <Feedback error={action.error} notice={action.notice} />
       <div>

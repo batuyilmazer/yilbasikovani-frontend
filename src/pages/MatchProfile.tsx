@@ -7,6 +7,9 @@ import { type MatchedParticipant, type Campus } from '../api/types';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { FramedButton } from '../components/ui/FramedButton';
+import { useAuth } from '../contexts/useAuth';
+import { useUnreadChatCount } from '../live/useUnreadChatCount';
+import { UnreadPill } from '../components/UnreadPill';
 import './MatchProfile.css';
 
 const CAMPUS_IMAGES: Record<Campus, { src: string; width: number; height: number }> = {
@@ -29,6 +32,8 @@ function MatchProfile() {
   // not fetched twice on open. 'unknown' if the status could not be loaded at all.
   const phaseKey = statusLoading ? null : (phase ?? 'unknown');
   const chatOpen = isFeatureOpen('chat', phase);
+  const { isOfflineSession } = useAuth();
+  const unread = useUnreadChatCount(chatOpen && !isOfflineSession && !!matchedParticipant);
   const loadedRef = useRef(false);
 
   // Refetched whenever the phase changes: the backend may reveal more of the match
@@ -152,6 +157,7 @@ function MatchProfile() {
             {chatOpen && (
               <FramedButton to="/chat" variant="primary" className="match-profile-chat-button">
                 Mesajlaş
+                {unread > 0 && <UnreadPill count={unread} />}
               </FramedButton>
             )}
 

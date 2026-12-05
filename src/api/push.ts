@@ -6,7 +6,15 @@ import { apiFetch } from './apiFetch';
  */
 
 /** Notification types the backend sends; each one is also a preference the user can turn off. */
-export const PUSH_TYPES = ['announcements', 'matchReady', 'chatOpened', 'newMessage', 'gameInvites'] as const;
+export const PUSH_TYPES = [
+  'announcements',
+  'matchReady',
+  'chatOpened',
+  'newMessage',
+  'gameInvites',
+  'discoveryActivity',
+  'eventUpdates',
+] as const;
 export type PushEventType = (typeof PUSH_TYPES)[number];
 
 /**
@@ -17,6 +25,7 @@ export const PUSH_TAGS = {
   matchReady: 'match-ready',
   chatOpened: 'chat-opened',
   newMessage: 'new-message',
+  discoveryActivity: 'discovery',
 } as const;
 
 /** What a push message carries. The service worker (public/push-sw.js) reads the same shape. */
@@ -28,7 +37,7 @@ export interface PushPayload {
   url?: string;
   /** Notifications with the same tag replace each other (e.g. "new-message"). */
   tag?: string;
-  /** Number to show on the app icon. The backend does not send it yet; without it the icon gets a dot. */
+  /** Number to show on the app icon (unread chat messages, with `newMessage`); without it the icon gets a dot. */
   badgeCount?: number;
 }
 
@@ -39,7 +48,8 @@ export interface PushSubscriptionRequest {
   keys: { p256dh: string; auth: string };
 }
 
-export type NotificationPreferences = Record<PushEventType, boolean>;
+/** One switch per type. A server that predates a type leaves it out; missing counts as on. */
+export type NotificationPreferences = Partial<Record<PushEventType, boolean>>;
 
 export async function getVapidPublicKey(): Promise<string> {
   const response = await apiFetch<{ publicKey: string }>('/push/vapid-public-key', { skipAuth: true });

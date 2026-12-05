@@ -12,6 +12,20 @@ export async function getChatMessages(limit: number = 50, offset: number = 0): P
   return apiFetch<ChatMessagesResponse>(`/chat/messages?limit=${limit}&offset=${offset}`);
 }
 
+/** Messages from the partner since this user last read the chat (GET /chat/unread-count). */
+export async function getUnreadChatCount(): Promise<number> {
+  const response = await apiFetch<{ count: number }>('/chat/unread-count');
+  return typeof response?.count === 'number' ? response.count : 0;
+}
+
+/**
+ * Marks the chat as read (POST /chat/read). The server also does it when the newest page of
+ * messages is fetched and when the user sends a message.
+ */
+export async function markChatRead(): Promise<void> {
+  await apiFetch('/chat/read', { method: 'POST' });
+}
+
 /**
  * Adds `incoming` messages to `current`, dropping duplicates by id and keeping the list in
  * send order. Used when history is refetched after a reconnect, which overlaps with

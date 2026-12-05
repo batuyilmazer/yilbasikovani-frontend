@@ -3,14 +3,9 @@ import { adminFetch } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
 import { GAME_STATUS_NAMES } from '../labels';
 import { Badge, BoolSelect, EnumSelect, Feedback, ListState, Pager, Section, TextField } from '../ui';
-import type {
-  AdminDrawChainGame,
-  AdminWordRaceGame,
-  GameStatus,
-  GameTopic,
-  Paged,
-  TopicWord,
-} from '../types';
+import { DrawingView } from '../../games/drawGuess/DrawingView';
+import type { Drawing } from '../../games/drawGuess/types';
+import type { AdminDrawGuess, AdminWordRaceGame, GameStatus, GameTopic, Paged, TopicWord } from '../types';
 
 /** Words are sent as text: one per line or comma separated (the backend splits and normalizes). */
 const WORDS_HINT = 'Her satıra bir kelime ya da virgülle ayır.';
@@ -270,20 +265,21 @@ function GameDetail({ path }: { path: string }) {
   ) : null;
 }
 
-/** Word race or draw chain records: `GET /admin/games/{kind}` (filters) and `GET /admin/games/{kind}/:id`. */
-function GameRecords({ kind }: { kind: 'word-race' | 'draw-chain' }) {
+/** Word race records: `GET /admin/games/word-race` (filters) and `GET /admin/games/word-race/:id`. */
+function WordRaceRecords() {
+  const kind = 'word-race';
   const [userId, setUserId] = useState('');
   const [status, setStatus] = useState<GameStatus | ''>('');
   const [selected, setSelected] = useState<string | null>(null);
   const list = usePaged(
     (page) =>
-      adminFetch<Paged<AdminWordRaceGame | AdminDrawChainGame>>(`/games/${kind}`, {
+      adminFetch<Paged<AdminWordRaceGame>>(`/games/${kind}`, {
         query: { userId: userId.trim() || undefined, status, page, pageSize: PAGE_SIZE },
       }),
     `${kind}|${userId.trim()}|${status}`
   );
   return (
-    <Section title={kind === 'word-race' ? 'Kelime yarışı oyunları' : 'Çizim zinciri oyunları'}>
+    <Section title="Kelime yarışı oyunları">
       <div className="admin-filters">
         <TextField label="Oyuncu (kullanıcı id)" value={userId} onChange={setUserId} />
         <EnumSelect label="Durum" value={status} options={GAME_STATUS_NAMES} onChange={setStatus} />
@@ -305,14 +301,12 @@ function GameRecords({ kind }: { kind: 'word-race' | 'draw-chain' }) {
                   <tr key={game.id} className={selected === game.id ? 'is-selected' : ''}>
                     <td>
                       <button type="button" className="admin-link" onClick={() => setSelected(game.id)}>
-                        {'topicName' in game
-                          ? `${game.topicName} · ${game.mode === 'MATCH' ? 'match' : 'yabancı'} · ${game._count?.moves ?? 0} hamle`
-                          : `Oda ${game.roomCode} · ${game.players.length} oyuncu`}
+                        {`${game.topicName} · ${game.mode === 'MATCH' ? 'match' : 'yabancı'} · ${game._count?.moves ?? 0} hamle`}
                       </button>
                     </td>
                     <td>
                       {GAME_STATUS_NAMES[game.status] ?? game.status}
-                      {'endReason' in game && game.endReason ? ` (${game.endReason})` : ''}
+                      {game.endReason ? ` (${game.endReason})` : ''}
                     </td>
                     <td>{formatDateTime(game.startedAt)}</td>
                   </tr>
@@ -328,12 +322,92 @@ function GameRecords({ kind }: { kind: 'word-race' | 'draw-chain' }) {
   );
 }
 
+function DrawGuessDetail({ id }: { id: string }) {
+  const { data, loading, error } = useLoad(
+    () => adminFetch<{ item: AdminDrawGuess }>(`/games/draw-guess/${id}`),
+    id
+  );
+  if (loading && !data) return <p className="admin-muted">Yükleniyor...</p>;
+  if (error) return <p className="admin-error">{error}</p>;
+  if (!data) return null;
+  const { item } = data;
+  return (
+    <div className="admin-detail">
+      <DrawingView drawing={item.drawing as Drawing} label={`Çizim: ${item.answer}`} />
+      <p>
+        Cevap: <strong>{item.answer}</strong> · Tahmin: <strong>{item.guess ?? '–'}</strong>
+        {item.isCorrect !== null && ` (${item.isCorrect ? 'doğru' : 'yanlış'})`}
+      </p>
+      <p className="admin-muted admin-mono">
+        Çizen {item.artistId} · tahmin eden {item.guesserId} · eşleşme {item.matchId}
+      </p>
+    </div>
+  );
+}
+
+/** Draw-guess drawings: `GET /admin/games/draw-guess` (userId, matchId) and `/:id`. */
+function DrawGuessRecords() {
+  const [userId, setUserId] = useState('');
+  const [matchId, setMatchId] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const list = usePaged(
+    (page) =>
+      adminFetch<Paged<AdminDrawGuess>>('/games/draw-guess', {
+        query: {
+          userId: userId.trim() || undefined,
+          matchId: matchId.trim() || undefined,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+      }),
+    `${userId.trim()}|${matchId.trim()}`
+  );
+  return (
+    <Section title="Çiz-tahmin çizimleri">
+      <div className="admin-filters">
+        <TextField label="Kullanıcı id" value={userId} onChange={setUserId} />
+        <TextField label="Eşleşme id" value={matchId} onChange={setMatchId} />
+      </div>
+      <div className="admin-split">
+        <div>
+          <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+          {list.items.length > 0 && (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Cevap → tahmin</th>
+                  <th>Tarih</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.items.map((item) => (
+                  <tr key={item.id} className={selected === item.id ? 'is-selected' : ''}>
+                    <td>
+                      <button type="button" className="admin-link" onClick={() => setSelected(item.id)}>
+                        {item.answer} → {item.guess ?? 'bekleniyor'}
+                        {item.isCorrect === true ? ' ✓' : item.isCorrect === false ? ' ✗' : ''}
+                      </button>
+                    </td>
+                    <td>{formatDateTime(item.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+        </div>
+        {selected && <DrawGuessDetail key={selected} id={selected} />}
+      </div>
+    </Section>
+  );
+}
+
 export function GamesSection() {
   return (
     <>
       <Topics />
-      <GameRecords kind="word-race" />
-      <GameRecords kind="draw-chain" />
+      <WordRaceRecords />
+      <DrawGuessRecords />
     </>
   );
 }

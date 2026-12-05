@@ -56,7 +56,10 @@ describe('NotificationPreferences', () => {
     });
     render(<NotificationPreferences />);
     expect(await screen.findByRole('switch', { name: /Eşleşmen açıklandığında/ })).toBeChecked();
-    expect(screen.getAllByRole('switch')).toHaveLength(4);
+    expect(screen.getAllByRole('switch')).toHaveLength(6);
+    // Types the server does not list yet (an older backend) count as on.
+    expect(screen.getByRole('switch', { name: /Keşif sorularında yenilik/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /Etkinlik hatırlatmaları/ })).toBeChecked();
     expect(screen.queryByRole('switch', { name: /Oyun davetleri/ })).not.toBeInTheDocument();
   });
 

@@ -8,6 +8,8 @@ import { createStatusStore, type StatusStore } from '../status/statusStore';
 import MatchProfile from './MatchProfile';
 
 vi.mock('../api/match', () => ({ getMatchInfo: vi.fn() }));
+vi.mock('../contexts/useAuth', () => ({ useAuth: () => ({ isOfflineSession: false }) }));
+vi.mock('../api/chat', () => ({ getUnreadChatCount: vi.fn().mockResolvedValue(3) }));
 
 const statusFor = (currentState: AppState): AppStatus => ({
   currentState,
@@ -56,6 +58,8 @@ describe('MatchProfile with live status', () => {
     await act(() => store.refresh({ force: true }));
 
     expect(await screen.findByText('Mesajlaş')).toBeInTheDocument();
+    // Unread messages from the partner are counted on the button.
+    expect(await screen.findByText('3 okunmamış mesaj', { exact: false })).toBeInTheDocument();
     // The match is refetched for the new phase.
     expect(getMatchInfo).toHaveBeenCalledTimes(2);
   });
