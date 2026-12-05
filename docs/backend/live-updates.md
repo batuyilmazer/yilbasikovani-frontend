@@ -11,7 +11,7 @@
 | Faz değişimini açık sayfada görmek               | ✅ Merkezi status store `/status`'u periyodik, olay bazlı ve faz tarihinde çeker               | 🟡 `/status` için `Cache-Control: no-store`, faz geçişini tarihte yapmak, `serverTime` alanı |
 | Keşif sorularında partner güncellemeleri         | ✅ `/live` olayları; 30 sn polling (socket bağlıyken 5 dk) + odak/görünürlük/online yenilemesi | ✅ `/live` (`discoveryAnswered`, `questionsChanged`, #16)                                    |
 | Kaçırılan chat mesajları                         | ✅ Socket yeniden bağlanınca ve uygulamaya dönünce geçmiş yeniden çekilip birleştirilir        | ✅ Değişiklik gerekmiyor                                                                     |
-| Uygulama kapalıyken bildirim (faz, mesaj, keşif) | 🔴 Abonelik akışı, service worker push handler'ı ve ayar ekranı hazır                          | 🔴 VAPID + 3 endpoint + gönderim servisi (bkz. §4)                                           |
+| Uygulama kapalıyken bildirim (faz, mesaj, keşif) | ✅ Abonelik akışı, service worker push handler'ı ve ayar ekranı                                | ✅ VAPID, endpoint'ler ve gönderim servisi (§4, #15)                                         |
 | Uygulama arka plandayken bildirim / ikon rozeti  | ✅ Yerel bildirim ve Badging API (backend gerekmez)                                            | —                                                                                            |
 | Faz-bağımsız minigame'ler                        | ✅ `src/status/phaseConfig.ts` içinde faz listesiyle kayıt altyapısı                           | Oyun endpoint'leri aynı faz listelerini zorlamalı (bkz. §3.3)                                |
 

@@ -30,11 +30,15 @@ jobs:
       - name: Format
         run: npm run format:check
 
+      # Coverage thresholds (vite.config.ts) fail the step when tests are removed or skipped.
       - name: Test
-        run: npm test
+        run: npm run test:coverage
 
       - name: Build
         run: npm run build
+
+      - name: Bundle size
+        run: npm run size
 
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high

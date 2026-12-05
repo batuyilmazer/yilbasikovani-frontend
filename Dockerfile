@@ -1,4 +1,4 @@
-FROM node:24-slim AS build
+FROM node:24.23.0-slim AS build
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ RUN npm run build
 
 # ------------------------------------------------------------
 
-FROM nginx:alpine AS runtime
+FROM nginx:1.30.8-alpine AS runtime
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf

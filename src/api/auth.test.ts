@@ -38,3 +38,23 @@ describe('refreshAccess', () => {
     await expect(refreshAccess()).rejects.toMatchObject({ status: 503 });
   });
 });
+
+describe('e-mail normalization', () => {
+  it('sends sign-in and reset addresses trimmed and lower-cased', async () => {
+    const { loginApi, requestPasswordReset } = await import('./auth');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ access: 'a', msg: 'ok' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    );
+    await loginApi({ email: ' Ad@ITU.edu.tr ', password: 'secret123' });
+    await requestPasswordReset('Ad@ITU.EDU.TR');
+    const bodies = fetchMock.mock.calls.map(
+      ([, init]) => JSON.parse(init?.body as string) as { email: string }
+    );
+    expect(bodies.map((body) => body.email)).toEqual(['ad@itu.edu.tr', 'ad@itu.edu.tr']);
+  });
+});

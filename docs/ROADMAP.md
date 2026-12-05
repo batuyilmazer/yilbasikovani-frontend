@@ -30,6 +30,8 @@ Uygulama küçük ve okunabilir bir React 19 + Vite 7 + TypeScript SPA (~5.3k sa
 
 ## 2. Bulgular
 
+> Bu bölüm refactor öncesindeki (Faz 0–4) ilk analizi anlatıyor; buradaki bulguların çoğu kapandı. Güncel durum ve açık maddeler: [kod-analizi-2026-12.md](./kod-analizi-2026-12.md).
+
 Önem: 🔴 Kritik · 🟠 Yüksek · 🟡 Orta · ⚪ Düşük
 
 ### 2.1 Güvenlik

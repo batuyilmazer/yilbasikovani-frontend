@@ -1,7 +1,7 @@
 # Backend değişiklikleri (Aralık 2026): frontend için özet
 
 Kaynak: [`arcaerdogar/itu-secretsanta-backend`](https://github.com/arcaerdogar/itu-secretsanta-backend), **`agent/P0-01-test-infra`** dalı. 30 Kasım–4 Aralık 2026 arasında 72 commit, 198 dosya, yaklaşık +15.900 / −1.300 satır.
-`master` 22 Aralık 2025'ten beri değişmedi. Tüm yeni iş bu dalda ve henüz merge edilmedi.
+`master` 22 Aralık 2025'ten beri değişmedi. Tüm yeni iş bu dalda; frontend `main`'iyle birlikte yayına çıkacak.
 
 Commit'ler faz numaralı: P0 altyapı/test, P1 güvenlik, P2 testler, P3 hata düzeltmeleri, P4 admin paneli, P5 yeni özellikler.
 
@@ -37,7 +37,7 @@ Commit'ler faz numaralı: P0 altyapı/test, P1 güvenlik, P2 testler, P3 hata d�
 
 ## 2. Frontend'i hemen etkileyen (kıran) değişiklikler
 
-### 2.1 Chat socket'i `/chat` namespace'ine taşındı 🔴
+### 2.1 Chat socket'i `/chat` namespace'ine taşındı ✅
 
 - Varsayılan namespace (`/`) bağlantıyı `NAMESPACE_REQUIRED` ile **reddediyor**. Şu anki `io(API_BASE_URL, …)` çağrısı (`src/api/chat.ts`) bu dal yayına girince çalışmayacak. Doğrusu `io(`${API_BASE_URL}/chat`, …)`.
 - Kimlik doğrulama artık handshake sırasında yapılıyor. Reddedilen bağlantı `connect_error` alıyor ve kod `err.data = { code, message }` içinde geliyor. Kodlar: `NO_ACCESS_TOKEN`, `UNAUTHORIZED`, `ACCOUNT_SUSPENDED`, `PHASE_NOT_OPEN`, `GLOBAL_SETTINGS_NOT_SET`, `PARTICIPANT_NOT_FOUND`, `MATCH_NOT_FOUND`.

@@ -1,6 +1,6 @@
 # Kayıt anketi ve keşif soruları sözleşmesi
 
-Kaynak: `1-kayit-sorulari.pdf` ve `2-kesif-sorulari.pdf` (Aralık 2026). Frontend bu sözleşmeyi uyguluyor (`src/pages/auth/registrationQuestions.ts`, `src/pages/auth/registration.ts`, `src/api/types.ts`). Backend henüz eski `matchSignature` biçimini bekliyor: bu sözleşme backend'e geçene kadar yeni frontend ile kayıt olunamaz.
+Kaynak: `1-kayit-sorulari.pdf` ve `2-kesif-sorulari.pdf` (Aralık 2026). Frontend bu sözleşmeyi uyguluyor (`src/pages/auth/registrationQuestions.ts`, `src/pages/auth/registration.ts`, `src/api/types.ts`). ✅ Backend bu sözleşmeyi #12 ile uyguladı (`agent/P0-01-test-infra`); eski `matchSignature` kalktı.
 
 ## 1. Neden `matchSignature` kalkıyor
 

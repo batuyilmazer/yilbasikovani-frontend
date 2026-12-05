@@ -153,13 +153,20 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // One jsdom per worker instead of per file (each file still gets its own module context):
+    // about 4x faster here, with the same isolation of module state.
+    pool: 'vmThreads',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx'],
+      // The mock backend is dev tooling, not app code: it would inflate the numbers.
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'src/mocks/**'],
+      // A floor a little under today's numbers: it fails when tests are dropped, and should be
+      // raised as coverage grows.
+      thresholds: { lines: 30, statements: 25, functions: 35, branches: 19 },
     },
   },
 });
