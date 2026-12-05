@@ -122,7 +122,9 @@ export async function syncPushSubscription(): Promise<boolean> {
  * the previous user's notifications. Never throws.
  */
 export async function removePushSubscription(): Promise<void> {
-  if (!pushSupported()) return;
+  // Not gated on the server's `push` flag: a subscription made while it was on must still go
+  // when it has been turned off since.
+  if (!notificationsSupported() || !('PushManager' in window)) return;
   try {
     const registration = await navigator.serviceWorker.getRegistration();
     const subscription = await registration?.pushManager.getSubscription();

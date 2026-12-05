@@ -24,6 +24,17 @@ FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 
+# CSP connect-src: the API origin the bundle was built with, for REST (https) and sockets (wss).
+ARG VITE_API_BASE_URL
+RUN case "$VITE_API_BASE_URL" in \
+      http://*|https://*) \
+        api="$(printf '%s' "$VITE_API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"; \
+        origins="$api $(printf '%s' "$api" | sed -E 's#^http#ws#')" ;; \
+      *) origins="" ;; \
+    esac; \
+    sed -i "s#__API_ORIGINS__#${origins}#" /etc/nginx/snippets/security-headers.conf; \
+    ! grep -q __API_ORIGINS__ /etc/nginx/snippets/security-headers.conf
+
 COPY --from=build /app/dist /usr/share/nginx/html
 
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -qO- http://localhost/health || exit 1

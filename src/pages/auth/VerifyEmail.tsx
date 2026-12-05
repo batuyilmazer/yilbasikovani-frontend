@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useOneTimeUrlToken } from '../../hooks/useOneTimeUrlToken';
 import { verifyEmailWithToken } from '../../api/auth';
 import { useAuth } from '../../contexts/useAuth';
 import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
@@ -17,7 +18,6 @@ const VERIFY_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
 };
 
 const VerifyEmail = () => {
-  const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<VerifyStatus>('loading');
   const [errorMessage, setErrorMessage] = useState('');
   const navigate = useNavigate();
@@ -26,7 +26,7 @@ const VerifyEmail = () => {
   // StrictMode's double effect run cannot fire a second (failing) request.
   const verificationStarted = useRef(false);
 
-  const token = searchParams.get('token');
+  const token = useOneTimeUrlToken();
 
   useEffect(() => {
     const verifyEmail = async () => {

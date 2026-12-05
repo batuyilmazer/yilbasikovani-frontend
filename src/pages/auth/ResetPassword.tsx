@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useOneTimeUrlToken } from '../../hooks/useOneTimeUrlToken';
 import { resetPasswordWithToken } from '../../api/auth';
 import { describeApiError, getEmailTokenProblem, type EmailTokenProblem } from '../../api/errorMessages';
 import { FramedInput } from '../../components/ui/FramedInput';
@@ -16,7 +17,6 @@ const RESET_TOKEN_MESSAGES: Record<EmailTokenProblem, string> = {
 };
 
 const ResetPassword = () => {
-  const [searchParams] = useSearchParams();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -24,7 +24,7 @@ const ResetPassword = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
-  const token = searchParams.get('token');
+  const token = useOneTimeUrlToken();
 
   // Check token on mount
   useEffect(() => {

@@ -38,3 +38,7 @@ jobs:
 
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
+
+      # Build tools run on this machine and in the Docker build: fail on critical ones too.
+      - name: Audit build dependencies
+        run: npm audit --audit-level=critical
