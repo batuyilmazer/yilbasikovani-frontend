@@ -253,7 +253,8 @@ export const handlers = [
           giftAvoidance: 'Fıstık alerjim var, kokulu mum da istemem.',
           campus: 'AYAZAGA',
         },
-        blend: 0.82,
+        // Backend #13: no score for users, only the common ground.
+        common: { hobbies: ['film-sinema', 'kahve-kulturu'], tags: [] },
       };
       return HttpResponse.json(body);
     })

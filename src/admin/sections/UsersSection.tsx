@@ -13,6 +13,7 @@ import {
   Section,
   TextField,
 } from '../ui';
+import { hobbyList } from '../matchingFormat';
 import type { AdminUser, Paged } from '../types';
 
 interface Filters {
@@ -165,6 +166,8 @@ function UserDetail({
             <dd>{DEPARTMENT_LABELS[user.participant.department] ?? user.participant.department}</dd>
             <dt>Cinsiyet</dt>
             <dd>{GENDER_LABELS[user.participant.gender] ?? user.participant.gender}</dd>
+            <dt>Hobiler</dt>
+            <dd>{hobbyList(user.participant.interests)}</dd>
           </>
         )}
         <dt>Kayıt</dt>

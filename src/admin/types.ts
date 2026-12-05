@@ -43,7 +43,10 @@ export interface AdminParticipant {
   lastName: string;
   gender: Gender;
   department: Department;
-  matchSignature: string | null;
+  /** 2026 survey (backend #12): 3–7 hobby keys. Empty for 2025 rows. */
+  interests?: string[];
+  /** 1-based options of questions 2–11. */
+  answers?: number[];
   createdAt: string;
 }
 
@@ -74,16 +77,25 @@ export interface AdminMatch {
   participantAId: string;
   participantBId: string;
   createdAt?: string;
+  /** Compatibility points (backend #13), admins only. Null for matches made before #13. */
+  score?: number | null;
+  matchingRunId?: string | null;
   participantA: MatchSide;
   participantB: MatchSide;
   _count?: { messages: number; reports: number };
 }
 
-export interface BlendMatch {
+/** `GET /admin/matches-with-score`: highest score first, unscored matches last. */
+export interface ScoredMatch {
   id: string;
   participantA: MatchSide;
   participantB: MatchSide;
-  blend: number;
+  /** 10 × shared hobbies + 6 × tag cosine + 3 × same answers: points, not a percentage. */
+  score: number | null;
+  /** Score below the backend's LOW_SCORE: a candidate for a manual fix. */
+  lowScore: boolean;
+  matchingRunId: string | null;
+  createdAt: string;
 }
 
 export interface AdminMessage {
@@ -124,12 +136,40 @@ export interface ContentReport {
   createdAt: string;
 }
 
+/** The participant left over when the pool is odd. */
+export interface SoloParticipant {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+/** `GET /admin/matching/preview` (backend #13), computed with a fixed seed. */
 export interface MatchingPreview {
   eligibleCount: number;
   pairCount: number;
-  solo: unknown;
-  nicheCodes: unknown;
-  blend: { average: number; min: number; max: number } | null;
+  solo: SoloParticipant | null;
+  /** The pair the solo participant would add the most score to, for a manual triad. */
+  suggestedPair: { participantAId: string; participantBId: string; score: number } | null;
+  /** Pair scores in points. */
+  score: { average: number; min: number; max: number } | null;
+  zeroCommonHobbyPairs: number;
+  lowScorePairs: number;
+}
+
+/** `POST /admin/matching/run`. */
+export interface MatchingRunResult {
+  pairCount: number;
+  solo: SoloParticipant | null;
+  notified: number;
+  matchingRunId: string;
+  seed: number;
+}
+
+/** `POST /admin/matching/reset`. */
+export interface MatchingResetResult {
+  deletedMatches: number;
+  discardedRuns: number;
 }
 
 export interface UnmatchedParticipant {
@@ -137,7 +177,7 @@ export interface UnmatchedParticipant {
   firstName: string;
   lastName: string;
   department: Department;
-  matchSignature: string | null;
+  interests: string[];
   user: { email: string };
 }
 
@@ -224,7 +264,9 @@ export interface Statistics {
   male: { count: number; percentage: number };
   female: { count: number; percentage: number };
   other: { count: number; percentage: number };
+  /** `area` is a hobby key (backend #12). */
   interestAreas: { area: string; count: number; percentage: number }[];
+  /** `questionOrder` "test1".."test10" = questions 2–11; `answer` is the 1-based option as a string. */
   testAnswerStatistics: {
     questionOrder: string;
     answers: { answer: string; count: number; percentage: number }[];

@@ -19,6 +19,9 @@ export const ADMIN_ERRORS: Record<string, string> = {
   ALREADY_MATCHED: 'Katılımcılardan biri zaten eşleşmiş.',
   NOT_ELIGIBLE: 'Katılımcı eşleşmeye uygun değil (doğrulanmamış ya da askıda).',
   MATCHING_NOT_DONE: 'Eşleşme fazına geçmeden önce eşleştirmeyi çalıştır.',
+  MATCHING_ALREADY_DONE: 'Eşleştirme zaten çalıştırıldı. Yeniden çalıştırmak için önce eşleşmeleri sıfırla.',
+  NOT_ENOUGH_PARTICIPANTS: 'Eşleştirme için yeterli uygun katılımcı yok (en az 2).',
+  POOL_CHANGED: 'Eşleştirme sırasında katılımcı havuzu değişti. Tekrar çalıştır.',
 
   REPORT_NOT_FOUND: 'Rapor bulunamadı.',
   QUESTION_NOT_FOUND: 'Soru bulunamadı.',
