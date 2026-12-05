@@ -6,20 +6,69 @@
 
 ## 0. Özet
 
-| Kontrol                        | Sonuç                                                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `npm run lint`                 | ✅ temiz                                                                                                                |
-| `npm run format:check`         | ✅ temiz                                                                                                                |
-| `tsc -b`                       | ✅ temiz                                                                                                                |
-| `npm test`                     | ✅ 40 dosya, 268 test geçiyor                                                                                           |
-| `npm run build`                | ✅ (ana chunk 286 KB / 93 KB gzip; hedef ≤ 80 KB gzip)                                                                  |
-| `npm audit --omit=dev`         | ✅ 0 açık                                                                                                               |
-| `npm audit` (dev dahil)        | ❌ 5 açık: 1 kritik (`cross-spawn`), 4 orta (`vite-plugin-pwa → workbox-build → glob → minimatch`)                      |
-| Test kapsamı (satır)           | ❌ %22. Chat, kayıt, giriş, admin paneli, `/games` socket'i ve oyun sayfalarında %0                                     |
-| Kullanıcı verisinde XSS yüzeyi | ✅ `dangerouslySetInnerHTML` yalnızca repodaki markdown'da; sohbet, duyuru ve çizimler React ile metin olarak çiziliyor |
-| Push/SW yönlendirmeleri        | ✅ Hem service worker hem sayfa yalnızca uygulama içi yollara gidiyor                                                   |
+İlk analiz `135a553` üzerinde yapıldı. Aşağıdaki tablolar o andaki bulguları anlatıyor; her maddenin bugünkü durumu §0.1'de.
 
-**Karar:** Kod çalışıyor ve kontroller yeşil, ama aşağıda düzeltilmesi gereken 🔴/🟠 bulgular var (hata sınırı yok, CSP hâlâ report-only, dev bağımlılığında kritik açık, kritik akışlarda test yok, oturum açınca derin linke dönülmüyor). Bu yüzden PR **merge edilmedi**.
+| Kontrol                        | İlk analiz (`135a553`)                                     | Şimdi (`dev`)                                                                    |
+| ------------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `npm run lint` / `tsc -b`      | ✅ temiz                                                   | ✅ temiz                                                                         |
+| `npm run format:check`         | ✅ temiz                                                   | ✅ temiz                                                                         |
+| `npm test`                     | ✅ 40 dosya, 268 test                                      | ✅ 295 test                                                                      |
+| Giriş JS'i (gzip)              | 93 KB, ölçülmüyor                                          | 91 KB; CI'da 100 KB bütçe (`npm run size`)                                       |
+| `npm audit --omit=dev`         | ✅ 0 açık                                                  | ✅ 0 açık                                                                        |
+| `npm audit` (dev dahil)        | ❌ 1 kritik (`cross-spawn`), 4 orta                        | 🟡 4 orta (`vite-plugin-pwa → workbox-build → glob → minimatch`, upstream)       |
+| Test kapsamı (satır)           | ❌ %22, eşik yok                                           | 🟡 %32 (`src/mocks` hariç); CI eşiği %30                                         |
+| CSP                            | ❌ report-only                                             | ✅ zorunlu; `connect-src` Docker build'inde `VITE_API_BASE_URL`'den dolduruluyor |
+| Kullanıcı verisinde XSS yüzeyi | ✅ `dangerouslySetInnerHTML` yalnızca repodaki markdown'da | ✅ değişmedi                                                                     |
+
+**Karar:** 🔴 ve 🟠 bulguların frontend'de kapatılabilenleri `dev`'de kapandı. Merge'ü bekleten iki şey kaldı: BE-1 (backend dalı `main` ile birlikte yayına çıkacak) ve PR'ın gözden geçirilmesi.
+
+### 0.1 Durum
+
+✅ düzeldi · ⏸ ertelendi · 🔧 backend bekliyor · ⏳ açık
+
+| ID                 | Durum | Not                                                                                                                                                        |
+| ------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-1              | ✅    | CSP zorunlu. Landing, kayıt ve şifre sıfırlamada ihlal görülmedi; admin paneli ve oyunlar CSP altında denenmedi.                                           |
+| SEC-2              | ✅    | `npm audit fix`, CI'da `--audit-level=critical` adımı, Dependabot (npm, Docker, Actions). Kalan 4 orta açık TD-7.                                          |
+| SEC-3, BE-2        | ⏸     | Ortak admin hesabı ve adminin sohbet okuması: şimdilik çözülmeyecek. KVKK metnine mesajların denetim amacıyla okunabileceği yazıldı.                       |
+| SEC-4, SEC-5       | 🔧    | BE-2'ye bağlı.                                                                                                                                             |
+| SEC-6              | ✅    | nginx `Strict-Transport-Security: max-age=31536000`. TLS önde sonlanıyorsa orada da eklenmeli.                                                             |
+| SEC-7              | ✅ 🔧 | Token sayfa açılınca URL'den silinip history state'e taşınıyor (yenilemede kaybolmuyor). Body'de gönderme backend işi (BE-5).                              |
+| SEC-8              | ✅    | KVKK v1.1: takma ad, oyun verisi, raporlar, push aboneliği, cihazdaki veriler, adminin mesaj okuması. **Metin hukukçuya gösterilmeli.**                    |
+| SEC-9, SEC-10      | ✅    |                                                                                                                                                            |
+| BUG-1              | ✅    | `ErrorBoundary`: sayfa değişince sıfırlanıyor, chunk hatasında bir kez yeniliyor; oyun köprüsü kendi sınırında.                                            |
+| BUG-2              | ✅    | `ProtectedRoute` → Landing → Login boyunca `from` taşınıyor; `PublicOnlyRoute` de aynı `returnPath()`'i kullanıyor (bkz. NEW-1).                           |
+| BUG-3              | ✅    | Ortak `normalizeEmail()` / `isItuEmail()`.                                                                                                                 |
+| BUG-4              | ✅    | Yalnızca en alttaysan ya da mesaj senin ise kayıyor; değilse "Yeni mesaj ↓" (bkz. NEW-2).                                                                  |
+| BUG-5, BUG-9…12    | ✅    | BUG-12: duyuru push'u eşlendi. `gameInvites` bilerek eşlenmedi: davetler açık sayfaya `/games` socket'inden geliyor.                                       |
+| BUG-6, BE-4        | ✅ 🔧 | Ölü `sending` durumu ve çift tıklama işleyicisi gitti, socket hataları gösteriliyor. Ack backend işi.                                                      |
+| BUG-7, BUG-8, FE-2 | ✅    | "Daha eski mesajlar" ve gün ayırıcıları.                                                                                                                   |
+| CC-1               | ✅ ⏳ | `Chat.tsx` 521 → 217 satır (4 hook). `WordRacePage`, `DiscoveryQuestions`, `DrawGuessPage`, `GamesSection`, `Register` hâlâ 360–520 satır.                 |
+| CC-2               | ✅    | `LiveBridge` beş hook'a bölündü.                                                                                                                           |
+| CC-3               | ✅    | `createListeners()` on mağazada; `useSyncExternalStore` çağrıları bilerek yerinde bırakıldı.                                                               |
+| CC-4…CC-8          | ✅    | CC-6: `reportError()` tek nokta; Sentry gibi bir hata izleme hâlâ yok.                                                                                     |
+| CC-9               | ⏳    | `useAction().run` hâlâ `undefined` dönüyor; `adminFetch` boş gövdede `{}` döndüğü için pratikte karışmıyor.                                                |
+| TD-1               | ✅ ⏳ | Sohbet, giriş, e-posta, `returnPath`, ErrorBoundary, header testleri eklendi. Kayıt, admin bölümleri ve oyun sayfaları hâlâ testsiz; e2e (Playwright) yok. |
+| TD-2, TD-5, TD-6   | ✅    |                                                                                                                                                            |
+| TD-3               | ⏳    | Veri katmanı (TanStack Query ya da `useAsync`) yapılmadı: geniş kapsamlı, ayrı iş.                                                                         |
+| TD-4               | ⏳    | `design/` ve PDF repoda; LFS'e taşımak geçmişi yeniden yazmayı gerektiriyor, karar senin.                                                                  |
+| TD-7               | 🔧    | upstream (`vite-plugin-pwa`).                                                                                                                              |
+| TD-8, TD-9         | ✅    | `vmThreads` ile testler yaklaşık 4 kat hızlı.                                                                                                              |
+| BE-1               | ⏸     | Kabul edildi: backend dalı `main` ile birlikte yayına çıkacak.                                                                                             |
+| BE-3, BE-5…BE-8    | 🔧    | BE-3 backend #20'de; BE-5 için issue taslağı hazırlandı.                                                                                                   |
+| FE-1               | ⏳    | `common` nasıl gösterilecek kararı bekleniyor.                                                                                                             |
+| FE-3               | ⏳    | axe / ekran okuyucu denetimi yapılmadı.                                                                                                                    |
+| DOC-1, DOC-3       | ✅    | Backend belgeleri güncellendi; ROADMAP'in eski tabloları bu belgeye yönlendiriyor.                                                                         |
+| DOC-2              | ⏳    | Frontend #16 ve #17'nin kapatılması onay bekliyor.                                                                                                         |
+
+**Düzeltirken bulunanlar:**
+
+| ID    | Önem | Bulgu                                                                                                                                                                        | Durum |
+| ----- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| NEW-1 | 🟠   | Girişten sonra `PublicOnlyRoute`, Login'in kendi yönlendirmesinden önce kullanıcıyı `/home`'a atıyordu; BUG-2 düzeltmesi gerçek uygulamada işlemiyordu.                      | ✅    |
+| NEW-2 | 🟠   | Sohbet listesi yükleme ekranından sonra monte olduğu için ref nesnesine bağlı kaydırma dinleyicisi hiç eklenmiyordu; BUG-4 düzeltmesi işlemiyordu. Callback ref ile düzeldi. | ✅    |
+| NEW-3 | 🟡   | 4 KB'tan küçük medya dosyalarını Vite `data:` URL olarak gömüyor; CSP `media-src 'self'` küçük bir kayıt sorusu videosunu engellerdi. `media-src`'e `data:` eklendi.         | ✅    |
+| NEW-4 | 🟡   | Oyun daveti bildirimi (toast) sohbet giriş alanının üstüne biniyor.                                                                                                          | ⏳    |
 
 ---
 
