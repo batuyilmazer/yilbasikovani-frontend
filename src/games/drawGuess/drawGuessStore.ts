@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Socket } from 'socket.io-client';
 import { registerGameModule } from '../gamesSocket';
 import type { DrawGuessItem } from './types';
+import { createListeners } from '../../utils/listeners';
 
 /**
  * Live side of draw-guess on the shared `/games` socket. The game itself is REST; the socket
@@ -21,11 +22,11 @@ export interface DrawGuessLive {
 
 const EMPTY: DrawGuessLive = { version: 0, incoming: null, revealed: null };
 let snapshot: DrawGuessLive = EMPTY;
-const listeners = new Set<() => void>();
+const changes = createListeners();
 
 function update(patch: Partial<DrawGuessLive>) {
   snapshot = { ...snapshot, ...patch, version: snapshot.version + 1 };
-  listeners.forEach((listener) => listener());
+  changes.notify();
 }
 
 registerGameModule({
@@ -39,7 +40,7 @@ registerGameModule({
   },
   reset() {
     snapshot = EMPTY;
-    listeners.forEach((listener) => listener());
+    changes.notify();
   },
 });
 
@@ -49,12 +50,11 @@ export function clearDrawGuessNotices(which: 'incoming' | 'revealed' | 'both' = 
   const revealed = which === 'incoming' ? snapshot.revealed : null;
   if (incoming === snapshot.incoming && revealed === snapshot.revealed) return;
   snapshot = { ...snapshot, incoming, revealed };
-  listeners.forEach((listener) => listener());
+  changes.notify();
 }
 
 export function subscribeDrawGuess(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return changes.subscribe(listener);
 }
 
 export const getDrawGuess = (): DrawGuessLive => snapshot;

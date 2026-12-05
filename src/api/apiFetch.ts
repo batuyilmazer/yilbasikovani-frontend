@@ -129,17 +129,10 @@ interface FetchOptions extends Omit<RequestInit, 'body'> {
 export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { body, skipAuth = false, skipRefresh = false, ...init } = options;
 
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-    ...(init.headers || {}),
-  };
-
-  // Add Authorization header if we have a token
+  const headers = jsonRequestHeaders(init.method, init.headers);
   if (!skipAuth) {
     const token = getAccessToken();
-    if (token) {
-      (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
-    }
+    if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
   const config: RequestInit = {
@@ -162,38 +155,50 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
     if (refreshed) {
       // Retry the original request with new token
       const newToken = getAccessToken();
-      if (newToken) {
-        (headers as Record<string, string>)['Authorization'] = `Bearer ${newToken}`;
-      }
+      if (newToken) headers.set('Authorization', `Bearer ${newToken}`);
       response = await fetch(url, { ...config, headers });
     }
   }
 
-  // Handle error responses
-  if (!response.ok) {
-    let errorData: ApiError = {};
-    try {
-      errorData = (await response.json()) as ApiError;
-    } catch {
-      // Response might not be JSON
-    }
+  if (!response.ok) throw await toApiException(response);
+  return readJsonBody<T>(response);
+}
 
-    const { code, message, details } = normalizeErrorPayload(errorData, response.status);
-    throw new ApiException(
-      response.status,
-      code,
-      message,
-      details,
-      readRetryAfter(response) ?? bodyRetryAfter(errorData)
-    );
+/**
+ * Headers of a JSON API request. `Content-Type: application/json` goes on every request that
+ * can change data, body or not: a cross-site form cannot send it, so the browser has to ask
+ * the API (CORS preflight) first. GET and HEAD go without it.
+ */
+export function jsonRequestHeaders(method = 'GET', extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  const upper = method.toUpperCase();
+  if (upper !== 'GET' && upper !== 'HEAD' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
   }
+  return headers;
+}
 
-  // Handle empty responses
-  const contentType = response.headers.get('content-type');
-  if (contentType?.includes('application/json')) {
-    return response.json() as Promise<T>;
+/** Reads a failed response into an {@link ApiException}: code, message, issues and the wait of a 429. */
+export async function toApiException(response: Response): Promise<ApiException> {
+  let data: ApiError = {};
+  try {
+    data = (await response.json()) as ApiError;
+  } catch {
+    // Not JSON (proxy error page): the code comes from the status.
   }
+  const { code, message, details } = normalizeErrorPayload(data, response.status);
+  return new ApiException(
+    response.status,
+    code,
+    message,
+    details,
+    readRetryAfter(response) ?? bodyRetryAfter(data)
+  );
+}
 
+/** The JSON body of a successful response, or `{}` when it has none. */
+export async function readJsonBody<T>(response: Response): Promise<T> {
+  if (response.headers.get('content-type')?.includes('application/json')) return (await response.json()) as T;
   return {} as T;
 }
 

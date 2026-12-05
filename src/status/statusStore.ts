@@ -2,6 +2,7 @@ import { getNextPhaseInfo, refreshStatus } from '../api/status';
 import type { AppState, AppStatus } from '../api/types';
 import { isPageVisible, onAppResume } from '../live/appResume';
 import { onLiveEvent } from '../live/liveEvents';
+import { createListeners } from '../utils/listeners';
 
 /**
  * The single source of the app status (phase and dates) for the whole UI.
@@ -86,7 +87,7 @@ export function createStatusStore(options: StatusStoreOptions = {}): StatusStore
   } = options;
 
   let snapshot: StatusSnapshot = { status: null, loading: true, error: null, lastFetchedAt: null };
-  const listeners = new Set<() => void>();
+  const changes = createListeners();
   const phaseListeners = new Set<PhaseChangeListener>();
   let inFlight: Promise<void> | null = null;
   let lastAttemptAt = -Infinity;
@@ -97,7 +98,7 @@ export function createStatusStore(options: StatusStoreOptions = {}): StatusStore
 
   const setSnapshot = (next: StatusSnapshot) => {
     snapshot = next;
-    listeners.forEach((listener) => listener());
+    changes.notify();
   };
 
   /** Delay until the next check driven by the phase calendar, or null if there is none. */
@@ -218,8 +219,7 @@ export function createStatusStore(options: StatusStoreOptions = {}): StatusStore
   return {
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return changes.subscribe(listener);
     },
     refresh,
     onPhaseChange: (listener) => {

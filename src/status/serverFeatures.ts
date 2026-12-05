@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiFetch } from '../api/apiFetch';
+import { createListeners } from '../utils/listeners';
 
 /**
  * Features the backend can switch on and off (`GET /features`, no sign-in needed).
@@ -36,7 +37,7 @@ export async function fetchServerFeatures(): Promise<ServerFeatures> {
 }
 
 let snapshot: ServerFeatures = {};
-const listeners = new Set<() => void>();
+const changes = createListeners();
 let inFlight: Promise<void> | null = null;
 
 const sameFeatures = (a: ServerFeatures, b: ServerFeatures) =>
@@ -48,7 +49,7 @@ export function refreshServerFeatures(): Promise<void> {
     .then((next) => {
       if (sameFeatures(snapshot, next)) return;
       snapshot = next;
-      listeners.forEach((listener) => listener());
+      changes.notify();
     })
     .catch(() => {
       // Backend unreachable or too old for /features: keep what we had.
@@ -60,8 +61,7 @@ export function refreshServerFeatures(): Promise<void> {
 }
 
 export function subscribeServerFeatures(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return changes.subscribe(listener);
 }
 
 export const getServerFeatures = (): ServerFeatures => snapshot;

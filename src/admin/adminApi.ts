@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { API_BASE_URL } from '../api/config';
-import { ApiException, normalizeErrorPayload, type ApiError } from '../api/apiFetch';
+import { jsonRequestHeaders, readJsonBody, toApiException } from '../api/apiFetch';
+import { createListeners } from '../utils/listeners';
 
 /**
  * Client for the backend's `/admin/*` API. The admin API has its own sign-in
@@ -9,8 +10,8 @@ import { ApiException, normalizeErrorPayload, type ApiError } from '../api/apiFe
  * The token lives in sessionStorage: closing the tab signs the admin out.
  */
 const TOKEN_KEY = 'admin:token';
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
+const changes = createListeners();
+const notify = changes.notify;
 
 function readToken(): string | null {
   try {
@@ -43,8 +44,7 @@ export const getAdminToken = readToken;
 /** The admin token; re-renders on sign-in and sign-out (including an expired token). */
 export function useAdminToken(): string | null {
   return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
+    return changes.subscribe(listener);
   }, readToken);
 }
 
@@ -73,8 +73,8 @@ export async function adminFetch<T>(
   { method = 'GET', body, query }: AdminFetchOptions = {}
 ): Promise<T> {
   const token = readToken();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const headers = jsonRequestHeaders(method);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const response = await fetch(`${API_BASE_URL}/admin${path}${toQueryString(query)}`, {
     method,
@@ -83,27 +83,14 @@ export async function adminFetch<T>(
   });
 
   if (!response.ok) {
-    let data: ApiError = {};
-    try {
-      data = (await response.json()) as ApiError;
-    } catch {
-      // Not JSON.
-    }
-    const { code, message, details } = normalizeErrorPayload(data, response.status);
     if ((response.status === 401 || response.status === 403) && path !== '/login') clearAdminToken();
-    const retryAfter = Number(response.headers.get('retry-after'));
-    throw new ApiException(
-      response.status,
-      code,
-      message,
-      details,
-      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined
-    );
+    throw await toApiException(response);
   }
-
-  if (response.headers.get('content-type')?.includes('application/json')) return (await response.json()) as T;
-  return {} as T;
+  return readJsonBody<T>(response);
 }
+
+/** A path segment (id) for {@link adminFetch}, encoded so it cannot change the path. */
+export const segment = (value: string | number): string => encodeURIComponent(String(value));
 
 export async function adminLogin(email: string, password: string): Promise<void> {
   const { access } = await adminFetch<{ access: string }>('/login', {

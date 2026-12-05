@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { adminFetch } from '../adminApi';
+import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useLoad, usePaged } from '../hooks';
 import { JsonView, ListState, Pager, Section, TextField } from '../ui';
 import type { AdminMatch, AdminMessage, BlendMatch, Paged } from '../types';
@@ -10,7 +10,9 @@ const name = (side: Side) => `${side.firstName} ${side.lastName}`;
 function Messages({ match }: { match: AdminMatch }) {
   const list = usePaged(
     (page) =>
-      adminFetch<Paged<AdminMessage>>(`/matches/${match.id}/messages`, { query: { page, pageSize: 50 } }),
+      adminFetch<Paged<AdminMessage>>(`/matches/${segment(match.id)}/messages`, {
+        query: { page, pageSize: 50 },
+      }),
     match.id
   );
   const who = (senderId: string) =>
@@ -35,7 +37,10 @@ function Messages({ match }: { match: AdminMatch }) {
 }
 
 function MatchDetail({ id }: { id: string }) {
-  const { data, loading, error } = useLoad(() => adminFetch<{ match: AdminMatch }>(`/matches/${id}`), id);
+  const { data, loading, error } = useLoad(
+    () => adminFetch<{ match: AdminMatch }>(`/matches/${segment(id)}`),
+    id
+  );
   if (loading && !data) return <p className="admin-muted">Yükleniyor...</p>;
   if (error) return <p className="admin-error">{error}</p>;
   if (!data) return null;

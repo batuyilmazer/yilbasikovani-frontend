@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createListeners } from '../utils/listeners';
 
 /**
  * Which announcements the user has seen. The backend keeps no read state, so the device
@@ -7,8 +8,8 @@ import { useSyncExternalStore } from 'react';
  */
 const keyFor = (userId: string) => `announcements:lastSeen:${userId}`;
 
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
+const changes = createListeners();
+const notify = changes.notify;
 
 function read(userId: string): string | null {
   try {
@@ -31,13 +32,13 @@ export function markAnnouncementsSeen(userId: string, publishedAt: string): void
 }
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
+  const unsubscribe = changes.subscribe(listener);
   const onStorage = (event: StorageEvent) => {
     if (event.key?.startsWith('announcements:lastSeen:')) listener();
   };
   window.addEventListener('storage', onStorage);
   return () => {
-    listeners.delete(listener);
+    unsubscribe();
     window.removeEventListener('storage', onStorage);
   };
 }

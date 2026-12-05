@@ -17,6 +17,7 @@ import type {
   WordRaceStateAck,
   WordRaceStatePayload,
 } from './types';
+import { createListeners } from '../../utils/listeners';
 
 /**
  * Client state of the word race, fed by `wordRace:*` events on the shared `/games` socket.
@@ -78,13 +79,13 @@ const EMPTY: WordRaceSnapshot = {
 };
 
 let snapshot: WordRaceSnapshot = EMPTY;
-const listeners = new Set<() => void>();
+const changes = createListeners();
 const clock = createServerClock();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function update(patch: Partial<WordRaceSnapshot>) {
   snapshot = { ...snapshot, ...patch };
-  listeners.forEach((listener) => listener());
+  changes.notify();
 }
 
 /** Runs `fn` at local time `at`, replacing an earlier timer with the same name. */
@@ -314,7 +315,7 @@ registerGameModule({
     timers.forEach((timer) => clearTimeout(timer));
     timers.clear();
     snapshot = EMPTY;
-    listeners.forEach((listener) => listener());
+    changes.notify();
   },
 });
 
@@ -422,8 +423,7 @@ export function dismissResult(): void {
 }
 
 export function subscribeWordRace(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return changes.subscribe(listener);
 }
 
 export const getWordRace = (): WordRaceSnapshot => snapshot;

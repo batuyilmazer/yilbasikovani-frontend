@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { adminFetch } from '../adminApi';
+import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
 import { GAME_STATUS_NAMES } from '../labels';
 import { Badge, BoolSelect, EnumSelect, Feedback, ListState, Pager, Section, TextField } from '../ui';
@@ -15,7 +15,9 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
   const action = useAction();
   const words = usePaged(
     (page) =>
-      adminFetch<Paged<TopicWord>>(`/games/topics/${topic.id}/words`, { query: { page, pageSize: 100 } }),
+      adminFetch<Paged<TopicWord>>(`/games/topics/${segment(topic.id)}/words`, {
+        query: { page, pageSize: 100 },
+      }),
     topic.id
   );
 
@@ -23,7 +25,7 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
     const result = await action.run(
       () =>
         adminFetch<{ result: { added?: number; skipped?: number; removed?: number } }>(
-          `/games/topics/${topic.id}/words`,
+          `/games/topics/${segment(topic.id)}/words`,
           {
             method,
             body: { text },
@@ -102,7 +104,9 @@ function TopicRow({
   const [editing, setEditing] = useState(false);
   const action = useAction();
   const patch = async (body: { name?: string; isActive?: boolean }) => {
-    const result = await action.run(() => adminFetch(`/games/topics/${topic.id}`, { method: 'PATCH', body }));
+    const result = await action.run(() =>
+      adminFetch(`/games/topics/${segment(topic.id)}`, { method: 'PATCH', body })
+    );
     if (result) {
       setEditing(false);
       onSaved();
@@ -324,7 +328,7 @@ function WordRaceRecords() {
 
 function DrawGuessDetail({ id }: { id: string }) {
   const { data, loading, error } = useLoad(
-    () => adminFetch<{ item: AdminDrawGuess }>(`/games/draw-guess/${id}`),
+    () => adminFetch<{ item: AdminDrawGuess }>(`/games/draw-guess/${segment(id)}`),
     id
   );
   if (loading && !data) return <p className="admin-muted">Yükleniyor...</p>;

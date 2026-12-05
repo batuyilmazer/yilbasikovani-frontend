@@ -34,7 +34,7 @@ describe('admin API client', () => {
     await adminFetch('/overview', { query: { page: 1 } });
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe('/admin/overview?page=1');
-    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer admin-jwt');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer admin-jwt');
   });
 
   it('drops the token when the admin API refuses it', async () => {

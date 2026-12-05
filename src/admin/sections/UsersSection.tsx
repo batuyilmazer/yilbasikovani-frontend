@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DEPARTMENT_LABELS, GENDER_LABELS, type Department, type Gender } from '../../api/types';
-import { adminFetch } from '../adminApi';
+import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
 import {
   Badge,
@@ -119,7 +119,7 @@ function UserDetail({
   onDeleted: () => void;
 }) {
   const { data, setData, loading, error } = useLoad(
-    () => adminFetch<{ user: AdminUser & Record<string, unknown> }>(`/users/${id}`),
+    () => adminFetch<{ user: AdminUser & Record<string, unknown> }>(`/users/${segment(id)}`),
     id
   );
   const action = useAction();
@@ -128,7 +128,7 @@ function UserDetail({
 
   const post = async (path: string, notice: string, body?: unknown) => {
     const result = await action.run(
-      () => adminFetch<{ user: AdminUser }>(`/users/${id}/${path}`, { method: 'POST', body }),
+      () => adminFetch<{ user: AdminUser }>(`/users/${segment(id)}/${path}`, { method: 'POST', body }),
       notice
     );
     if (result && user) {
@@ -139,7 +139,7 @@ function UserDetail({
 
   const remove = async () => {
     const done = await action.run(
-      () => adminFetch(`/users/${id}`, { method: 'DELETE' }),
+      () => adminFetch(`/users/${segment(id)}`, { method: 'DELETE' }),
       'Kullanıcı silindi.'
     );
     if (done !== undefined) onDeleted();

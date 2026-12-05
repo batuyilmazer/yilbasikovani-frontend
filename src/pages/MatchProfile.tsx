@@ -11,6 +11,7 @@ import { useAuth } from '../contexts/useAuth';
 import { useUnreadChatCount } from '../live/useUnreadChatCount';
 import { UnreadPill } from '../components/UnreadPill';
 import './MatchProfile.css';
+import { reportError } from '../utils/reportError';
 
 const CAMPUS_IMAGES: Record<Campus, { src: string; width: number; height: number }> = {
   AYAZAGA: { src: '/images/text_ayazaga.webp', width: 1280, height: 469 },
@@ -51,7 +52,7 @@ function MatchProfile() {
         loadedRef.current = true;
       } catch (err) {
         if (cancelled) return;
-        console.error('Eşleşme bilgisi alınamadı:', err);
+        reportError('match profile', err);
         // Keep showing an already loaded match; only a first load shows the error.
         if (!loadedRef.current)
           setError(

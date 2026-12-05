@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { adminFetch } from '../adminApi';
+import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, isoToLocalInput, localInputToIso, useAction, usePaged } from '../hooks';
 import { ANNOUNCEMENT_STATUS_NAMES, AUDIENCE_NAMES } from '../labels';
 import { Badge, EnumSelect, Feedback, JsonView, ListState, Pager, Section, TextField } from '../ui';
@@ -87,7 +87,7 @@ function AnnouncementForm({
     const result = await action.run(
       () =>
         editingId
-          ? adminFetch(`/announcements/${editingId}`, { method: 'PATCH', body: toBody(draft) })
+          ? adminFetch(`/announcements/${segment(editingId)}`, { method: 'PATCH', body: toBody(draft) })
           : adminFetch('/announcements', { method: 'POST', body: { ...toBody(draft), dryRun: false } }),
       editingId ? 'Duyuru güncellendi.' : draft.publishAt ? 'Duyuru zamanlandı.' : 'Duyuru yayınlandı.'
     );
@@ -195,7 +195,7 @@ function AnnouncementCard({
   const action = useAction();
   const close = async (to: 'cancel' | 'archive') => {
     const result = await action.run(
-      () => adminFetch(`/announcements/${announcement.id}/${to}`, { method: 'POST' }),
+      () => adminFetch(`/announcements/${segment(announcement.id)}/${to}`, { method: 'POST' }),
       to === 'cancel' ? 'İptal edildi.' : 'Arşivlendi.'
     );
     if (result) onChanged();

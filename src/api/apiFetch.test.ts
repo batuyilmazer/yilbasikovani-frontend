@@ -22,7 +22,7 @@ const json = (body: unknown, status = 200) =>
 const fetchMock = vi.fn<typeof fetch>();
 
 const authHeaderOf = (call: Parameters<typeof fetch>) =>
-  (call[1]?.headers as Record<string, string> | undefined)?.Authorization;
+  new Headers(call[1]?.headers).get('Authorization') ?? undefined;
 
 const urlOf = (input: RequestInfo | URL) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -84,7 +84,7 @@ describe('apiFetch', () => {
     fetchMock.mockImplementation((input, init) => {
       const url = urlOf(input);
       if (url === '/auth/refresh') return Promise.resolve(json({ access: 'fresh' }));
-      const auth = (init?.headers as Record<string, string>).Authorization;
+      const auth = new Headers(init?.headers).get('Authorization');
       return Promise.resolve(auth === 'Bearer fresh' ? json({ path: url }) : json({}, 401));
     });
 
@@ -234,5 +234,19 @@ describe('isSessionRejection', () => {
     [new TypeError('Failed to fetch'), false],
   ])('%s -> %s', (error, expected) => {
     expect(isSessionRejection(error)).toBe(expected);
+  });
+});
+
+describe('jsonRequestHeaders', () => {
+  it('marks only data-changing requests as JSON', async () => {
+    const { jsonRequestHeaders } = await import('./apiFetch');
+    expect(jsonRequestHeaders('GET').has('Content-Type')).toBe(false);
+    expect(jsonRequestHeaders('post').get('Content-Type')).toBe('application/json');
+    expect(jsonRequestHeaders('DELETE').get('Content-Type')).toBe('application/json');
+  });
+
+  it('keeps headers given as a Headers object', async () => {
+    const { jsonRequestHeaders } = await import('./apiFetch');
+    expect(jsonRequestHeaders('GET', new Headers({ 'X-Test': '1' })).get('X-Test')).toBe('1');
   });
 });

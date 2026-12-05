@@ -19,6 +19,7 @@ import { countPartnerUpdates } from './discoveryUpdates';
 import { useLiveConnected } from '../live/liveConnection';
 import { closeOnBackdropClick, useModalBehavior } from '../hooks/useModalBehavior';
 import './DiscoveryQuestions.css';
+import { reportError } from '../utils/reportError';
 
 /** How often the partner's questions and answers are refetched while the page is visible. */
 const DISCOVERY_POLL_INTERVAL_MS = 30_000;
@@ -79,7 +80,7 @@ function DiscoveryQuestions() {
         });
       }
     } catch (err) {
-      console.error('Veri alınamadı:', err);
+      reportError('discovery questions', err);
       if (!quiet)
         setError(
           describeApiError(err, {
@@ -179,7 +180,7 @@ function DiscoveryQuestions() {
       // Refresh in place, without the full-page loader
       await fetchData({ quiet: true });
     } catch (err) {
-      console.error('Cevap gönderilemedi:', err);
+      reportError('discovery answer', err);
       if (hasErrorCode(err, 'ANSWER_ALREADY_EXISTS')) {
         // Answered from another tab or device: show the saved answer.
         handleCloseModal();

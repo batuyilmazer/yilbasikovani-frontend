@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { hasErrorCode } from '../api/errorMessages';
 import { getMatchInfo } from '../api/match';
+import { createListeners } from '../utils/listeners';
 
 /**
  * Whether the signed-in user has a match in this draw. `/me` does not say, so it comes from
@@ -16,13 +17,13 @@ export const NO_MATCH_MESSAGE =
   'Bu çekilişte bir eşleşmen yok. E-postanı kayıtlar kapanmadan doğrulamadıysan eşleşmeye dahil edilmemiş olabilirsin.';
 
 let state: { userId: string; hasMatch: boolean } | null = null;
-const listeners = new Set<() => void>();
+const changes = createListeners();
 let inFlight: { userId: string; promise: Promise<boolean | null> } | null = null;
 
 function set(userId: string, hasMatch: boolean): void {
   if (state?.userId === userId && state.hasMatch === hasMatch) return;
   state = { userId, hasMatch };
-  listeners.forEach((listener) => listener());
+  changes.notify();
 }
 
 /** The last known answer for this user; null when unknown. */
@@ -52,8 +53,7 @@ export function refreshMatchStatus(userId: string): Promise<boolean | null> {
 }
 
 export function subscribeMatchStatus(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return changes.subscribe(listener);
 }
 
 /** The user's match status; re-renders when it changes. */
@@ -65,5 +65,5 @@ export function useHasMatch(userId: string | null | undefined): boolean | null {
 export function resetMatchStatus(): void {
   state = null;
   inFlight = null;
-  listeners.forEach((listener) => listener());
+  changes.notify();
 }

@@ -7,6 +7,7 @@ import {
   normalizeSocketError,
 } from '../api/socket';
 import { onAppResume } from '../live/appResume';
+import { createListeners } from '../utils/listeners';
 
 /**
  * The one `/games` socket of the app. GamesBridge opens it while a game is available and the
@@ -38,7 +39,7 @@ const modules = new Set<GameModule>();
 let socket: Socket | null = null;
 let stopResume: (() => void) | null = null;
 let connection: GamesConnection = { status: 'idle' };
-const listeners = new Set<() => void>();
+const changes = createListeners();
 
 function setConnection(next: GamesConnection) {
   if (
@@ -47,7 +48,7 @@ function setConnection(next: GamesConnection) {
   )
     return;
   connection = next;
-  listeners.forEach((listener) => listener());
+  changes.notify();
 }
 
 export function registerGameModule(module: GameModule): () => void {
@@ -131,8 +132,7 @@ export function disconnectGames(): void {
 export const getGamesSocket = (): Socket | null => (socket?.connected ? socket : null);
 
 export function subscribeGamesConnection(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return changes.subscribe(listener);
 }
 
 export const getGamesConnection = (): GamesConnection => connection;

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getNotificationPreferences, type NotificationPreferences, type PushEventType } from '../api/push';
+import { createListeners } from '../utils/listeners';
 
 /**
  * The signed-in user's notification preferences (GET /me/notification-preferences), shared by
@@ -10,9 +11,9 @@ import { getNotificationPreferences, type NotificationPreferences, type PushEven
  */
 
 let state: { userId: string; preferences: NotificationPreferences } | null = null;
-const listeners = new Set<() => void>();
+const changes = createListeners();
 
-const notify = () => listeners.forEach((listener) => listener());
+const notify = () => changes.notify();
 
 export function setNotificationPreferences(userId: string, preferences: NotificationPreferences): void {
   state = { userId, preferences };
@@ -34,8 +35,7 @@ export const getNotificationPreferencesOf = (
 export const isNotificationTypeEnabled = (type: PushEventType): boolean => state?.preferences[type] ?? true;
 
 export function subscribeNotificationPreferences(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return changes.subscribe(listener);
 }
 
 /** The user's preferences, or null until loaded; re-renders when they change. */

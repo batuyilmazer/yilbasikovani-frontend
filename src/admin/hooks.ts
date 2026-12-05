@@ -69,7 +69,11 @@ export function useLoad<T>(load: () => Promise<T>, key = '') {
   return useKeyedLoad(load, key);
 }
 
-/** Runs an admin action with a busy flag, the error text and a success notice. */
+/**
+ * Runs an admin action with a busy flag, the error text and a success notice.
+ * `run` resolves with the action's result, or `undefined` when it failed (the error is in
+ * `error`). adminFetch resolves `{}` for empty bodies, never `undefined`, so the two cannot mix.
+ */
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
