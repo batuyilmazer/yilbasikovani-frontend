@@ -2,7 +2,8 @@
 .pwa-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(1rem + env(safe-area-inset-bottom));
+  /* Top of the screen: at the bottom it covered the chat input and other fixed bars. */
+  top: calc(1rem + env(safe-area-inset-top));
   transform: translateX(-50%);
   z-index: 2000;
   display: flex;
@@ -56,6 +57,11 @@
   color: #fff;
   text-align: center;
   font-size: 0.85rem;
+}
+
+/* Below the offline banner when both are on screen. */
+body:has(.pwa-offline-banner) .pwa-toast {
+  top: calc(2.75rem + env(safe-area-inset-top));
 }
 
 /* Notification settings (profile page) */

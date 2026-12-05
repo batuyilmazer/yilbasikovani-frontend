@@ -56,10 +56,10 @@
 | TD-8, TD-9         | ✅    | `vmThreads` ile testler yaklaşık 4 kat hızlı.                                                                                                              |
 | BE-1               | ⏸     | Kabul edildi: backend dalı `main` ile birlikte yayına çıkacak.                                                                                             |
 | BE-3, BE-5…BE-8    | 🔧    | BE-3 backend #20'de; BE-5 için issue taslağı hazırlandı.                                                                                                   |
-| FE-1               | ⏳    | `common` nasıl gösterilecek kararı bekleniyor.                                                                                                             |
+| FE-1               | ⏸     | Karar: `common` gösterilmeyecek; skor kutusu `blend` gelmediği için gizli kalıyor.                                                                         |
 | FE-3               | ⏳    | axe / ekran okuyucu denetimi yapılmadı.                                                                                                                    |
 | DOC-1, DOC-3       | ✅    | Backend belgeleri güncellendi; ROADMAP'in eski tabloları bu belgeye yönlendiriyor.                                                                         |
-| DOC-2              | ⏳    | Frontend #16 ve #17'nin kapatılması onay bekliyor.                                                                                                         |
+| DOC-2              | ✅    | Frontend #16 ve #17 kapatıldı.                                                                                                                             |
 
 **Düzeltirken bulunanlar:**
 
@@ -68,7 +68,7 @@
 | NEW-1 | 🟠   | Girişten sonra `PublicOnlyRoute`, Login'in kendi yönlendirmesinden önce kullanıcıyı `/home`'a atıyordu; BUG-2 düzeltmesi gerçek uygulamada işlemiyordu.                      | ✅    |
 | NEW-2 | 🟠   | Sohbet listesi yükleme ekranından sonra monte olduğu için ref nesnesine bağlı kaydırma dinleyicisi hiç eklenmiyordu; BUG-4 düzeltmesi işlemiyordu. Callback ref ile düzeldi. | ✅    |
 | NEW-3 | 🟡   | 4 KB'tan küçük medya dosyalarını Vite `data:` URL olarak gömüyor; CSP `media-src 'self'` küçük bir kayıt sorusu videosunu engellerdi. `media-src`'e `data:` eklendi.         | ✅    |
-| NEW-4 | 🟡   | Oyun daveti bildirimi (toast) sohbet giriş alanının üstüne biniyor.                                                                                                          | ⏳    |
+| NEW-4 | 🟡   | Oyun daveti bildirimi (toast) sohbet giriş alanının üstüne biniyor. Bildirimler ekranın üstüne taşındı.                                                                      | ✅    |
 
 ---
 

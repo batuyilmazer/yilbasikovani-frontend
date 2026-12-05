@@ -147,7 +147,7 @@ Kullanıcı arayüzünü etkilemiyor. Bir admin arayüzü yapılacaksa bu ayrı 
 ## 4. Mevcut endpoint'lerde değişmeyenler
 
 - `GET /status` ve `/status/statistics`: cevap biçimi aynı.
-- `GET /match`: biçim aynı. `blend` artık 10 sorunun hepsiyle hesaplanıyor (önceden son 4 soru sayılmıyordu). Eşleştirme planı (#13) `blend`'i bu uçtan kaldırıp yerine `common { hobbies, tags }` koyuyor; ✅ frontend `blend` gelmezse skor kutusunu gizliyor. `common`'ı göstermek #13 gelince yapılacak.
+- `GET /match`: biçim aynı. `blend` artık 10 sorunun hepsiyle hesaplanıyor (önceden son 4 soru sayılmıyordu). Eşleştirme planı (#13) `blend`'i bu uçtan kaldırıp yerine `common { hobbies, tags }` koyuyor; ✅ frontend `blend` gelmezse skor kutusunu gizliyor. `common` bilerek gösterilmiyor (Aralık 2026 kararı).
 - `GET /questions`: biçim aynı. Yalnızca aktif sorular dönüyor, oluşturulma tarihine göre sıralı.
 - `GET /chat/messages`: biçim aynı.
 - Eşleştirme yalnızca e-postası doğrulanmış ve askıda olmayan katılımcıları alıyor.
