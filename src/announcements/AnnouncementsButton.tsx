@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
+import { onLiveEvent } from '../live/liveEvents';
 import { useServerFeature } from '../status/serverFeatures';
 import { getAnnouncements } from './api';
 import { isUnseen, useLastSeenAnnouncement } from './lastSeen';
@@ -11,6 +12,7 @@ export const ANNOUNCEMENTS_PATH = '/announcements';
 /**
  * Bell in the corner of the home page; a dot shows when there is an announcement newer than
  * the last one the user opened. Hidden while the backend has announcements switched off.
+ * Rechecked when a new announcement is published (`/live` signal).
  */
 export function AnnouncementsButton() {
   const { user, isOfflineSession } = useAuth();
@@ -21,15 +23,20 @@ export function AnnouncementsButton() {
   useEffect(() => {
     if (!available || !user || isOfflineSession) return;
     let cancelled = false;
-    getAnnouncements(1, 1)
-      .then((response) => {
-        if (!cancelled) setNewest(response.items[0]?.publishedAt ?? null);
-      })
-      .catch(() => {
-        // No dot is better than an error on the home page.
-      });
+    const check = () => {
+      getAnnouncements(1, 1)
+        .then((response) => {
+          if (!cancelled) setNewest(response.items[0]?.publishedAt ?? null);
+        })
+        .catch(() => {
+          // No dot is better than an error on the home page.
+        });
+    };
+    check();
+    const stop = onLiveEvent('announcements', check);
     return () => {
       cancelled = true;
+      stop();
     };
   }, [available, user, isOfflineSession]);
 

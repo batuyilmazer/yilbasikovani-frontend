@@ -144,7 +144,7 @@ Hatalar: `REPORT_TARGET_UNKNOWN` (400), `REPORT_TARGET_NOT_FOUND` (404), `CANNOT
 
 **Frontend:** tek bir `ReportDialog` bileşeni yeterli (sebep seçimi + açıklama). Takma ad raporu oyundaki oyuncu adlarından açılmalı.
 
-- ✅ `src/reports/ReportDialog.tsx` (sebep + isteğe bağlı açıklama, "Başka bir sebep"te açıklama zorunlu). Kelime yarışında oyun sonu ekranından ("Rakibini bildir" / "Match'ini bildir") ve geçmişteki yabancı oyunlarından açılıyor. Hedef `WORD_RACE_GAME` + oyun id'si; rakibin takma adı `context`'e ekleniyor. Takma adın kendisini (`NICKNAME`) raporlamak için frontend'de rakibin kullanıcı id'si yok (#19).
+- ✅ `src/reports/ReportDialog.tsx` (sebep + isteğe bağlı açıklama, "Başka bir sebep"te açıklama zorunlu). Kelime yarışında oyun sonu ekranından ("Rakibini bildir" / "Match'ini bildir") ve geçmişteki yabancı oyunlarından açılıyor. Hedef `WORD_RACE_GAME` + oyun id'si; rakibin takma adı `context`'e ekleniyor. Takma adın kendisini (`NICKNAME`) raporlamak için frontend'de rakibin kullanıcı id'si yok; öneri backend #20'de.
 
 ## 6. Oyunlar: `/games` socket'i
 

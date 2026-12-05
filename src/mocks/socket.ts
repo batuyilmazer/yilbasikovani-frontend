@@ -8,7 +8,9 @@ import { connectDrawGuess } from './drawGuess';
  * Minimal socket.io server over MSW's WebSocket interception:
  * - `/chat`: handshake, `joinedRoom`, `sendMessage` → `newMessage`, and a canned partner reply;
  * - `/games`: the word race against a bot (./wordRace.ts), events answered with acks, and the
- *   draw-guess live events (./drawGuess.ts).
+ *   draw-guess live events (./drawGuess.ts);
+ * - `/live`: server → client signals (backend #16); the partner's chat reply sends `newMessage`
+ *   and `unreadCount`, and `window.mockLive(event, payload)` sends any other from the console.
  * Like the backend, it refuses a bad token in the handshake (`connect_error` with `data.code`)
  * and refuses the default namespace. Namespaces share one connection (socket.io multiplexing).
  *
@@ -27,6 +29,15 @@ let nextId = 1000;
 
 const CHAT_NAMESPACE = '/chat';
 const GAMES_NAMESPACE = '/games';
+const LIVE_NAMESPACE = '/live';
+
+/** Open `/live` connections (one per tab). */
+const liveClients = new Set<(event: string, data: unknown) => void>();
+
+/** Sends a `/live` event to every connected mock client. */
+export function emitMockLive(event: string, data: unknown = {}): void {
+  liveClients.forEach((send) => send(event, data));
+}
 
 /** Splits `/chat,{…}` into the namespace and the JSON payload; no prefix means `/`. */
 function splitPacket(rest: string): { namespace: string; payload: string } {
@@ -48,6 +59,7 @@ export const socketHandlers = [
       client.send(`42${namespace},${JSON.stringify([event, data])}`);
     const send = sendTo(CHAT_NAMESPACE);
     let closeGames: (() => void) | null = null;
+    const sendLive = sendTo(LIVE_NAMESPACE);
     const refuse = (namespace: string, code: string, message: string) =>
       client.send(
         `44${namespace === '/' ? '' : `${namespace},`}${JSON.stringify({ message, data: { code, message } })}`
@@ -60,6 +72,7 @@ export const socketHandlers = [
     client.addEventListener('close', () => {
       clearInterval(ping);
       closeGames?.();
+      liveClients.delete(sendLive);
     });
 
     client.addEventListener('message', (event) => {
@@ -68,7 +81,7 @@ export const socketHandlers = [
 
       if (packet.startsWith('40')) {
         const { namespace, payload } = splitPacket(packet.slice(2));
-        if (namespace !== CHAT_NAMESPACE && namespace !== GAMES_NAMESPACE) {
+        if (namespace !== CHAT_NAMESPACE && namespace !== GAMES_NAMESPACE && namespace !== LIVE_NAMESPACE) {
           refuse(namespace, 'NAMESPACE_REQUIRED', 'Connect to a feature namespace such as /chat.');
           return;
         }
@@ -79,6 +92,12 @@ export const socketHandlers = [
         }
         if (auth.accessToken !== ACCESS_TOKEN) {
           refuse(namespace, 'UNAUTHORIZED', 'Invalid access token.');
+          return;
+        }
+        if (namespace === LIVE_NAMESPACE) {
+          // No phase rule, like the backend.
+          client.send(`40${LIVE_NAMESPACE},${JSON.stringify({ sid: `mock-live-${Date.now()}` })}`);
+          liveClients.add(sendLive);
           return;
         }
         if (namespace === GAMES_NAMESPACE) {
@@ -109,6 +128,7 @@ export const socketHandlers = [
           closeGames?.();
           closeGames = null;
         }
+        if (namespace === LIVE_NAMESPACE) liveClients.delete(sendLive);
         return;
       }
 
@@ -149,6 +169,12 @@ export const socketHandlers = [
           };
           db.messages.push(reply);
           send('newMessage', reply);
+          emitMockLive('newMessage', { matchId: 'mock-match' });
+          emitMockLive('unreadCount', {
+            count: db.messages.filter(
+              (m) => m.senderId === db.partnerId && Date.parse(m.createdAt) > db.chatReadAt
+            ).length,
+          });
         }, 1500);
       }
       // `3` (pong) and anything else: nothing to do.

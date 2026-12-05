@@ -6,14 +6,14 @@
 
 ## 1. Özet
 
-| Konu                                             | Frontend durumu                                                                         | Backend'den beklenen                                                                         |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Faz değişimini açık sayfada görmek               | ✅ Merkezi status store `/status`'u periyodik, olay bazlı ve faz tarihinde çeker        | 🟡 `/status` için `Cache-Control: no-store`, faz geçişini tarihte yapmak, `serverTime` alanı |
-| Keşif sorularında partner güncellemeleri         | ✅ 30 sn polling + odak/görünürlük/online olaylarında yenileme                          | 🔴 Socket olayları `questionAsked` / `questionAnswered` (bkz. §5)                            |
-| Kaçırılan chat mesajları                         | ✅ Socket yeniden bağlanınca ve uygulamaya dönünce geçmiş yeniden çekilip birleştirilir | ✅ Değişiklik gerekmiyor                                                                     |
-| Uygulama kapalıyken bildirim (faz, mesaj, keşif) | 🔴 Abonelik akışı, service worker push handler'ı ve ayar ekranı hazır                   | 🔴 VAPID + 3 endpoint + gönderim servisi (bkz. §4)                                           |
-| Uygulama arka plandayken bildirim / ikon rozeti  | ✅ Yerel bildirim ve Badging API (backend gerekmez)                                     | —                                                                                            |
-| Faz-bağımsız minigame'ler                        | ✅ `src/status/phaseConfig.ts` içinde faz listesiyle kayıt altyapısı                    | Oyun endpoint'leri aynı faz listelerini zorlamalı (bkz. §3.3)                                |
+| Konu                                             | Frontend durumu                                                                                | Backend'den beklenen                                                                         |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Faz değişimini açık sayfada görmek               | ✅ Merkezi status store `/status`'u periyodik, olay bazlı ve faz tarihinde çeker               | 🟡 `/status` için `Cache-Control: no-store`, faz geçişini tarihte yapmak, `serverTime` alanı |
+| Keşif sorularında partner güncellemeleri         | ✅ `/live` olayları; 30 sn polling (socket bağlıyken 5 dk) + odak/görünürlük/online yenilemesi | ✅ `/live` (`discoveryAnswered`, `questionsChanged`, #16)                                    |
+| Kaçırılan chat mesajları                         | ✅ Socket yeniden bağlanınca ve uygulamaya dönünce geçmiş yeniden çekilip birleştirilir        | ✅ Değişiklik gerekmiyor                                                                     |
+| Uygulama kapalıyken bildirim (faz, mesaj, keşif) | 🔴 Abonelik akışı, service worker push handler'ı ve ayar ekranı hazır                          | 🔴 VAPID + 3 endpoint + gönderim servisi (bkz. §4)                                           |
+| Uygulama arka plandayken bildirim / ikon rozeti  | ✅ Yerel bildirim ve Badging API (backend gerekmez)                                            | —                                                                                            |
+| Faz-bağımsız minigame'ler                        | ✅ `src/status/phaseConfig.ts` içinde faz listesiyle kayıt altyapısı                           | Oyun endpoint'leri aynı faz listelerini zorlamalı (bkz. §3.3)                                |
 
 ## 2. Frontend'in bugün yaptığı (backend yükü ve davranışı için)
 
@@ -239,25 +239,28 @@ Gönderim kuralları:
 
 Tarayıcı aboneliği yenileyebilir (`pushsubscriptionchange`). Access token yalnızca bellekte tutulduğu için service worker kimlik doğrulamalı istek atamaz. Bunun yerine frontend her açılışta mevcut aboneliği `POST /push/subscriptions` ile yeniden gönderir (upsert). Eski endpoint ilk başarısız gönderimde `410` ile temizlenir. Backend'de ek bir endpoint gerekmez.
 
-## 5. Önerilen socket olayları 🔴
+## 5. Canlı socket olayları: `/live` ✅
 
-> **Aralık 2026:** backend bunu henüz uygulamadı. Güncel öneri (`/live` namespace'i, olay listesi): backend issue #16.
+> Backend #16 (`586daa9`) ile geldi. Frontend: `src/live/liveSocket.ts` (bağlantı ve olay eşlemesi), `src/live/liveConnection.ts` (bağlı mı), `src/pwa/LiveBridge.tsx` (açma/kapama).
 
-Bugün socket yalnızca chat sayfasında ve yalnızca `DELIVERY_AND_CHAT_PHASE`'de açılıyor. Keşif soruları ve faz değişimi için bir socket olayı yok, bu yüzden frontend polling kullanıyor (§2). Önerilen model:
+- Bağlantı: `io(`${API}/live`, { auth: { accessToken } })`, diğer namespace'lerle aynı kimlik doğrulama ve `connect_error.data.code` kodları. Faz kuralı yok; backend'in `live` bayrağı kapalıysa `FEATURE_DISABLED`.
+- Frontend socket'i giriş yapılmışken ve `/features`'ta `live` açıkken açıyor. Ret gelirse socket kapanıyor, sayfalar polling'le devam ediyor. socket.io-client bu yüzden ana pakete girmiyor, bağlantı açılırken ayrıca yükleniyor.
+- Yeniden bağlanınca bütün sinyaller bir kez tetikleniyor: sunucu kaçırılan olayları tutmuyor.
+- Socket bağlıyken keşif soruları polling'i 30 sn'den 5 dk'ya, okunmamış mesaj sayısınınki 1 dk'dan 5 dk'ya iniyor. `/status` polling'i (2 dk, faz tarihinde ayrıca) değişmedi.
 
-- Kimliği doğrulanmış her bağlantı, fazdan bağımsız olarak `user:<userId>` odasına katılsın. Chat odası (`match:<matchId>`) yalnızca chat fazında açılsın.
-  - **Dikkat:** Bunun için chat fazı dışındaki bağlantıların `PHASE_NOT_OPEN` ile kapatılmaması gerekir. Bu hata yalnızca `sendMessage` için ve chat odasına katılırken dönülmeli.
-  - Ayrı bir namespace (`/live`) de olur. Hangi yolun seçildiğini frontend'e bildirin.
-- Olaylar (sunucu → istemci). Payload'lar küçük tutulmalı; istemci asıl veriyi REST'ten çeker:
+| Olay                    | Kime                   | Payload                         | Frontend tepkisi                                                |
+| ----------------------- | ---------------------- | ------------------------------- | --------------------------------------------------------------- |
+| `statusChanged`         | herkes                 | `{ currentState }`              | `/status` yeniden çekilir                                       |
+| `questionsChanged`      | herkes                 | `{}`                            | Keşif soruları sayfası yeniden çeker                            |
+| `discoveryAnswered`     | eş                     | `{ questionId }`                | Aynı                                                            |
+| `newMessage`            | alıcı                  | `{ matchId }`                   | Sohbet geçmişi ve okunmamış sayısı yeniden çekilir              |
+| `unreadCount`           | alıcı; okuyunca okuyan | `{ count }`                     | Okunmamış sayısı yeniden çekilir                                |
+| `announcementPublished` | hedef kitle            | `{ id }`                        | Ana sayfa zilinin noktası ve duyurular sayfası yenilenir        |
+| `drawGuess`             | tahmin eden / çizen    | `{ id }`                        | Çiz-tahmin sayfası yeniden çeker                                |
+| `gameInvite`            | davet edilen           | `{ game, inviteId, expiresAt }` | Kullanılmıyor: oyun açıkken `/games` socket'i her sayfada bağlı |
+| `gameInviteClosed`      | iki taraf              | `{ game, inviteId, reason }`    | Aynı                                                            |
 
-| Olay               | Oda                | Payload                      | Frontend tepkisi                                                        |
-| ------------------ | ------------------ | ---------------------------- | ----------------------------------------------------------------------- |
-| `phaseChanged`     | herkes (broadcast) | `{ currentState: AppState }` | `/status`'u yeniden çeker                                               |
-| `questionAsked`    | `user:<partnerId>` | `{ questionId: string }`     | Keşif verisini yeniden çeker; arka plandaysa rozet ve bildirim gösterir |
-| `questionAnswered` | `user:<askerId>`   | `{ questionId: string }`     | Aynı                                                                    |
-| `newMessage`       | `match:<matchId>`  | ✅ Mevcut (`ChatMessage`)    | ✅ Mevcut                                                               |
-
-Frontend tarafı: `src/live/liveEvents.ts` bu olayların karşılığını (`status`, `questions`, `chat`) zaten tanımlıyor ve sayfalar bu sinyallere abone. Socket olayları geldiğinde yapılacak iş yalnızca app genelinde bir socket bağlantısı açıp olayları `emitLiveEvent(...)`'e yönlendirmek. Bu yapıldıktan sonra keşif polling'i 30 sn'den örneğin 5 dakikaya çekilebilir.
+Mock backend'de de var: sohbette eşin cevabı `newMessage` ve `unreadCount` gönderiyor, konsoldan `window.mockLive('statusChanged', { currentState: 'OVER' })` ile her olay denenebiliyor.
 
 ## 6. Altyapı notları
 

@@ -10,7 +10,7 @@ import { apiFetch } from '../api/apiFetch';
  * Until the first answer arrives, or if it fails, every feature counts as unavailable.
  * The backend's `place` flag is left out on purpose: İTÜPlace is not part of the product.
  */
-export const SERVER_FEATURES = ['push', 'announcements', 'game.wordRace', 'game.drawGuess'] as const;
+export const SERVER_FEATURES = ['push', 'announcements', 'live', 'game.wordRace', 'game.drawGuess'] as const;
 export type ServerFeature = (typeof SERVER_FEATURES)[number];
 
 export interface ServerFeatureState {

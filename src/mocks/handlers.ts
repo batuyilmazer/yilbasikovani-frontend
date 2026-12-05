@@ -81,6 +81,7 @@ export const handlers = [
       features: {
         push: { available: true },
         announcements: { available: true },
+        live: { available: true },
         place: { available: false, code: 'FEATURE_DISABLED' },
         'game.wordRace': gamePhase ? { available: true } : { available: false, code: 'PHASE_NOT_OPEN' },
         'game.drawGuess': gamePhase ? { available: true } : { available: false, code: 'PHASE_NOT_OPEN' },

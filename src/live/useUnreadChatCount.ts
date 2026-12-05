@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { getUnreadChatCount } from '../api/chat';
+import { useLiveConnected } from './liveConnection';
 import { useLiveRefresh } from './useLiveRefresh';
 
 const POLL_MS = 60_000;
+/** With the `/live` socket the count comes as an event; polling is only a fallback. */
+const LIVE_POLL_MS = 5 * 60_000;
 
 /**
  * Unread messages from the partner (GET /chat/unread-count), for the buttons that lead to the
- * chat. Refetched on a new-message push, when the app resumes and every minute while visible.
+ * chat. Refetched on a new-message signal (push or `/live`), when the app resumes and every minute
+ * while visible (every 5 minutes while the `/live` socket is connected).
  * 0 while `enabled` is false (chat closed, no match, offline) or if the request fails.
  */
 export function useUnreadChatCount(enabled: boolean): number {
@@ -33,7 +37,12 @@ export function useUnreadChatCount(enabled: boolean): number {
     };
   }, [enabled]);
 
-  useLiveRefresh(refresh, { enabled, intervalMs: POLL_MS, events: ['chat'] });
+  const live = useLiveConnected();
+  useLiveRefresh(refresh, {
+    enabled,
+    intervalMs: live ? LIVE_POLL_MS : POLL_MS,
+    events: ['chat', 'unread'],
+  });
 
   return enabled ? count : 0;
 }

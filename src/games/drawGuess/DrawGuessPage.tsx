@@ -290,7 +290,7 @@ function DrawGuessPage() {
       cancelled = true;
     };
   }, [enabled, live.version, pages]);
-  useLiveRefresh(reload, { enabled });
+  useLiveRefresh(reload, { enabled, events: ['drawGuess'] });
 
   // A new drawing shows up in the list, so its toast is not needed. The match's guess of this
   // user's drawing is the banner until dismissed (or the page is left).

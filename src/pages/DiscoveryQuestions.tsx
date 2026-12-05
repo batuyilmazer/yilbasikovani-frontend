@@ -16,11 +16,14 @@ import { PUSH_TAGS } from '../api/push';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { countPartnerUpdates } from './discoveryUpdates';
+import { useLiveConnected } from '../live/liveConnection';
 import { closeOnBackdropClick, useModalBehavior } from '../hooks/useModalBehavior';
 import './DiscoveryQuestions.css';
 
 /** How often the partner's questions and answers are refetched while the page is visible. */
 const DISCOVERY_POLL_INTERVAL_MS = 30_000;
+/** With the `/live` socket new answers come as events; polling is only a fallback. */
+const DISCOVERY_LIVE_POLL_INTERVAL_MS = 5 * 60_000;
 
 function DiscoveryQuestions() {
   const [questions, setQuestions] = useState<DiscoveryQuestion[]>([]);
@@ -94,11 +97,12 @@ function DiscoveryQuestions() {
     if (phaseKey) void fetchData();
   }, [fetchData, phaseKey]);
 
-  // The backend has no socket event for questions yet (docs/backend/live-updates.md), so the
-  // partner's new questions and answers come in by polling, on resume and on push signals.
+  // The partner's answers and admin question changes come as `/live` or push signals; polling
+  // (every 30 s, every 5 min while the `/live` socket is up) and resume events cover the rest.
   // Paused while a dialog is open so the lists do not shift under the user.
+  const liveConnected = useLiveConnected();
   useLiveRefresh(() => fetchData({ quiet: true }), {
-    intervalMs: DISCOVERY_POLL_INTERVAL_MS,
+    intervalMs: liveConnected ? DISCOVERY_LIVE_POLL_INTERVAL_MS : DISCOVERY_POLL_INTERVAL_MS,
     events: ['questions'],
     enabled: questionsOpen && canWrite && !showModal,
   });

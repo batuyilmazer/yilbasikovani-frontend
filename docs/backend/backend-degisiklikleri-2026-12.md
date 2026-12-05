@@ -110,9 +110,9 @@ Anahtarlar: `push`, `announcements`, `place` (ölü kod, bkz. §3.7), `game.word
 - ✅ URL ve tag farkı giderildi: frontend rotası artık `/match` (`/match-profile` yönlendiriliyor), yerel bildirimler backend'in tag'lerini kullanıyor.
 - Bildirim tercihleri: `GET` ve `PATCH /me/notification-preferences`. Alanlar: `{ announcements, matchReady, chatOpened, newMessage, gameInvites }`, hepsi boolean ve varsayılan olarak açık.
 
-### 3.3 Canlı socket olayları (`live-updates.md` §5): **yapılmadı**
+### 3.3 Canlı socket olayları (`live-updates.md` §5): ✅ backend #16
 
-`phaseChanged`, `questionAsked` ve `questionAnswered` olayları yok. Kullanıcıya özel `user:<id>` odası var, ama yalnızca bağlantı kesme için kullanılıyor. Keşif soruları ve faz için polling devam etmeli.
+Backend `/live` namespace'ini ekledi (`586daa9`, `live` bayrağı). ✅ Frontend bağlanıyor ve olayları sayfaların yenileme sinyallerine çeviriyor; ayrıntı `live-updates.md` §5. Deploy'da admin'in `live` bayrağını açması gerekiyor.
 
 ### 3.4 Duyurular: `GET /announcements?page&pageSize`
 

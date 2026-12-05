@@ -1,7 +1,7 @@
 import { setupWorker } from 'msw/browser';
 import type { AppState } from '../api/types';
 import { handlers } from './handlers';
-import { socketHandlers } from './socket';
+import { emitMockLive, socketHandlers } from './socket';
 import { contentHandlers } from './content';
 import { adminHandlers } from './admin';
 import { drawGuessHandlers } from './drawGuess';
@@ -11,6 +11,7 @@ import { PHASES, getPhase, setNoMatch, setPhase } from './state';
  * Starts the mock backend (dev only, `VITE_MOCK=true`). `?mockPhase=OVER` in the URL or the
  * corner switcher changes the phase; the page reloads so every store picks it up.
  * `?mockNoMatch=1` leaves the user without a match (`?mockNoMatch=0` gives it back).
+ * `window.mockLive('statusChanged', { currentState: 'OVER' })` sends a `/live` event from the console.
  */
 export async function startMockBackend(): Promise<void> {
   const fromUrl = new URLSearchParams(location.search).get('mockPhase') as AppState | null;
@@ -32,6 +33,7 @@ export async function startMockBackend(): Promise<void> {
     },
     quiet: true,
   });
+  (window as unknown as { mockLive: typeof emitMockLive }).mockLive = emitMockLive;
 
   mountPhaseSwitcher();
 }

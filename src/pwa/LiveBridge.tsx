@@ -21,7 +21,8 @@ import { listenToServiceWorker } from './swMessages';
  * - icon badge cleared whenever the app is in the foreground;
  * - status refetched when read-only "last seen" mode ends;
  * - backend feature flags (GET /features) fetched at start, on phase change and on resume;
- * - push subscription re-sent to the server after sign-in, once the `push` feature is available.
+ * - push subscription re-sent to the server after sign-in, once the `push` feature is available;
+ * - the `/live` socket (backend #16) open while signed in and the `live` feature is available.
  * Renders nothing.
  */
 /** Resume events come in bursts (focus + visible); refetch the flags at most this often. */
@@ -95,6 +96,25 @@ export function LiveBridge() {
       // Push stays off on this device until the next start; local notifications still work.
     });
   }, [isAuthenticated, isOfflineSession, userId, pushAvailable]);
+
+  const liveAvailable = useServerFeature('live')?.available === true;
+  useEffect(() => {
+    if (!isAuthenticated || isOfflineSession || !userId || !liveAvailable) return;
+    // Loaded on demand: socket.io-client is not needed on the landing page.
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    import('../live/liveSocket')
+      .then(({ connectLiveSocket }) => {
+        if (!cancelled) stop = connectLiveSocket();
+      })
+      .catch(() => {
+        // No access token yet, or the chunk failed to load: the pages keep polling.
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [isAuthenticated, isOfflineSession, userId, liveAvailable]);
 
   return null;
 }

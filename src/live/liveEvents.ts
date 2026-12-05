@@ -1,17 +1,32 @@
 /**
  * In-app signals that some server data changed and should be fetched again.
  *
- * Sources today: push messages forwarded by the service worker (src/pwa/swMessages.ts).
- * Planned: user-level socket events (docs/backend/live-updates.md). Consumers do not care
- * where a signal came from; they refetch on it (see useLiveRefresh and the status store).
+ * Sources: the app-wide `/live` socket (src/live/liveSocket.ts, backend #16) and push messages
+ * forwarded by the service worker (src/pwa/swMessages.ts). Consumers do not care where a signal
+ * came from; they refetch on it (see useLiveRefresh and the status store).
  */
 export type LiveEventType =
   /** Phase or dates may have changed: refetch /status. */
   | 'status'
   /** A chat message arrived for the current user. */
   | 'chat'
-  /** The partner asked or answered a discovery question. */
-  | 'questions';
+  /** The unread message count changed (new message, or read on another device). */
+  | 'unread'
+  /** The partner answered a discovery question, or an admin changed the questions. */
+  | 'questions'
+  /** An announcement was published for this user. */
+  | 'announcements'
+  /** Draw-guess news: a new drawing to guess, or the match guessed this user's drawing. */
+  | 'drawGuess';
+
+export const LIVE_EVENT_TYPES: readonly LiveEventType[] = [
+  'status',
+  'chat',
+  'unread',
+  'questions',
+  'announcements',
+  'drawGuess',
+];
 
 const bus = new EventTarget();
 

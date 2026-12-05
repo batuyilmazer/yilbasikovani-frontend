@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { describeApiError } from '../api/errorMessages';
+import { onLiveEvent } from '../live/liveEvents';
 import { useServerFeature } from '../status/serverFeatures';
 import { getAnnouncements, type Announcement } from './api';
 import { isUnseen, markAnnouncementsSeen, useLastSeenAnnouncement } from './lastSeen';
@@ -62,6 +63,27 @@ export default function AnnouncementsPage() {
   useEffect(() => {
     void load(1);
   }, [load]);
+
+  // A new announcement (`/live` signal) goes on top without resetting "load more".
+  useEffect(
+    () =>
+      onLiveEvent('announcements', () => {
+        getAnnouncements(1, PAGE_SIZE)
+          .then((response) => {
+            setItems((current) => {
+              const known = new Set(current.map((item) => item.id));
+              return [...response.items.filter((item) => !known.has(item.id)), ...current];
+            });
+            setTotal(response.pagination.total);
+            const newest = response.items[0]?.publishedAt;
+            if (newest && user) markAnnouncementsSeen(user.id, newest);
+          })
+          .catch(() => {
+            // The list stays as it is; the next visit loads it again.
+          });
+      }),
+    [user]
+  );
 
   const switchedOff = feature?.available === false;
 
