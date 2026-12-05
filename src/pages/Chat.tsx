@@ -84,10 +84,9 @@ function Chat() {
     onRejected: (text) => setDraft((current) => current || text),
   });
 
-  const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sendButtonRef = useRef<HTMLButtonElement>(null);
-  const { newBelow, scrollToBottom } = useStickToBottom(messagesRef, history.messages, isOwn);
+  const { containerRef: messagesRef, newBelow, scrollToBottom } = useStickToBottom(history.messages, isOwn);
   useAutosizeTextarea(textareaRef, sendButtonRef, draft);
 
   const trimmed = draft.trim();

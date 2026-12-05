@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '../../api/types';
 
 /** Closer than this (px) to the bottom counts as "at the bottom". */
@@ -11,12 +11,11 @@ const BOTTOM_TOLERANCE = 40;
  *   otherwise `newBelow` is true so the page can offer a jump;
  * - keeps the reading position when older messages are added above.
  * Also toggles `show-scrollbar` on the container while it is not at the bottom.
+ * Returns `containerRef`, a callback ref for the list: the list mounts after the page's loading
+ * state, so a ref object would still be empty when the effects first run.
  */
-export function useStickToBottom(
-  containerRef: RefObject<HTMLElement | null>,
-  messages: ChatMessage[],
-  isOwn: (message: ChatMessage) => boolean
-) {
+export function useStickToBottom(messages: ChatMessage[], isOwn: (message: ChatMessage) => boolean) {
+  const [container, setContainer] = useState<HTMLElement | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   // The newest message the reader has seen at the bottom of the list.
   const [lastSeenId, setLastSeenId] = useState<string | undefined>(undefined);
@@ -24,7 +23,6 @@ export function useStickToBottom(
   const previous = useRef<{ first?: string; last?: string; height: number }>({ height: 0 });
 
   useEffect(() => {
-    const container = containerRef.current;
     if (!container) return;
     const onScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = container;
@@ -35,12 +33,11 @@ export function useStickToBottom(
     };
     container.addEventListener('scroll', onScroll, { passive: true });
     return () => container.removeEventListener('scroll', onScroll);
-  }, [containerRef]);
+  }, [container]);
 
   const lastMessage = messages[messages.length - 1];
 
   useLayoutEffect(() => {
-    const container = containerRef.current;
     if (!container) return;
     const first = messages[0]?.id;
     const last = lastMessage?.id;
@@ -64,15 +61,14 @@ export function useStickToBottom(
     if (last !== before.last && lastMessage && (atBottom || isOwn(lastMessage))) {
       container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
     }
-  }, [containerRef, messages, lastMessage, atBottom, isOwn]);
+  }, [container, messages, lastMessage, atBottom, isOwn]);
 
   const newBelow =
     !atBottom && !!lastMessage && lastMessage.id !== lastSeenId && !isOwn(lastMessage) && !!lastSeenId;
 
   const scrollToBottom = () => {
-    const container = containerRef.current;
     container?.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   };
 
-  return { newBelow, scrollToBottom };
+  return { containerRef: setContainer, newBelow, scrollToBottom };
 }

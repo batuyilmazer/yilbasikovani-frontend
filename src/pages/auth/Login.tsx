@@ -6,14 +6,7 @@ import { FramedInput } from '../../components/ui/FramedInput';
 import { FramedButton } from '../../components/ui/FramedButton';
 import './Login.css';
 import { isItuEmail } from '../../utils/ituEmail';
-
-/** The in-app page ProtectedRoute was sent away from (path and query), or home. */
-function returnPath(state: unknown): string {
-  const from = (state as { from?: { pathname?: unknown; search?: unknown } } | null)?.from;
-  const pathname = typeof from?.pathname === 'string' ? from.pathname : '';
-  if (!pathname.startsWith('/') || pathname.startsWith('//')) return '/home';
-  return pathname + (typeof from?.search === 'string' ? from.search : '');
-}
+import { returnPath } from '../../utils/returnPath';
 
 const Login = () => {
   const [email, setEmail] = useState('');

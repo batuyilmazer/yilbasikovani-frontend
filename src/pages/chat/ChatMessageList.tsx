@@ -1,11 +1,11 @@
-import type { RefObject } from 'react';
+import type { Ref } from 'react';
 import type { ChatMessage } from '../../api/types';
 import { formatMessageTime, withDaySeparators } from './chatFormat';
 
 interface Props {
   messages: ChatMessage[];
   isOwn: (message: ChatMessage) => boolean;
-  containerRef: RefObject<HTMLDivElement | null>;
+  containerRef: Ref<HTMLDivElement>;
   hasMore: boolean;
   loadingOlder: boolean;
   olderError: string;

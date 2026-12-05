@@ -11,6 +11,7 @@ import { LiveBridge } from './pwa/LiveBridge';
 import { GamesBridge } from './games/GamesBridge';
 import { DRAW_GUESS_PATH, GAMES_PATH, WORD_RACE_PATH } from './games/registry';
 import { useAuth } from './contexts/useAuth';
+import { returnPath } from './utils/returnPath';
 import './App.css';
 
 // Landing is the entry page for new visitors, so it stays in the main chunk.
@@ -42,13 +43,15 @@ function PublicOnlyRoute({
   redirectTo?: string;
 }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const { state } = useLocation() as { state: unknown };
 
   if (isLoading) {
     return <PageLoader />;
   }
 
   if (isAuthenticated) {
-    return <Navigate to={redirectTo} replace />;
+    // Signing in on this page: go back to the protected page that sent the visitor here.
+    return <Navigate to={returnPath(state, redirectTo)} replace />;
   }
 
   return <>{children}</>;
