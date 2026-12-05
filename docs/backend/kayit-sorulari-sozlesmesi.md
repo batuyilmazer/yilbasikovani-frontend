@@ -47,10 +47,10 @@ Geçersiz gövde → `400 VALIDATION_ERROR`. Frontend aynı kuralları gönderim
 `answers[i]` için geçerli aralık `1..OPTION_COUNTS[i]`:
 
 ```ts
-const OPTION_COUNTS = [5, 5, 6, 4, 5, 6, 6, 5, 5, 5]; // soru 2..11
+const OPTION_COUNTS = [5, 5, 6, 4, 5, 6, 4, 5, 5, 5]; // soru 2..11
 ```
 
-(Eski dizi `[4, 5, 6, 4, 5, 6, 6, 5, 6, 5]` idi; değişmeli.)
+(Eski dizi `[4, 5, 6, 4, 5, 6, 6, 5, 6, 5]` idi; değişmeli. Aralık 2026: soru 8 6'dan 4'e indi. Backend hâlâ 6 kabul ederse kayıt kırılmaz, frontend zaten 1–4 gönderir; yine de backend dizisi güncellenmeli.)
 
 | Soru | Metin                                                      | Seçenekler (1 tabanlı)                                                                              |
 | ---- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -60,12 +60,12 @@ const OPTION_COUNTS = [5, 5, 6, 4, 5, 6, 6, 5, 5, 5]; // soru 2..11
 | 5    | Okul çıkışı arkadaşlarınla dışardasın ne içersin?          | 1. Kahve · 2. Bira · 3. Soda · 4. Çay                                                               |
 | 6    | Okuldasın ve açsın.                                        | 1. Med Makarna · 2. Küçük Ev Izgara Köfte · 3. Big Slice Pizza · 4. Bestra Salata · 5. Yemekhane    |
 | 7    | Hangi manifest kızısın?                                    | 1. Zoktay · 2. Hilal · 3. Sueda · 4. Mina · 5. Esin · 6. Lidya                                      |
-| 8    | Hangi hamam böceği viral videosusun?                       | 1. Video 1 · 2. Video 2 · 3. Video 3 · 4. Video 4 · 5. Video 5 · 6. Video 6                         |
+| 8    | Hangi hamam böceği viral videosusun?                       | 1. Deli gömlekli · 2. Polis çevirmesi · 3. Sosyetik · 4. Kebapçıda                                 |
 | 9    | İstanbul'a misafirin geldi. Hangisine götürürsün           | 1. Fakülte Teras · 2. Moda Sahil · 3. İTÜ Ayazağa · 4. Noh Merdivenler · 5. Karaköy Faruk Güllüoğlu |
 | 10   | Ayazağada iki saat boşluğun var. Nerede takılırsın?        | 1. MED · 2. Kovan · 3. Bestra · 4. Fanfan · 5. Gölet                                                |
 | 11   | Med'deki Eslab kapanıyor. Yerine hangisi açılsın?          | 1. McDonald's · 2. Kahve Dünyası · 3. Bol Soslu Hatay Dürümcü · 4. Ocakbaşı · 5. Sushico            |
 
-Soru 8'in seçenekleri görsel (hamam böceği videoları): png, gif ya da video, `src/assets/hamamBocegi/` klasöründen. Dosyası olmayan seçenek "Video N" yazıyor. Backend için yalnızca numara önemli.
+Soru 8'in 4 seçeneği görsel (hamam böceği resimleri, `src/assets/hamamBocegi/1.jpg` … `4.jpg`). Resim açılmazsa seçeneğin adı yazıyor. Backend için yalnızca numara önemli: geçerli cevaplar 1–4 (önceden 1–6).
 
 Soru 1 hobi seçimi, soru 12 `giftAvoidance`.
 

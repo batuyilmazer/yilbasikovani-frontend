@@ -11,7 +11,7 @@ describe('registration catalog', () => {
   });
 
   it('has the option counts the backend validates', () => {
-    expect(QUESTIONS.map((q) => q.options.length)).toEqual([5, 5, 6, 4, 5, 6, 6, 5, 5, 5]);
+    expect(QUESTIONS.map((q) => q.options.length)).toEqual([5, 5, 6, 4, 5, 6, 4, 5, 5, 5]);
   });
 });
 
