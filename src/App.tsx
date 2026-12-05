@@ -4,7 +4,6 @@ import Landing from './pages/Landing';
 import { PageLoader } from './components/PageLoader';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ScrollToTop } from './components/ScrollToTop';
-import { AnnouncementModal } from './components/AnnouncementModal';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
 import { LiveBridge } from './pwa/LiveBridge';
@@ -61,7 +60,6 @@ function App() {
   return (
     <>
       <ScrollToTop />
-      <AnnouncementModal />
       <OfflineBanner />
       <UpdatePrompt />
       <LiveBridge />
