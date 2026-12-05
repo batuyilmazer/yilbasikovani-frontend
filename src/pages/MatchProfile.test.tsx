@@ -82,4 +82,12 @@ describe('MatchProfile with live status', () => {
     expect(screen.getByText('A*** B***')).toBeInTheDocument();
     expect(screen.queryByText(/alınamadı/)).not.toBeInTheDocument();
   });
+
+  it('hides the blend score when the backend does not send one', async () => {
+    vi.mocked(getMatchInfo).mockResolvedValue({ ...matchInfo, blend: undefined });
+    renderPage();
+    expect(await screen.findByText('A*** B***')).toBeInTheDocument();
+    expect(screen.queryByAltText('Blend Skorunuz')).not.toBeInTheDocument();
+    expect(screen.queryByText('NaN')).not.toBeInTheDocument();
+  });
 });

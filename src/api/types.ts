@@ -241,7 +241,8 @@ export interface MatchedParticipant {
 
 export interface MatchInfoResponse {
   matchedParticipant: MatchedParticipant;
-  blend: number;
+  /** Removed by the 2026 matching plan (backend #13): only admins will see the score. */
+  blend?: number;
 }
 
 // Discovery Questions types

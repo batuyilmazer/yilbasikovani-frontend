@@ -23,7 +23,7 @@ export class ApiException extends Error {
   public status: number;
   public code: string;
   public details?: ValidationIssue[];
-  /** From the Retry-After header of a 429, when the browser can read it. */
+  /** From the Retry-After header of a 429, or `details.retryAfterSec` in its body. */
   public retryAfterSeconds?: number;
 
   constructor(
@@ -179,7 +179,13 @@ export async function apiFetch<T>(endpoint: string, options: FetchOptions = {}):
     }
 
     const { code, message, details } = normalizeErrorPayload(errorData, response.status);
-    throw new ApiException(response.status, code, message, details, readRetryAfter(response));
+    throw new ApiException(
+      response.status,
+      code,
+      message,
+      details,
+      readRetryAfter(response) ?? bodyRetryAfter(errorData)
+    );
   }
 
   // Handle empty responses
@@ -217,4 +223,12 @@ export function normalizeErrorPayload(
 function readRetryAfter(response: Response): number | undefined {
   const value = Number(response.headers.get('retry-after'));
   return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** `details.retryAfterSec` of a 429 body (backend #17), for when a proxy strips the header. */
+function bodyRetryAfter(data: ApiError): number | undefined {
+  const details = data.details;
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined;
+  const value = (details as { retryAfterSec?: unknown }).retryAfterSec;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }

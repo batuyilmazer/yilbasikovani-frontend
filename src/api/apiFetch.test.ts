@@ -160,6 +160,18 @@ describe('apiFetch', () => {
     });
   });
 
+  it('falls back to details.retryAfterSec when the header is missing', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ error: 'RATE_LIMITED', message: 'Too many requests.', details: { retryAfterSec: 45 } }, 429)
+    );
+
+    await expect(apiFetch('/auth/login', { skipAuth: true })).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+      retryAfterSeconds: 45,
+      details: undefined,
+    });
+  });
+
   it('derives the code from the status when the error body is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
 

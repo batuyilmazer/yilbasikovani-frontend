@@ -65,6 +65,8 @@ Commit'ler faz numaralı: P0 altyapı/test, P1 güvenlik, P2 testler, P3 hata d�
 
 Keşif cevabı artık boş olamıyor ve en fazla 1000 karakter olabiliyor.
 
+429'larda bekleme süresi hem `Retry-After` header'ında (CORS ile açık) hem gövdedeki `details.retryAfterSec`'te geliyor (backend #17, `3a56e7e`). ✅ Frontend önce header'ı okuyor, yoksa gövdeye düşüyor; mesaj "Lütfen N dakika sonra tekrar dene" oluyor.
+
 ### 2.4 Kimlik doğrulama davranışı
 
 - **Doğrulama maili kayıtta otomatik gidiyor** (P3-12). Frontend kayıttan hemen sonra `requestVerificationEmail()` çağırırsa ikinci bir mail gider ve 3'lük kotadan biri harcanır.
@@ -145,7 +147,7 @@ Kullanıcı arayüzünü etkilemiyor. Bir admin arayüzü yapılacaksa bu ayrı 
 ## 4. Mevcut endpoint'lerde değişmeyenler
 
 - `GET /status` ve `/status/statistics`: cevap biçimi aynı.
-- `GET /match`: biçim aynı. `blend` artık 10 sorunun hepsiyle hesaplanıyor (önceden son 4 soru sayılmıyordu).
+- `GET /match`: biçim aynı. `blend` artık 10 sorunun hepsiyle hesaplanıyor (önceden son 4 soru sayılmıyordu). Eşleştirme planı (#13) `blend`'i bu uçtan kaldırıp yerine `common { hobbies, tags }` koyuyor; ✅ frontend `blend` gelmezse skor kutusunu gizliyor. `common`'ı göstermek #13 gelince yapılacak.
 - `GET /questions`: biçim aynı. Yalnızca aktif sorular dönüyor, oluşturulma tarihine göre sıralı.
 - `GET /chat/messages`: biçim aynı.
 - Eşleştirme yalnızca e-postası doğrulanmış ve askıda olmayan katılımcıları alıyor.

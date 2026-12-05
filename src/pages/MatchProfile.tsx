@@ -24,7 +24,7 @@ const getCampusImage = (campus: Campus) => CAMPUS_IMAGES[campus] ?? CAMPUS_IMAGE
 
 function MatchProfile() {
   const [matchedParticipant, setMatchedParticipant] = useState<MatchedParticipant | null>(null);
-  const [blend, setBlend] = useState<number>(0);
+  const [blend, setBlend] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const { phase, loading: statusLoading } = useAppStatus();
@@ -126,20 +126,22 @@ function MatchProfile() {
               className="match-profile-campus"
             />
 
-            <div className="match-profile-blend">
-              <img
-                src="/images/text_blendSkorunuz.webp"
-                width={2796}
-                height={443}
-                decoding="async"
-                alt="Blend Skorunuz"
-                className="match-profile-blend-label"
-              />
-              <span className="match-profile-blend-value">
-                {Math.round(blend * 100)}
-                <span className="match-profile-blend-percent">%</span>
-              </span>
-            </div>
+            {blend !== undefined && (
+              <div className="match-profile-blend">
+                <img
+                  src="/images/text_blendSkorunuz.webp"
+                  width={2796}
+                  height={443}
+                  decoding="async"
+                  alt="Blend Skorunuz"
+                  className="match-profile-blend-label"
+                />
+                <span className="match-profile-blend-value">
+                  {Math.round(blend * 100)}
+                  <span className="match-profile-blend-percent">%</span>
+                </span>
+              </div>
+            )}
 
             {/* Question 12 of the partner: only the gift buyer sees it. */}
             {matchedParticipant.giftAvoidance?.trim() && (
