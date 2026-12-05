@@ -208,7 +208,7 @@
 }
 
 .question-options > .framed-option .framed-option__text {
-  font-size: clamp(1rem, 2.6svh, 1.5rem);
+  font-size: clamp(1.125rem, 2.9svh, 1.7rem);
   padding: 0.5rem 0.75rem;
 }
 

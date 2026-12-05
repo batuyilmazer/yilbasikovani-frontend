@@ -136,6 +136,11 @@ export default defineConfig({
     }),
     pwa,
   ],
+  build: {
+    // Small assets are inlined as data: URLs, but the CSP (nginx/security-headers.conf) allows
+    // data: only for images: videos always get their own file.
+    assetsInlineLimit: (filePath) => (/\.(mp4|webm|mov)$/i.test(filePath) ? false : undefined),
+  },
   server: {
     // Proxy API requests to backend during development
     proxy: {

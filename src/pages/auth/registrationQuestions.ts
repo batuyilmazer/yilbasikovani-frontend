@@ -3,6 +3,7 @@
 // order of options must stay in sync with the backend's matching algorithm.
 
 import type { QuestionOption } from './steps/QuestionStep';
+import { mediaOptions } from './optionMedia';
 
 /** Hobbies: the user picks at least MIN and at most MAX. */
 export const HOBBY_MIN = 3;
@@ -171,6 +172,7 @@ export const hobbyLabel = (key: string): string => HOBBY_LABELS.get(key) ?? key;
 // - A string: ['Option 1', 'Option 2'] (text only)
 // - An object: [{ text: 'Option 1', image: '/images/option1.jpg' }] (text + image)
 // - An object: [{ image: '/images/option1.jpg' }] (image only, no text)
+// - An object: [{ media: url, label: 'Option 1' }] (png, gif or video; see optionMedia.ts)
 export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[] = [
   {
     id: 2,
@@ -205,9 +207,9 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   {
     id: 8,
     text: 'Hangi hamam böceği viral videosusun?',
-    // TODO: stills from the six viral videos go in /public/images/hamamBocegi/1-6.webp;
-    // then use { image: '/images/hamamBocegi/1.webp' } like the other image questions.
-    options: ['Video 1', 'Video 2', 'Video 3', 'Video 4', 'Video 5', 'Video 6'],
+    // One file per video in src/assets/hamamBocegi/ (1.gif, 2.mp4, 3.png…; see its README).
+    // An option without a file shows its label.
+    options: mediaOptions(['Video 1', 'Video 2', 'Video 3', 'Video 4', 'Video 5', 'Video 6']),
   },
   {
     id: 9,
@@ -217,7 +219,7 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   {
     id: 10,
     text: 'Ayazağada iki saat boşluğun var. Nerede takılırsın?',
-    options: ['MED', 'Kovan', 'Mekansal', 'Fanfan', 'Gölet'],
+    options: ['MED', 'Kovan', 'Bestra', 'Fanfan', 'Gölet'],
   },
   {
     id: 11,

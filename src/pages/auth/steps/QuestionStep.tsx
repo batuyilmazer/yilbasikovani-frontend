@@ -1,12 +1,20 @@
 import FramedOption from '../../../components/ui/FramedOption/FramedOption';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
+import { mediaKind } from '../optionMedia';
 
-// Option can be a string (text only) or an object with text and/or image
+/**
+ * An option is text only, text and/or an image, or a media file (image, gif or video, picked by
+ * its extension) with a label that names it for screen readers and stands in if it fails to load.
+ */
 export type QuestionOption =
   | string
   | {
       text?: string;
       image: string;
+    }
+  | {
+      media: string;
+      label: string;
     };
 
 interface Question {
@@ -56,13 +64,28 @@ const QuestionStep = ({
               const optionValue = optIndex + 1;
               const isSelected = selectedOption === optionValue;
 
-              // Handle both string and object options
+              const key = `${question.id}-option-${optIndex}`;
+              if (typeof option !== 'string' && 'media' in option) {
+                const kind = mediaKind(option.media);
+                return (
+                  <FramedOption
+                    key={key}
+                    onClick={() => onSelect(optionValue)}
+                    disabled={isSubmitting}
+                    selected={isSelected}
+                    image={kind === 'image' ? option.media : undefined}
+                    video={kind === 'video' ? option.media : undefined}
+                    label={option.label}
+                  />
+                );
+              }
+
               const optionText = typeof option === 'string' ? option : option.text || '';
               const optionImage = typeof option === 'string' ? undefined : option.image;
 
               return (
                 <FramedOption
-                  key={`${question.id}-option-${optIndex}`}
+                  key={key}
                   onClick={() => onSelect(optionValue)}
                   disabled={isSubmitting}
                   selected={isSelected}

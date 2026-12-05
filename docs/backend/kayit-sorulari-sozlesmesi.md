@@ -62,10 +62,10 @@ const OPTION_COUNTS = [5, 5, 6, 4, 5, 6, 6, 5, 5, 5]; // soru 2..11
 | 7    | Hangi manifest kızısın?                                    | 1. Zoktay · 2. Hilal · 3. Sueda · 4. Mina · 5. Esin · 6. Lidya                                      |
 | 8    | Hangi hamam böceği viral videosusun?                       | 1. Video 1 · 2. Video 2 · 3. Video 3 · 4. Video 4 · 5. Video 5 · 6. Video 6                         |
 | 9    | İstanbul'a misafirin geldi. Hangisine götürürsün           | 1. Fakülte Teras · 2. Moda Sahil · 3. İTÜ Ayazağa · 4. Noh Merdivenler · 5. Karaköy Faruk Güllüoğlu |
-| 10   | Ayazağada iki saat boşluğun var. Nerede takılırsın?        | 1. MED · 2. Kovan · 3. Mekansal · 4. Fanfan · 5. Gölet                                              |
+| 10   | Ayazağada iki saat boşluğun var. Nerede takılırsın?        | 1. MED · 2. Kovan · 3. Bestra · 4. Fanfan · 5. Gölet                                                |
 | 11   | Med'deki Eslab kapanıyor. Yerine hangisi açılsın?          | 1. McDonald's · 2. Kahve Dünyası · 3. Bol Soslu Hatay Dürümcü · 4. Ocakbaşı · 5. Sushico            |
 
-Soru 8'in seçenekleri görsel (hamam böceği videoları); frontend şimdilik "Video 1–6" yazıyor. Backend için yalnızca numara önemli.
+Soru 8'in seçenekleri görsel (hamam böceği videoları): png, gif ya da video, `src/assets/hamamBocegi/` klasöründen. Dosyası olmayan seçenek "Video N" yazıyor. Backend için yalnızca numara önemli.
 
 Soru 1 hobi seçimi, soru 12 `giftAvoidance`.
 
