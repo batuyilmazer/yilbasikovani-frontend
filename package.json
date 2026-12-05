@@ -58,5 +58,8 @@
     "vitest": "^5.1.1",
     "wawoff2": "^2.0.1",
     "workbox-window": "^7.4.1"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }
