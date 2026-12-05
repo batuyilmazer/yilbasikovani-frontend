@@ -9,6 +9,7 @@ import { PHASES, db, getPhase, setPhase } from './state';
 import { allDrawGuesses } from './drawGuess';
 import { announcements, contentReports, type Audience, type MockAnnouncement } from './content';
 import { wordRaceHistory } from './wordRace';
+import { HOBBIES, QUESTIONS } from '../pages/auth/registrationQuestions';
 
 export const ADMIN_EMAIL = 'admin@itu.edu.tr';
 export const ADMIN_PASSWORD = 'admin123';
@@ -113,10 +114,27 @@ interface MockUser {
     lastName: string;
     gender: Gender;
     department: Department;
-    matchSignature: string | null;
+    interests: string[];
+    answers: number[];
     createdAt: string;
   } | null;
 }
+
+/**
+ * 3–7 distinct hobby keys and 10 answers per generated user (backend #12 shape). Neighbours
+ * share 0–2 hobbies and some answers, so the mock scores spread out.
+ */
+const surveyOf = (i: number) => {
+  const shared = Array.from({ length: i % 3 }, (_, k) => (Math.floor(i / 4) * 13 + k * 41) % HOBBIES.length);
+  const own = Array.from({ length: 7 }, (_, k) => (i * 7 + k * 11) % HOBBIES.length);
+  const picks = [...new Set([...shared, ...own])].slice(0, 3 + (i % 5));
+  return {
+    interests: picks.map((index) => HOBBIES[index].key),
+    answers: QUESTIONS.map(
+      (question, q) => 1 + (((q % 2 ? Math.floor(i / 4) : i) + q) % question.options.length)
+    ),
+  };
+};
 
 const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
   const firstName = FIRST[i % FIRST.length];
@@ -146,7 +164,9 @@ const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
             lastName: i === 0 ? 'Kullanıcı' : lastName,
             gender: GENDERS[i % 3],
             department: DEPARTMENTS[(i * 5) % DEPARTMENTS.length],
-            matchSignature: String(1000000000 + i * 7919).slice(0, 10),
+            ...(i === 0 && db.user.participant?.interests && db.user.participant.answers
+              ? { interests: db.user.participant.interests, answers: db.user.participant.answers }
+              : surveyOf(i)),
             createdAt: ago(390 - i * 5),
           },
   };
@@ -159,7 +179,6 @@ const side = (id: string) => {
     userId: id,
     firstName: user.participant!.firstName,
     lastName: user.participant!.lastName,
-    matchSignature: user.participant!.matchSignature,
     user: { email: user.email },
   };
 };
@@ -170,7 +189,20 @@ interface MockMatch {
   participantAId: string;
   participantBId: string;
   createdAt: string;
+  score: number | null;
+  matchingRunId: string | null;
 }
+/** Rough stand-in for the backend score: 10 per shared hobby, 3 × share of equal answers. */
+const scoreOf = (aId: string, bId: string) => {
+  const a = userById(aId)!.participant!;
+  const b = userById(bId)!.participant!;
+  const shared = a.interests.filter((key) => b.interests.includes(key)).length;
+  const same = a.answers.filter((answer, i) => answer === b.answers[i]).length;
+  return Math.round((10 * shared + (3 * same) / a.answers.length) * 1000) / 1000;
+};
+/** Below this the panel flags a match (backend LOW_SCORE). */
+const LOW_SCORE = 3;
+let matchingRun = 1;
 let matchId = 1;
 const matches: MockMatch[] = [];
 {
@@ -181,13 +213,22 @@ const matches: MockMatch[] = [];
       participantAId: pool[i].id,
       participantBId: pool[i + 1].id,
       createdAt: ago(100),
+      score: scoreOf(pool[i].id, pool[i + 1].id),
+      matchingRunId: 'run-0',
     });
 }
 const isMatched = (id: string) => matches.some((m) => m.participantAId === id || m.participantBId === id);
-const blendOf = (m: MockMatch) =>
-  ((m.participantAId.length * 13 + m.participantBId.length * 7 + Number(m.id.split('-')[1]) * 17) % 60) /
-    100 +
-  0.35;
+const soloOf = (user: MockUser) => ({
+  userId: user.id,
+  firstName: user.participant!.firstName,
+  lastName: user.participant!.lastName,
+  email: user.email,
+});
+/** Value → count, most frequent first (like the backend's statistics). */
+const tally = (values: string[]) =>
+  [...values.reduce((map, v) => map.set(v, (map.get(v) ?? 0) + 1), new Map<string, number>())].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+  );
 const messagesOf = (m: MockMatch) =>
   Array.from({ length: (Number(m.id.split('-')[1]) * 3) % 7 }, (_, i) => ({
     id: `${m.id}-msg-${i}`,
@@ -558,20 +599,25 @@ export const adminHandlers = [
     })
   ),
   http.get(
-    '/admin/matches-with-blend',
-    admin(({ request }) =>
-      paged(
+    '/admin/matches-with-score',
+    admin(({ request }) => {
+      const lowOnly = params(request).get('lowScore') === 'true';
+      return paged(
         request,
         matches
+          .filter((m) => !lowOnly || (m.score !== null && m.score < LOW_SCORE))
           .map((m) => ({
             id: m.id,
             participantA: side(m.participantAId),
             participantB: side(m.participantBId),
-            blend: blendOf(m),
+            score: m.score,
+            lowScore: m.score !== null && m.score < LOW_SCORE,
+            matchingRunId: m.matchingRunId,
+            createdAt: m.createdAt,
           }))
-          .sort((a, b) => b.blend - a.blend)
-      )
-    )
+          .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.id.localeCompare(b.id))
+      );
+    })
   ),
   http.get(
     '/admin/matches/:id',
@@ -600,7 +646,14 @@ export const adminHandlers = [
       if (!a?.participant || !b?.participant) return fail(404, 'PARTICIPANT_NOT_FOUND');
       if (!eligible(a) || !eligible(b)) return fail(409, 'NOT_ELIGIBLE');
       if (isMatched(a.id) || isMatched(b.id)) return fail(409, 'ALREADY_MATCHED');
-      const match = { id: `match-${matchId++}`, participantAId, participantBId, createdAt: now() };
+      const match: MockMatch = {
+        id: `match-${matchId++}`,
+        participantAId,
+        participantBId,
+        createdAt: now(),
+        score: scoreOf(participantAId, participantBId),
+        matchingRunId: null,
+      };
       matches.push(match);
       record('match.create', 'match', match.id, { participantAId, participantBId });
       return HttpResponse.json({ match }, { status: 201 });
@@ -652,14 +705,32 @@ export const adminHandlers = [
   http.get(
     '/admin/matching/preview',
     admin(() => {
-      const pool = users.filter((u) => eligible(u) && !isMatched(u.id));
+      const pool = users.filter(eligible);
+      const pairs = Array.from({ length: Math.floor(pool.length / 2) }, (_, i) => [
+        pool[2 * i],
+        pool[2 * i + 1],
+      ]);
+      const totals = pairs.map(([a, b]) => scoreOf(a.id, b.id));
+      const solo = pool.length % 2 ? pool[pool.length - 1] : null;
+      const round = (n: number) => Math.round(n * 1000) / 1000;
       return HttpResponse.json({
         preview: {
           eligibleCount: pool.length,
-          pairCount: Math.floor(pool.length / 2),
-          solo: pool.length % 2 ? { userId: pool[pool.length - 1].id } : null,
-          nicheCodes: ['3', '7'],
-          blend: pool.length > 1 ? { average: 0.62, min: 0.41, max: 0.88 } : null,
+          pairCount: pairs.length,
+          solo: solo && soloOf(solo),
+          suggestedPair:
+            solo && pairs.length
+              ? { participantAId: pairs[0][0].id, participantBId: pairs[0][1].id, score: 12.5 }
+              : null,
+          score: totals.length
+            ? {
+                average: round(totals.reduce((x, y) => x + y, 0) / totals.length),
+                min: round(Math.min(...totals)),
+                max: round(Math.max(...totals)),
+              }
+            : null,
+          zeroCommonHobbyPairs: totals.filter((t) => t < 10).length,
+          lowScorePairs: totals.filter((t) => t < LOW_SCORE).length,
         },
       });
     })
@@ -667,7 +738,12 @@ export const adminHandlers = [
   http.post(
     '/admin/matching/run',
     admin(() => {
-      const pool = users.filter((u) => eligible(u) && !isMatched(u.id));
+      if (getPhase() !== 'REGISTRATION_CLOSED') return fail(400, 'PHASE_NOT_OPEN');
+      if (matches.length) return fail(409, 'MATCHING_ALREADY_DONE', 'Matching has already been run.');
+      const pool = users.filter(eligible);
+      if (pool.length < 2) return fail(409, 'NOT_ENOUGH_PARTICIPANTS');
+      const matchingRunId = `run-${matchingRun++}`;
+      const seed = 123456789;
       let pairCount = 0;
       for (let i = 0; i + 1 < pool.length; i += 2, pairCount++)
         matches.push({
@@ -675,10 +751,29 @@ export const adminHandlers = [
           participantAId: pool[i].id,
           participantBId: pool[i + 1].id,
           createdAt: now(),
+          score: scoreOf(pool[i].id, pool[i + 1].id),
+          matchingRunId,
         });
-      const solo = pool.length % 2 ? { userId: pool[pool.length - 1].id } : null;
-      record('matching.run', 'matching', null, { pairCount, soloUserId: solo?.userId ?? null });
-      return HttpResponse.json({ result: { pairCount, solo, notified: pairCount * 2 } });
+      const solo = pool.length % 2 ? soloOf(pool[pool.length - 1]) : null;
+      record('matching.run', 'matching', matchingRunId, {
+        pairCount,
+        soloUserId: solo?.userId ?? null,
+        matchingRunId,
+        seed,
+      });
+      return HttpResponse.json({ result: { pairCount, solo, notified: pairCount * 2, matchingRunId, seed } });
+    })
+  ),
+  http.post(
+    '/admin/matching/reset',
+    admin(async ({ request }) => {
+      const { confirmation } = (await request.json()) as { confirmation?: string };
+      if (confirmation?.trim() !== 'Eşleşmeleri sil') return fail(400, 'CONFIRMATION_REQUIRED');
+      if (getPhase() !== 'REGISTRATION_CLOSED') return fail(400, 'PHASE_NOT_OPEN');
+      const result = { deletedMatches: matches.length, discardedRuns: matches.length ? 1 : 0 };
+      matches.length = 0;
+      record('matching.reset', 'matching', null, result);
+      return HttpResponse.json({ result });
     })
   ),
   http.get(
@@ -693,7 +788,7 @@ export const adminHandlers = [
             firstName: u.participant!.firstName,
             lastName: u.participant!.lastName,
             department: u.participant!.department,
-            matchSignature: u.participant!.matchSignature,
+            interests: u.participant!.interests,
             user: { email: u.email },
           }))
       )
@@ -1066,14 +1161,15 @@ export const adminHandlers = [
           male: share(count('MALE')),
           female: share(count('FEMALE')),
           other: share(count('OTHER')),
-          interestAreas: ['film-sinema', 'kahve-kulturu', 'masa-oyunlari', 'yazilim', 'muzik'].map(
-            (area, i) => ({ area, ...share(Math.max(0, pool.length - i * 4)) })
-          ),
-          testAnswerStatistics: Array.from({ length: 3 }, (_, i) => ({
-            questionOrder: `test${i + 1}`,
-            answers: ['1', '2', '3', '4'].map((answer, j) => ({
+          interestAreas: tally(pool.flatMap((u) => u.participant!.interests)).map(([area, n]) => ({
+            area,
+            ...share(n),
+          })),
+          testAnswerStatistics: QUESTIONS.map((_, q) => ({
+            questionOrder: `test${q + 1}`,
+            answers: tally(pool.map((u) => String(u.participant!.answers[q]))).map(([answer, n]) => ({
               answer,
-              ...share(Math.round(pool.length / (j + 2))),
+              ...share(n),
             })),
           })),
         },

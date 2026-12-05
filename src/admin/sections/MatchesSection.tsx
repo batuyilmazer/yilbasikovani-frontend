@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useLoad, usePaged } from '../hooks';
-import { JsonView, ListState, Pager, Section, TextField } from '../ui';
-import type { AdminMatch, AdminMessage, BlendMatch, Paged } from '../types';
+import { formatScore } from '../matchingFormat';
+import { Badge, JsonView, ListState, Pager, Section, TextField } from '../ui';
+import type { AdminMatch, AdminMessage, Paged, ScoredMatch } from '../types';
 
 type Side = { userId: string; firstName: string; lastName: string; user?: { email: string } };
 const name = (side: Side) => `${side.firstName} ${side.lastName}`;
@@ -50,15 +51,20 @@ function MatchDetail({ id }: { id: string }) {
       <h3 className="admin-subtitle">
         {name(match.participantA)} ↔ {name(match.participantB)}
       </h3>
+      <dl className="admin-dl">
+        <dt>Uyum puanı</dt>
+        <dd>{formatScore(match.score)}</dd>
+      </dl>
       <JsonView value={match} label="Eşleşme kaydı (cevaplar, raporlar)" />
       <Messages match={match} />
     </div>
   );
 }
 
-/** `GET /matches` (filter by participant), `GET /matches-with-blend`, `GET /matches/:id` and its messages. */
+/** `GET /matches` (filter by participant), `GET /matches-with-score`, `GET /matches/:id` and its messages. */
 export function MatchesSection() {
-  const [byBlend, setByBlend] = useState(false);
+  const [byScore, setByScore] = useState(false);
+  const [lowOnly, setLowOnly] = useState(false);
   const [participant, setParticipant] = useState('');
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -69,20 +75,29 @@ export function MatchesSection() {
       }),
     `plain:${filter}`
   );
-  const blended = usePaged(
-    (page) => adminFetch<Paged<BlendMatch>>('/matches-with-blend', { query: { page, pageSize: PAGE_SIZE } }),
-    `blend:${byBlend}`
+  const scored = usePaged(
+    (page) =>
+      adminFetch<Paged<ScoredMatch>>('/matches-with-score', {
+        query: { lowScore: lowOnly ? 'true' : undefined, page, pageSize: PAGE_SIZE },
+      }),
+    `score:${byScore}:${lowOnly}`
   );
-  const list = byBlend ? blended : plain;
+  const list = byScore ? scored : plain;
 
   return (
     <Section title="Eşleşmeler">
       <div className="admin-filters">
         <label className="admin-check">
-          <input type="checkbox" checked={byBlend} onChange={(event) => setByBlend(event.target.checked)} />
-          Uyum oranına göre sırala
+          <input type="checkbox" checked={byScore} onChange={(event) => setByScore(event.target.checked)} />
+          Uyum puanına göre sırala
         </label>
-        {!byBlend && (
+        {byScore && (
+          <label className="admin-check">
+            <input type="checkbox" checked={lowOnly} onChange={(event) => setLowOnly(event.target.checked)} />
+            Yalnızca düşük puanlılar
+          </label>
+        )}
+        {!byScore && (
           <form
             className="admin-inline-form"
             onSubmit={(event) => {
@@ -106,11 +121,11 @@ export function MatchesSection() {
                 <tr>
                   <th>A</th>
                   <th>B</th>
-                  <th>{byBlend ? 'Uyum' : 'Mesaj / rapor'}</th>
+                  <th>{byScore ? 'Uyum puanı' : 'Mesaj / rapor'}</th>
                 </tr>
               </thead>
               <tbody>
-                {list.items.map((match: AdminMatch | BlendMatch) => (
+                {list.items.map((match: AdminMatch | ScoredMatch) => (
                   <tr
                     key={match.id}
                     className={selected === match.id ? 'is-selected' : ''}
@@ -131,9 +146,13 @@ export function MatchesSection() {
                       )}
                     </td>
                     <td>
-                      {'blend' in match
-                        ? `${Math.round(match.blend * 100)}%`
-                        : `${match._count?.messages ?? 0} / ${match._count?.reports ?? 0}`}
+                      {'lowScore' in match ? (
+                        <>
+                          {formatScore(match.score)} {match.lowScore && <Badge tone="warn">Düşük</Badge>}
+                        </>
+                      ) : (
+                        `${match._count?.messages ?? 0} / ${match._count?.reports ?? 0}`
+                      )}
                     </td>
                   </tr>
                 ))}

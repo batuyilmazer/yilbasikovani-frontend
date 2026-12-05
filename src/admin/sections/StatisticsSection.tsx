@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DEPARTMENT_LABELS, GENDER_LABELS, type Department, type Gender } from '../../api/types';
 import { adminFetch } from '../adminApi';
 import { useLoad } from '../hooks';
+import { answerLabel, hobbyList, questionTitle } from '../matchingFormat';
 import { BoolSelect, EnumSelect, Feedback, JsonView, Section } from '../ui';
 import type { Statistics } from '../types';
 
@@ -21,7 +22,10 @@ function Bar({ label, count, percentage }: { label: string; count: number; perce
   );
 }
 
-/** `GET /admin/statistics`: verified participants by gender, interests and test answers (with user filters). */
+/**
+ * `GET /admin/statistics`: verified participants by gender, hobbies and answers to questions 2–11
+ * (with user filters). 2025 rows (no hobbies) are not counted.
+ */
 export function StatisticsSection() {
   const [department, setDepartment] = useState<Department | ''>('');
   const [gender, setGender] = useState<Gender | ''>('');
@@ -53,17 +57,22 @@ export function StatisticsSection() {
           <Bar label={GENDER_LABELS.OTHER} {...stats.other} />
           <h3 className="admin-subtitle">İlgi alanları</h3>
           {stats.interestAreas.map((area) => (
-            <Bar key={area.area} label={area.area} count={area.count} percentage={area.percentage} />
+            <Bar
+              key={area.area}
+              label={hobbyList([area.area])}
+              count={area.count}
+              percentage={area.percentage}
+            />
           ))}
           <h3 className="admin-subtitle">Test cevapları</h3>
           <div className="admin-grid">
             {stats.testAnswerStatistics.map((question) => (
               <div key={question.questionOrder} className="admin-card">
-                <strong>{question.questionOrder}</strong>
+                <strong>{questionTitle(question.questionOrder)}</strong>
                 {question.answers.map((answer) => (
                   <Bar
                     key={answer.answer}
-                    label={answer.answer || '—'}
+                    label={answerLabel(question.questionOrder, answer.answer)}
                     count={answer.count}
                     percentage={answer.percentage}
                   />

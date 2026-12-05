@@ -142,12 +142,22 @@ Takma ad ve oyun içeriği için. Eşleşme raporu (`/match/report`) ayrı ve h�
 Kullanıcı askıya alma, faz geçişleri, eşleştirme önizleme/çalıştırma/manuel eşleştirme, rapor işleme, keşif sorusu yönetimi (pasifleştirme), toplu e-posta, duyurular, özellik bayrakları, oyun moderasyonu, (ölü) place moderasyonu, denetim kaydı.
 Kullanıcı arayüzünü etkilemiyor. Bir admin arayüzü yapılacaksa bu ayrı bir iş.
 
+#12/#13 ile eşleştirmeyle ilgili admin uçları değişti (backend `d1039cc`). ✅ Admin paneli uyarlandı:
+
+- `GET /admin/matches-with-blend` kalktı. Yerine `GET /admin/matches-with-score?lowScore=true|false` geldi: `{ score, lowScore, matchingRunId, createdAt }`. Sıralama puana göre azalan, puansızlar sonda.
+- `score` yüzde değil, puan: `10 × ortak hobi + 6 × etiket kosinüsü + 3 × ağırlıklı aynı cevap`. `LOW_SCORE` (3) altı "Düşük" diye işaretleniyor. `/matches` ve `/matches/:id` da `score` ile `matchingRunId` dönüyor.
+- `GET /admin/matching/preview`: `nicheCodes` ve `blend` kalktı. Yerine `score { average, min, max }`, `suggestedPair`, `zeroCommonHobbyPairs` ve `lowScorePairs` geldi. `solo` artık `{ userId, firstName, lastName, email }`.
+- `POST /admin/matching/run` cevabına `matchingRunId` ve `seed` eklendi. Yeni hata kodu: `POOL_CHANGED`.
+- Yeni uç: `POST /admin/matching/reset { confirmation: "Eşleşmeleri sil" }`. Yalnızca `REGISTRATION_CLOSED` fazında çalışıyor ve `{ deletedMatches, discardedRuns }` dönüyor.
+- `matchSignature` admin cevaplarından kalktı. Kullanıcı listesi ve `/matching/unmatched` artık `interests` dönüyor, kullanıcı filtresi `interests=a,b` (hasSome). İstatistiklerde `area` hobi key'i, `answer` 1 tabanlı seçenek numarası.
+- Dikkat: `getUserById`, `giftAvoidance`'ı admin'den gizliyor. Ama `GET /admin/matches/:id` katılımcıların tüm alanlarını döndüğü için `giftAvoidance` orada görünüyor. Backend'de tutarsızlık var.
+
 ---
 
 ## 4. Mevcut endpoint'lerde değişmeyenler
 
 - `GET /status` ve `/status/statistics`: cevap biçimi aynı.
-- `GET /match`: biçim aynı. `blend` artık 10 sorunun hepsiyle hesaplanıyor (önceden son 4 soru sayılmıyordu). Eşleştirme planı (#13) `blend`'i bu uçtan kaldırıp yerine `common { hobbies, tags }` koyuyor; ✅ frontend `blend` gelmezse skor kutusunu gizliyor. `common` bilerek gösterilmiyor (Aralık 2026 kararı).
+- `GET /match`: #13 (`d1039cc`) `blend` ve `matchSignature`'ı kaldırdı. Yerine `matchedParticipant.interests`, `giftAvoidance` ve `common { hobbies, tags }` geldi. Yeni puan yalnızca admin'e açık ve yüzde değil. ✅ Frontend `blend` gelmezse skor kutusunu gizliyor. `common` tiplendi ama bilerek gösterilmiyor (Aralık 2026 kararı).
 - `GET /questions`: biçim aynı. Yalnızca aktif sorular dönüyor, oluşturulma tarihine göre sıralı.
 - `GET /chat/messages`: biçim aynı.
 - Eşleştirme yalnızca e-postası doğrulanmış ve askıda olmayan katılımcıları alıyor.

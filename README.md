@@ -78,13 +78,15 @@ Kayıt süreci 4 adımdan oluşur:
    └── Her soru için 1 seçenek seçilmeli
 ```
 
-**matchSignature Yapısı:**
+**Kayıt anketi (2026, backend #12):**
 
-- İlk 5 karakter: Multi-select hobi cevapları (alfabetik sıralı, A-Z ve a-z)
-- Sonraki 10 karakter: Single-choice soru cevapları (1-4 arası)
-- Son 5 karakter: Rezerve (şu an '0' ile dolu)
-- Toplam: 20 karakter
-- Örnek: `ABCDE1234123400000` (5 hobi + 10 soru cevabı + 5 sıfır)
+Eski 15 karakterlik `matchSignature` kalktı; backend artık onu ne kabul ediyor ne döndürüyor. Kayıt gövdesi:
+
+- `interests`: 3–7 farklı hobi key'i (`registrationQuestions.ts`, 80 hobi)
+- `answers`: soru 2–11'in 1 tabanlı seçenek numaraları (10 sayı)
+- `giftAvoidance`: isteğe bağlı, en fazla 300 karakter; yalnızca hediye alacak eşe gösterilir
+
+Ayrıntı: [docs/backend/kayit-sorulari-sozlesmesi.md](docs/backend/kayit-sorulari-sozlesmesi.md).
 
 #### 2. Eşleştirme Algoritması
 
@@ -753,7 +755,7 @@ Yeniden kullanılabilir modal component:
 **types.ts güncellemeleri:**
 
 - `MatchedParticipant` interface
-- `MatchInfoResponse` (blend dahil)
+- `MatchInfoResponse` (`common`; eski backend için isteğe bağlı `blend`)
 - `DiscoveryQuestion` interface
 - `QuestionAnswer` interface
 

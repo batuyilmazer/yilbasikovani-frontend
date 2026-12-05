@@ -146,8 +146,8 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
 };
 
 /**
- * Registration questionnaire (proposed backend contract, replaces the 15-character
- * `matchSignature`): see docs/backend/kayit-sorulari-sozlesmesi.md.
+ * Registration questionnaire (backend #12, replaces the 15-character `matchSignature`, which
+ * the backend no longer accepts or returns): see docs/backend/kayit-sorulari-sozlesmesi.md.
  */
 export interface RegistrationAnswers {
   /** 3–7 distinct hobby keys (registrationQuestions.ts HOBBIES). */
@@ -239,9 +239,20 @@ export interface MatchedParticipant {
   campus: Campus;
 }
 
+/** What the two share (backend #13): common hobby keys, or else the 3 rarest shared tags. */
+export interface MatchCommonGround {
+  hobbies: string[];
+  tags: string[];
+}
+
 export interface MatchInfoResponse {
   matchedParticipant: MatchedParticipant;
-  /** Removed by the 2026 matching plan (backend #13): only admins will see the score. */
+  /** Sent since backend #13. Deliberately not shown (December 2026 decision). */
+  common?: MatchCommonGround;
+  /**
+   * 0–1 compatibility of the 2025 backend. Backend #13 dropped it from GET /match (the new
+   * score is admin-only and is points, not a percentage); the score box hides when it is missing.
+   */
   blend?: number;
 }
 

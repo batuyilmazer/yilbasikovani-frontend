@@ -2,12 +2,74 @@ import { useState } from 'react';
 import { DEPARTMENT_LABELS } from '../../api/types';
 import { adminFetch } from '../adminApi';
 import { PAGE_SIZE, useAction, useLoad, usePaged } from '../hooks';
-import { Feedback, JsonView, ListState, Pager, Section } from '../ui';
-import type { MatchingPreview, Paged, UnmatchedParticipant } from '../types';
+import { formatScore, hobbyList } from '../matchingFormat';
+import { Feedback, JsonView, ListState, Pager, Section, TextField } from '../ui';
+import type {
+  MatchingPreview,
+  MatchingResetResult,
+  MatchingRunResult,
+  Paged,
+  SoloParticipant,
+  UnmatchedParticipant,
+} from '../types';
 
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+/** Must match the backend's RESET_CONFIRMATION_TEXT (matching.service.ts). */
+const RESET_CONFIRMATION_TEXT = 'Eşleşmeleri sil';
 
-/** `GET /matching/preview`, `POST /matching/run`, `GET /matching/unmatched`, `POST /matches`. */
+const soloText = (solo: SoloParticipant | null) =>
+  solo ? `${solo.firstName} ${solo.lastName} (${solo.email})` : 'Yok';
+
+/** `POST /matching/reset`: deletes every match before the reveal so matching can run again. */
+function ResetMatching({ onReset }: { onReset: () => void }) {
+  const [confirmation, setConfirmation] = useState('');
+  const action = useAction();
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const result = await action.run(
+      () =>
+        adminFetch<{ result: MatchingResetResult }>('/matching/reset', {
+          method: 'POST',
+          body: { confirmation },
+        }),
+      ({ result }) => `${result.deletedMatches} eşleşme silindi. Eşleştirme yeniden çalıştırılabilir.`
+    );
+    if (result) {
+      setConfirmation('');
+      onReset();
+    }
+  };
+
+  return (
+    <form className="admin-form" onSubmit={(event) => void submit(event)}>
+      <p className="admin-muted">
+        Yalnızca eşleşmeler açıklanmadan önce (kayıt kapandı fazında) çalışır: tüm eşleşmeler silinir, sonra
+        eşleştirme yeniden çalıştırılabilir.
+      </p>
+      <TextField
+        label={`Onaylamak için "${RESET_CONFIRMATION_TEXT}" yaz`}
+        value={confirmation}
+        onChange={setConfirmation}
+        autoComplete="off"
+      />
+      <Feedback error={action.error} notice={action.notice} />
+      <div>
+        <button
+          type="submit"
+          className="admin-button admin-button--danger"
+          disabled={action.busy || confirmation.trim() !== RESET_CONFIRMATION_TEXT}
+        >
+          Eşleşmeleri sil
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * `GET /matching/preview`, `POST /matching/run`, `POST /matching/reset`, `GET /matching/unmatched`,
+ * `POST /matches`.
+ */
 export function MatchingSection() {
   const preview = useLoad(() => adminFetch<{ preview: MatchingPreview }>('/matching/preview'));
   const run = useAction();
@@ -26,10 +88,12 @@ export function MatchingSection() {
     setConfirmRun(false);
     const result = await run.run(
       () =>
-        adminFetch<{ result: { pairCount: number; solo: unknown; notified: number } }>('/matching/run', {
+        adminFetch<{ result: MatchingRunResult }>('/matching/run', {
           method: 'POST',
         }),
-      ({ result }) => `${result.pairCount} çift oluşturuldu, ${result.notified} kişiye mail kuyruğa alındı.`
+      ({ result }) =>
+        `${result.pairCount} çift oluşturuldu, ${result.notified} kişiye mail kuyruğa alındı (seed ${result.seed}).` +
+        (result.solo ? ` Tek kalan: ${soloText(result.solo)}.` : '')
     );
     if (result) {
       preview.reload();
@@ -78,20 +142,37 @@ export function MatchingSection() {
               <dd>{p.eligibleCount}</dd>
               <dt>Oluşacak çift</dt>
               <dd>{p.pairCount}</dd>
-              <dt>Uyum (ort / min / maks)</dt>
+              <dt>Uyum puanı (ort / min / maks)</dt>
               <dd>
-                {p.blend
-                  ? `${percent(p.blend.average)} / ${percent(p.blend.min)} / ${percent(p.blend.max)}`
+                {p.score
+                  ? `${formatScore(p.score.average)} / ${formatScore(p.score.min)} / ${formatScore(p.score.max)}`
                   : '—'}
               </dd>
+              <dt>Düşük puanlı çift</dt>
+              <dd>{p.lowScorePairs}</dd>
+              <dt>Ortak hobisi olmayan çift</dt>
+              <dd>{p.zeroCommonHobbyPairs}</dd>
               <dt>Tek kalan</dt>
-              <dd>{p.solo ? 'Var (ayrıntı JSON’da)' : 'Yok'}</dd>
+              <dd>{soloText(p.solo)}</dd>
+              {p.suggestedPair && (
+                <>
+                  <dt>Tek kalan için önerilen ikili</dt>
+                  <dd className="admin-mono">
+                    {p.suggestedPair.participantAId} + {p.suggestedPair.participantBId} (
+                    {formatScore(p.suggestedPair.score)})
+                  </dd>
+                </>
+              )}
             </dl>
+            <p className="admin-muted">
+              Puan yüzde değil: 10 × ortak hobi + 6 × etiket benzerliği + 3 × aynı cevaplar.
+            </p>
             <JsonView value={p} />
           </>
         )}
         <p className="admin-muted">
-          Eşleştirme eşleşmemiş tüm uygun katılımcıları eşler ve eşleşenlere mail gönderir. Geri alınamaz.
+          Eşleştirme tüm uygun katılımcıları eşler ve eşleşenlere mail gönderir. Eşleşmeler açıklanmadan önce
+          aşağıdan sıfırlanabilir, ama giden mailler geri alınamaz.
         </p>
         {confirmRun ? (
           <div className="admin-inline-form">
@@ -121,6 +202,15 @@ export function MatchingSection() {
         <Feedback error={run.error} notice={run.notice} />
       </Section>
 
+      <Section title="Eşleştirmeyi sıfırla">
+        <ResetMatching
+          onReset={() => {
+            preview.reload();
+            unmatched.reload();
+          }}
+        />
+      </Section>
+
       <Section title="Eşleşmemiş uygun katılımcılar">
         <p className="admin-muted">İki kişi seçip elle eşleştirebilirsin.</p>
         <ListState loading={unmatched.loading} error={unmatched.error} empty={!unmatched.items.length} />
@@ -132,7 +222,7 @@ export function MatchingSection() {
                 <th>Ad</th>
                 <th>E-posta</th>
                 <th>Bölüm</th>
-                <th>İmza</th>
+                <th>Hobiler</th>
               </tr>
             </thead>
             <tbody>
@@ -154,7 +244,7 @@ export function MatchingSection() {
                   </td>
                   <td>{participant.user.email}</td>
                   <td>{DEPARTMENT_LABELS[participant.department] ?? participant.department}</td>
-                  <td className="admin-mono">{participant.matchSignature ?? '—'}</td>
+                  <td>{hobbyList(participant.interests)}</td>
                 </tr>
               ))}
             </tbody>
