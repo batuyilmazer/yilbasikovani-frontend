@@ -1,11 +1,13 @@
-name: testbuild
+name: ci
 
 on:
   pull_request:
-    branches: [ "main" ]
+    branches: ['main', 'dev']
+  push:
+    branches: ['dev']
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
 
     steps:
@@ -15,15 +17,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: "npm"
+          # Same major as the Dockerfile's build stage.
+          node-version: 24
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      # İstersen lint varsa aç:
-      # - name: Lint
-      #   run: npm run lint
+      - name: Lint
+        run: npm run lint
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
