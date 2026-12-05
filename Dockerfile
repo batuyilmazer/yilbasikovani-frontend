@@ -19,7 +19,7 @@ RUN npm run build
 
 # ------------------------------------------------------------
 
-FROM nginx:1.30.8-alpine AS runtime
+FROM nginx:1.31.0-alpine AS runtime
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
