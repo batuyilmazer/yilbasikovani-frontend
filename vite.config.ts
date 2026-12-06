@@ -60,6 +60,10 @@ const pwa = VitePWA({
     start_url: '/',
     scope: '/',
     display: 'standalone',
+    // Lets the app ask Android Chrome whether it is already installed (getInstalledRelatedApps),
+    // so the add-to-home-screen popup is not shown to someone who has it.
+    related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }],
+    prefer_related_applications: false,
     theme_color: BRAND_COLOR,
     background_color: BRAND_COLOR,
     icons: [

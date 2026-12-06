@@ -245,3 +245,52 @@ body:has(.pwa-offline-banner) .pwa-toast {
     transition: none;
   }
 }
+
+/* First-run popups: add to home screen, notification permission (FirstRunPrompts.tsx) */
+.first-run {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-body .first-run__text {
+  margin: 0;
+  color: #f5e2cf;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.modal-body .first-run__steps {
+  margin: 1rem 0 0 1.25rem;
+  padding: 0;
+  list-style: decimal;
+  color: #f5e2cf;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.first-run__steps li + li {
+  margin-top: 0.4rem;
+}
+
+.first-run__steps li::marker {
+  color: #eabc88;
+  font-weight: 700;
+}
+
+.modal-body .first-run__note {
+  margin: 0.75rem 0 0;
+  color: #bde1bd;
+  font-size: 0.8125rem;
+}
+
+.first-run__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.first-run__actions .solid-button {
+  min-height: 46px;
+  font-size: 1rem;
+}
