@@ -61,7 +61,9 @@
 
 /* Option width based on content */
 .multi-select-option {
-  @apply flex items-center justify-center px-4 py-2 rounded cursor-pointer transition-all duration-150;
+  @apply flex items-center justify-center px-4 py-2 rounded cursor-pointer duration-150 ease-in-out;
+  /* Not transition-all: dimming ~2000 copies at the limit would animate each one's opacity. */
+  transition-property: transform, background-color;
   @apply hover:scale-105;
   @apply shrink-0; /* Prevent shrinking */
   @apply relative;
@@ -114,7 +116,9 @@
   background-repeat: no-repeat;
 }
 
-.multi-select-option--disabled {
+/* Set on the container, not on each of the ~2000 options, so reaching the limit
+   re-renders no option copies. */
+.multi-select-scroll-content--locked .multi-select-option:not(.multi-select-option--selected) {
   @apply opacity-40 cursor-not-allowed;
   @apply hover:scale-100;
 }

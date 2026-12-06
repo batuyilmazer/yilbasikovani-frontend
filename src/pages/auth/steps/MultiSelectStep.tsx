@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from 'react';
+import { memo, useRef, useCallback, useEffect, useMemo } from 'react';
 import FramedButton from '../../../components/ui/FramedButton/FramedButton';
 import { onActivationKey } from '../../../utils/a11y';
 import { HOBBIES, HOBBY_MAX, HOBBY_MIN, type Hobby } from '../registrationQuestions';
@@ -14,6 +14,64 @@ const ROW_LENGTH = Math.ceil(HOBBIES.length / ROW_COUNT);
 const ROWS: Hobby[][] = Array.from({ length: ROW_COUNT }, (_, row) =>
   HOBBIES.slice(row * ROW_LENGTH, (row + 1) * ROW_LENGTH)
 );
+
+interface HobbyOptionProps {
+  option: Hobby;
+  isPrimaryCopy: boolean;
+  isSelected: boolean;
+  /** Only the primary copy carries it; the other copies are dimmed by the container class. */
+  isDisabled: boolean;
+  onToggle: (key: string) => void;
+}
+
+// Only the copy the row starts scrolled to is exposed to keyboard and screen readers;
+// the other copies exist for the infinite-scroll effect.
+const HobbyOption = memo(({ option, isPrimaryCopy, isSelected, isDisabled, onToggle }: HobbyOptionProps) => {
+  const handleClick = () => onToggle(option.key);
+
+  return (
+    <div
+      role="checkbox"
+      aria-checked={isSelected}
+      aria-disabled={isPrimaryCopy ? isDisabled : undefined}
+      aria-hidden={isPrimaryCopy ? undefined : true}
+      tabIndex={isPrimaryCopy && !isDisabled ? 0 : -1}
+      onClick={handleClick}
+      onKeyDown={onActivationKey(handleClick)}
+      className={`multi-select-option${isSelected ? ' multi-select-option--selected' : ''}`}
+    >
+      <span className="multi-select-label">{option.label}</span>
+    </div>
+  );
+});
+
+interface HobbyRowCopyProps {
+  row: Hobby[];
+  isPrimaryCopy: boolean;
+  /** Selected keys of this row, comma-joined, so a copy whose selection did not change skips rendering. */
+  selectedKeys: string;
+  /** Only passed to the primary copy, so reaching the limit re-renders one copy per row, not all 27. */
+  isLocked: boolean;
+  onToggle: (key: string) => void;
+}
+
+// One copy of a row; each row repeats it DUPLICATE_COUNT times for seamless infinite scroll.
+const HobbyRowCopy = memo(({ row, isPrimaryCopy, selectedKeys, isLocked, onToggle }: HobbyRowCopyProps) => {
+  const selected = new Set(selectedKeys.split(','));
+  return row.map((option) => {
+    const isSelected = selected.has(option.key);
+    return (
+      <HobbyOption
+        key={option.key}
+        option={option}
+        isPrimaryCopy={isPrimaryCopy}
+        isSelected={isSelected}
+        isDisabled={isLocked && !isSelected}
+        onToggle={onToggle}
+      />
+    );
+  });
+});
 
 interface MultiSelectStepProps {
   selectedOptions: string[];
@@ -36,6 +94,30 @@ const MultiSelectStep = ({
   const isMaxSelected = selectionCount >= HOBBY_MAX;
   const enough = selectionCount >= HOBBY_MIN;
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Locked: unselected hobbies cannot be picked (limit reached, or submitting).
+  const isLocked = isSubmitting || isMaxSelected;
+
+  const selectedKeysByRow = useMemo(() => {
+    const selected = new Set(selectedOptions);
+    return ROWS.map((row) =>
+      row
+        .filter((option) => selected.has(option.key))
+        .map((option) => option.key)
+        .join(',')
+    );
+  }, [selectedOptions]);
+
+  // One toggle for every option, stable across renders so the memoized rows and options
+  // re-render only when their own selection changes. It reads the latest props from a ref.
+  const latest = useRef({ onToggle, selectedOptions, isSubmitting, isMaxSelected });
+  useEffect(() => {
+    latest.current = { onToggle, selectedOptions, isSubmitting, isMaxSelected };
+  });
+  const toggle = useCallback((key: string) => {
+    const { onToggle, selectedOptions, isSubmitting, isMaxSelected } = latest.current;
+    if (isSubmitting || (isMaxSelected && !selectedOptions.includes(key))) return;
+    onToggle(key);
+  }, []);
 
   // Initialize scroll position to the middle
   useEffect(() => {
@@ -90,45 +172,6 @@ const MultiSelectStep = ({
     };
   }, []);
 
-  // Only the copy the row starts scrolled to is exposed to keyboard and screen readers;
-  // the other copies exist for the infinite-scroll effect.
-  const renderOption = (option: Hobby, copyIndex: number) => {
-    const isPrimaryCopy = copyIndex === START_COPY_INDEX;
-    const isSelected = selectedOptions.includes(option.key);
-    const isDisabled = isSubmitting || (!isSelected && isMaxSelected);
-
-    const handleClick = () => {
-      if (!isDisabled) {
-        onToggle(option.key);
-      }
-    };
-
-    return (
-      <div
-        key={`copy${copyIndex}-${option.key}`}
-        role="checkbox"
-        aria-checked={isSelected}
-        aria-disabled={isDisabled}
-        aria-hidden={isPrimaryCopy ? undefined : true}
-        tabIndex={isPrimaryCopy && !isDisabled ? 0 : -1}
-        onClick={handleClick}
-        onKeyDown={onActivationKey(handleClick)}
-        className={`multi-select-option ${isSelected ? 'multi-select-option--selected' : ''} ${isDisabled && !isSelected ? 'multi-select-option--disabled' : ''}`}
-      >
-        <span className="multi-select-label">{option.label}</span>
-      </div>
-    );
-  };
-
-  // Render a single row with 27x duplicated content for seamless infinite scroll
-  const renderRow = (row: Hobby[], rowIndex: number) => (
-    <div key={`row-${rowIndex}`} className="multi-select-row">
-      {Array.from({ length: DUPLICATE_COUNT }, (_, copyIndex) =>
-        row.map((option) => renderOption(option, copyIndex))
-      )}
-    </div>
-  );
-
   return (
     <div className="multi-select-step">
       {error && <p className="register-error">{error}</p>}
@@ -149,8 +192,26 @@ const MultiSelectStep = ({
         </p>
 
         <div ref={scrollRef} className="multi-select-scroll-wrapper" onScroll={handleScroll}>
-          <div className="multi-select-scroll-content">
-            {ROWS.map((row, rowIndex) => renderRow(row, rowIndex))}
+          <div
+            className={`multi-select-scroll-content${isLocked ? ' multi-select-scroll-content--locked' : ''}`}
+          >
+            {ROWS.map((row, rowIndex) => (
+              <div key={`row-${rowIndex}`} className="multi-select-row">
+                {Array.from({ length: DUPLICATE_COUNT }, (_, copyIndex) => {
+                  const isPrimaryCopy = copyIndex === START_COPY_INDEX;
+                  return (
+                    <HobbyRowCopy
+                      key={copyIndex}
+                      row={row}
+                      isPrimaryCopy={isPrimaryCopy}
+                      selectedKeys={selectedKeysByRow[rowIndex]}
+                      isLocked={isPrimaryCopy && isLocked}
+                      onToggle={toggle}
+                    />
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
       </div>
