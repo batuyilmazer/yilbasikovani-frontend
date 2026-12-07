@@ -351,6 +351,9 @@ export interface Statistics {
    * years with no one are left out. Share of `totalParticipants`. Missing on older backends.
    */
   entryYears?: { year: number; count: number; percentage: number }[];
-  /** Addresses without an entry year (staff, faculty) or with a year in the future. */
+  /**
+   * Addresses the entry year cannot be read from (staff, faculty, other formats) or with a year
+   * in the future. Shown as "Veri yok": the backend calls it nonStudent, but it only means no year.
+   */
   nonStudent?: { count: number; percentage: number };
 }

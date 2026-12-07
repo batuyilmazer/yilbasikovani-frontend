@@ -61,7 +61,8 @@ export function StatisticsSection() {
               {stats.entryYears.map((entry) => (
                 <Bar key={entry.year} label={String(entry.year)} {...entry} />
               ))}
-              {stats.nonStudent && <Bar label="Öğrenci değil" {...stats.nonStudent} />}
+              {/* Backend `nonStudent`: no entry year can be read from the address, so no data. */}
+              {stats.nonStudent && <Bar label="Veri yok" {...stats.nonStudent} />}
             </>
           )}
           <h3 className="admin-subtitle">İlgi alanları</h3>

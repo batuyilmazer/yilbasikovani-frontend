@@ -22,7 +22,7 @@ const base: Statistics = {
 describe('StatisticsSection', () => {
   beforeEach(() => vi.mocked(adminFetch).mockReset());
 
-  it('shows entry years newest first, then the non-students', async () => {
+  it('shows entry years newest first, then the addresses without a year', async () => {
     vi.mocked(adminFetch).mockResolvedValue({
       statistics: {
         ...base,
@@ -36,8 +36,8 @@ describe('StatisticsSection', () => {
     render(<StatisticsSection />);
 
     expect(await screen.findByRole('heading', { name: 'Giriş yılı' })).toBeInTheDocument();
-    const labels = screen.getAllByText(/^(2026|2023|Öğrenci değil)$/).map((el) => el.textContent);
-    expect(labels).toEqual(['2026', '2023', 'Öğrenci değil']);
+    const labels = screen.getAllByText(/^(2026|2023|Veri yok)$/).map((el) => el.textContent);
+    expect(labels).toEqual(['2026', '2023', 'Veri yok']);
     expect(screen.getByText('6 · 60.0%')).toBeInTheDocument();
   });
 
