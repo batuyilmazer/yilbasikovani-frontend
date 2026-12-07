@@ -23,8 +23,8 @@ function Bar({ label, count, percentage }: { label: string; count: number; perce
 }
 
 /**
- * `GET /admin/statistics`: verified participants by gender, hobbies and answers to questions 2–11
- * (with user filters). 2025 rows (no hobbies) are not counted.
+ * `GET /admin/statistics`: verified participants by gender, entry year, hobbies and answers to
+ * questions 2–11 (with user filters). 2025 rows (no hobbies) are not counted.
  */
 export function StatisticsSection() {
   const [department, setDepartment] = useState<Department | ''>('');
@@ -55,6 +55,15 @@ export function StatisticsSection() {
           <Bar label={GENDER_LABELS.MALE} {...stats.male} />
           <Bar label={GENDER_LABELS.FEMALE} {...stats.female} />
           <Bar label={GENDER_LABELS.OTHER} {...stats.other} />
+          {!!stats.entryYears?.length && (
+            <>
+              <h3 className="admin-subtitle">Giriş yılı</h3>
+              {stats.entryYears.map((entry) => (
+                <Bar key={entry.year} label={String(entry.year)} {...entry} />
+              ))}
+              {stats.nonStudent && <Bar label="Öğrenci değil" {...stats.nonStudent} />}
+            </>
+          )}
           <h3 className="admin-subtitle">İlgi alanları</h3>
           {stats.interestAreas.map((area) => (
             <Bar

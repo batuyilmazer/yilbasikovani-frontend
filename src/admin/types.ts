@@ -271,4 +271,11 @@ export interface Statistics {
     questionOrder: string;
     answers: { answer: string; count: number; percentage: number }[];
   }[];
+  /**
+   * Verified participants by entry year from the email (`erdogar23@` → 2023), newest first;
+   * years with no one are left out. Share of `totalParticipants`. Missing on older backends.
+   */
+  entryYears?: { year: number; count: number; percentage: number }[];
+  /** Addresses without an entry year (staff, faculty) or with a year in the future. */
+  nonStudent?: { count: number; percentage: number };
 }

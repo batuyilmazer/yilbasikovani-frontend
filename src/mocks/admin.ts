@@ -97,6 +97,23 @@ const DEPARTMENTS = Object.keys(DEPARTMENT_LABELS) as Department[];
 const GENDERS: Gender[] = ['FEMALE', 'MALE', 'OTHER'];
 const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
 
+const slug = (text: string) => text.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ASCII[c] ?? c);
+const ENTRY_YEARS = [26, 25, 24, 23, 22, 21, 20, 25, 24, 23];
+/** ITU-style student addresses (`yilmazay23`), and every tenth a staff address (no entry year). */
+const emailOf = (firstName: string, lastName: string, i: number) =>
+  i % 10 === 9
+    ? `${slug(firstName)}.${slug(lastName)}@itu.edu.tr`
+    : `${slug(lastName)}${slug(firstName).slice(0, 2)}${ENTRY_YEARS[i % ENTRY_YEARS.length]}@itu.edu.tr`;
+/**
+ * Entry year from the address, like the backend: a local part that starts with a letter and ends
+ * in two digits is 2000 + digits; anything else, or a year in the future, is not a student.
+ */
+const entryYearOf = (email: string) => {
+  const digits = /^[a-z].*?(\d{2})$/i.exec(email.split('@')[0])?.[1];
+  const year = digits ? 2000 + Number(digits) : null;
+  return year && year <= new Date().getFullYear() ? year : null;
+};
+
 interface MockUser {
   id: string;
   email: string;
@@ -142,11 +159,7 @@ const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
   const id = i === 0 ? db.user.id : i === 1 ? db.partnerId : `user-${i + 1}`;
   return {
     id,
-    email:
-      i === 0
-        ? db.user.email
-        : `${firstName}.${lastName}${i}`.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ASCII[c] ?? c) +
-          '@itu.edu.tr',
+    email: i === 0 ? db.user.email : emailOf(firstName, lastName, i),
     emailVerified: i % 9 !== 5,
     isSuspended: i === 13,
     failedLoginCount: i === 17 ? 5 : 0,
@@ -1172,6 +1185,10 @@ export const adminHandlers = [
               ...share(n),
             })),
           })),
+          entryYears: tally(pool.flatMap((u) => entryYearOf(u.email) ?? []).map(String))
+            .map(([year, n]) => ({ year: Number(year), ...share(n) }))
+            .sort((a, b) => b.year - a.year),
+          nonStudent: share(pool.filter((u) => entryYearOf(u.email) === null).length),
         },
       });
     })
