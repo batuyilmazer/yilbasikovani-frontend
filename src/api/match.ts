@@ -3,7 +3,10 @@ import type { MatchInfoResponse, MatchedParticipant } from './types';
 
 export interface MatchInfo {
   matchedParticipant: MatchedParticipant;
-  /** Compatibility score 0–1. The 2026 matching plan (backend #13) drops it from GET /match. */
+  /**
+   * Compatibility score 0–1. Backend #13 dropped it from GET /match; asked back in
+   * arcaerdogar/itu-secretsanta-backend#30. The score box shows once it is sent again.
+   */
   blend?: number;
 }
 

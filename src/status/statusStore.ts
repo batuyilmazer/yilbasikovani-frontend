@@ -72,8 +72,7 @@ const sameStatus = (a: AppStatus | null, b: AppStatus): boolean =>
   a.registrationDeadline === b.registrationDeadline &&
   a.matchingDate === b.matchingDate &&
   a.revealDate === b.revealDate &&
-  (a.eventEndDate ?? null) === (b.eventEndDate ?? null) &&
-  a.verifiedUserCount === b.verifiedUserCount;
+  (a.eventEndDate ?? null) === (b.eventEndDate ?? null);
 
 export function createStatusStore(options: StatusStoreOptions = {}): StatusStore {
   const {
