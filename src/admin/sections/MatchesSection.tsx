@@ -38,9 +38,13 @@ function Messages({ match }: { match: AdminMatch }) {
   );
 }
 
-/** The match record without its message count: observers see nothing about the pair's messages. */
-const withoutMessages = ({ _count, ...match }: AdminMatch) => ({
+/**
+ * The match record as an observer sees it: without its message count (nothing about the pair's
+ * messages) and without the preset flag (the match locks are the main admin's).
+ */
+const forObserver = ({ _count, ...match }: AdminMatch) => ({
   ...match,
+  preset: undefined,
   ...(_count && { _count: { reports: _count.reports } }),
 });
 
@@ -63,10 +67,7 @@ function MatchDetail({ id }: { id: string }) {
         <dt>Uyum puanı</dt>
         <dd>{formatScore(match.score)}</dd>
       </dl>
-      <JsonView
-        value={canWrite ? match : withoutMessages(match)}
-        label="Eşleşme kaydı (cevaplar, raporlar)"
-      />
+      <JsonView value={canWrite ? match : forObserver(match)} label="Eşleşme kaydı (cevaplar, raporlar)" />
       {canWrite && <Messages match={match} />}
     </div>
   );

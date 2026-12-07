@@ -29,6 +29,14 @@ const soloText = (solo: SoloParticipant | null) =>
 const skippedText = (skipped: string[] | undefined) =>
   skipped?.length ? `${skipped.length} önceden belirlenen kayıt atlandı: taraflardan biri uygun değil.` : '';
 
+/** A stored preview without the preset pairs (K-026): observers do not see the match locks. */
+const withoutPresets = (preview: StoredPreview): StoredPreview => ({
+  ...preview,
+  presetPairCount: undefined,
+  skippedPresetIds: undefined,
+  pairs: preview.pairs?.map((pair) => ({ ...pair, preset: undefined })),
+});
+
 const sideName = (side: PreviewPair['participantA']) =>
   side.firstName || side.lastName ? `${side.firstName ?? ''} ${side.lastName ?? ''}`.trim() : side.userId;
 
@@ -104,9 +112,10 @@ function PreviewPairs({ pairs }: { pairs: PreviewPair[] }) {
 
 /**
  * `GET /matching/preview/latest` on open (no recomputing), `GET /matching/preview` on request.
- * Observers may run it too: it is a GET and writes no matches.
+ * Observers may run it too: it is a GET and writes no matches. They see it without the presets.
  */
 function Preview() {
+  const canWrite = useCanWrite();
   const latest = useLoad(() =>
     adminFetch<{ preview: StoredPreview }>('/matching/preview/latest').catch((error: unknown) => {
       if (hasErrorCode(error, 'PREVIEW_NOT_FOUND')) return { preview: null };
@@ -114,7 +123,8 @@ function Preview() {
     })
   );
   const run = useAction();
-  const stored = latest.data?.preview;
+  const loaded = latest.data?.preview;
+  const stored = loaded && !canWrite ? withoutPresets(loaded) : loaded;
 
   const runPreview = async () => {
     const result = await run.run(() => adminFetch<{ preview: MatchingPreview }>('/matching/preview'));
@@ -369,7 +379,10 @@ export function MatchingSection() {
   return (
     <>
       {role === 'observer' && <ObserverOptOut />}
-      <MatchingPresets />
+      {/* The match locks (pairs set before matching) are the main admin's alone. */}
+      <WriteOnly>
+        <MatchingPresets />
+      </WriteOnly>
       <Preview key={previewKey} />
 
       <WriteOnly>
