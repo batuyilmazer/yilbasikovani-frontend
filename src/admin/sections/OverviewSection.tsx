@@ -2,6 +2,7 @@ import { adminFetch } from '../adminApi';
 import { useLoad } from '../hooks';
 import { Feedback, JsonView, Section } from '../ui';
 import { PHASE_NAMES } from '../labels';
+import { useCanWrite } from '../role';
 import type { Overview } from '../types';
 
 function Stat({ label, value }: { label: string; value: number | string }) {
@@ -13,8 +14,9 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-/** `GET /admin/overview`: the numbers on one screen. */
+/** `GET /admin/overview`: the numbers on one screen. Observers do not see the message count. */
 export function OverviewSection() {
+  const canWrite = useCanWrite();
   const { data, loading, error, reload } = useLoad(() => adminFetch<{ overview: Overview }>('/overview'));
   const overview = data?.overview;
   return (
@@ -44,7 +46,7 @@ export function OverviewSection() {
             <Stat label="Eşleşme" value={overview.matches.total} />
             <Stat label="Eşleşmemiş uygun" value={overview.matches.unmatchedEligible} />
             <Stat label="Açık rapor" value={overview.reports.open} />
-            <Stat label="Mesaj" value={overview.messages.total} />
+            {canWrite && <Stat label="Mesaj" value={overview.messages.total} />}
           </div>
           {overview.mailQueue && (
             <>
@@ -56,7 +58,7 @@ export function OverviewSection() {
               </div>
             </>
           )}
-          <JsonView value={overview} />
+          <JsonView value={canWrite ? overview : { ...overview, messages: undefined }} />
         </>
       )}
     </Section>

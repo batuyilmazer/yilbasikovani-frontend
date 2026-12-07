@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useLoad, usePaged } from '../hooks';
 import { formatScore } from '../matchingFormat';
+import { useCanWrite } from '../role';
 import { JsonView, ListState, Pager, ScoreBadge, Section, TextField } from '../ui';
 import type { AdminMatch, AdminMessage, Paged, ScoredMatch } from '../types';
 
@@ -37,7 +38,14 @@ function Messages({ match }: { match: AdminMatch }) {
   );
 }
 
+/** The match record without its message count: observers see nothing about the pair's messages. */
+const withoutMessages = ({ _count, ...match }: AdminMatch) => ({
+  ...match,
+  ...(_count && { _count: { reports: _count.reports } }),
+});
+
 function MatchDetail({ id }: { id: string }) {
+  const canWrite = useCanWrite();
   const { data, loading, error } = useLoad(
     () => adminFetch<{ match: AdminMatch }>(`/matches/${segment(id)}`),
     id
@@ -55,14 +63,21 @@ function MatchDetail({ id }: { id: string }) {
         <dt>Uyum puanı</dt>
         <dd>{formatScore(match.score)}</dd>
       </dl>
-      <JsonView value={match} label="Eşleşme kaydı (cevaplar, raporlar)" />
-      <Messages match={match} />
+      <JsonView
+        value={canWrite ? match : withoutMessages(match)}
+        label="Eşleşme kaydı (cevaplar, raporlar)"
+      />
+      {canWrite && <Messages match={match} />}
     </div>
   );
 }
 
-/** `GET /matches` (filter by participant), `GET /matches-with-score`, `GET /matches/:id` and its messages. */
+/**
+ * `GET /matches` (filter by participant), `GET /matches-with-score`, `GET /matches/:id` and its
+ * messages. Observers get neither the messages nor their count.
+ */
 export function MatchesSection() {
+  const canWrite = useCanWrite();
   const [byScore, setByScore] = useState(false);
   const [lowOnly, setLowOnly] = useState(false);
   const [participant, setParticipant] = useState('');
@@ -121,7 +136,7 @@ export function MatchesSection() {
                 <tr>
                   <th>A</th>
                   <th>B</th>
-                  <th>{byScore ? 'Uyum puanı' : 'Mesaj / rapor'}</th>
+                  <th>{byScore ? 'Uyum puanı' : canWrite ? 'Mesaj / rapor' : 'Rapor'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -151,8 +166,10 @@ export function MatchesSection() {
                           {formatScore(match.score)}{' '}
                           <ScoreBadge lowScore={match.lowScore} preset={match.preset} />
                         </>
-                      ) : (
+                      ) : canWrite ? (
                         `${match._count?.messages ?? 0} / ${match._count?.reports ?? 0}`
+                      ) : (
+                        (match._count?.reports ?? 0)
                       )}
                     </td>
                   </tr>

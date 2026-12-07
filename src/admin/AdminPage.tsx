@@ -42,6 +42,14 @@ const SECTIONS = [
   ['audit-log', 'İşlem kaydı'],
 ] as const;
 type SectionKey = (typeof SECTIONS)[number][0];
+/** Tabs an observer does not get at all: they are not listed and their address leads to the overview. */
+const OBSERVER_HIDDEN: ReadonlySet<SectionKey> = new Set([
+  'features',
+  'questions',
+  'announcements',
+  'emails',
+  'audit-log',
+]);
 const isSection = (value: string | undefined): value is SectionKey => SECTIONS.some(([key]) => key === value);
 
 function Panel() {
@@ -52,7 +60,9 @@ function Panel() {
   // `/admin/me` says it; until it answers (or on an older backend) the sign-in path does.
   const role: AdminRole = me.data?.admin.role ?? getAdminMode();
 
-  if (!isSection(section)) return <Navigate to={`${ADMIN_PATH}/overview`} replace />;
+  const visible = SECTIONS.filter(([key]) => role === 'admin' || !OBSERVER_HIDDEN.has(key));
+  if (!isSection(section) || !visible.some(([key]) => key === section))
+    return <Navigate to={`${ADMIN_PATH}/overview`} replace />;
 
   // From a report to the reported (or reporting) user's details.
   const openUser = (userId: string) => {
@@ -80,7 +90,7 @@ function Panel() {
     <AdminRoleContext value={role}>
       <div className="admin-layout">
         <nav className="admin-nav" aria-label="Admin bölümleri">
-          {SECTIONS.map(([key, title]) => (
+          {visible.map(([key, title]) => (
             <NavLink
               key={key}
               to={`${ADMIN_PATH}/${key}`}
