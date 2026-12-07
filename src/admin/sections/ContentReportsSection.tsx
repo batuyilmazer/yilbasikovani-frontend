@@ -3,6 +3,7 @@ import { adminFetch } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, usePaged } from '../hooks';
 import { CONTENT_TARGET_NAMES, REPORT_REASON_NAMES, REPORT_STATUS_NAMES } from '../labels';
 import { ReportReview } from '../ReportReview';
+import { useCanWrite } from '../role';
 import { Badge, EnumSelect, JsonView, ListState, Pager, Section, TextField } from '../ui';
 import type { ContentReport, Paged, ReportStatus } from '../types';
 
@@ -13,6 +14,7 @@ type Target = keyof typeof CONTENT_TARGET_NAMES;
  * Acting on a report (resetting a nickname, suspending) is done from the user's page.
  */
 export function ContentReportsSection({ onOpenUser }: { onOpenUser: (userId: string) => void }) {
+  const canWrite = useCanWrite();
   const [status, setStatus] = useState<ReportStatus | ''>('OPEN');
   const [targetType, setTargetType] = useState<Target | ''>('');
   const [targetUserId, setTargetUserId] = useState('');
@@ -54,7 +56,8 @@ export function ContentReportsSection({ onOpenUser }: { onOpenUser: (userId: str
               </div>
               <p className="admin-muted">
                 Hedef: <span className="admin-mono">{report.targetId}</span>
-                {report.targetUserId && (
+                {/* Observers do not get user details, so the links to them are the main admin's. */}
+                {canWrite && report.targetUserId && (
                   <>
                     {' · '}
                     <button
@@ -66,14 +69,18 @@ export function ContentReportsSection({ onOpenUser }: { onOpenUser: (userId: str
                     </button>
                   </>
                 )}
-                {' · '}
-                <button
-                  type="button"
-                  className="admin-link"
-                  onClick={() => onOpenUser(report.reporterUserId)}
-                >
-                  bildireni aç
-                </button>
+                {canWrite && (
+                  <>
+                    {' · '}
+                    <button
+                      type="button"
+                      className="admin-link"
+                      onClick={() => onOpenUser(report.reporterUserId)}
+                    >
+                      bildireni aç
+                    </button>
+                  </>
+                )}
               </p>
               <p className="admin-pre">{report.description || '(açıklama yok)'}</p>
               {report.context !== null && report.context !== undefined && (

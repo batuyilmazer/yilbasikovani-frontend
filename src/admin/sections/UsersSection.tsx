@@ -393,9 +393,13 @@ function ObserverRow({
   return (
     <tr>
       <td>
-        <button type="button" className="admin-link" onClick={onOpen}>
-          {observer.email}
-        </button>
+        {canWrite ? (
+          <button type="button" className="admin-link" onClick={onOpen}>
+            {observer.email}
+          </button>
+        ) : (
+          observer.email
+        )}
       </td>
       <td>{observerName(observer)}</td>
       <td>
@@ -488,12 +492,17 @@ function ObserversList({
   );
 }
 
-/** `GET /admin/users` with filters, the actions on one user, and the observers. */
+/**
+ * `GET /admin/users` with filters, the actions on one user, and the observers. Observers see the
+ * list only: a user's details (and the raw record) do not open for them.
+ */
 export function UsersSection({ focusUserId }: { focusUserId?: string | null }) {
+  const canWrite = useCanWrite();
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [filters, setFilters] = useState<Filters>(EMPTY);
   // Opened from a report: that user's details show next to the list.
-  const [selected, setSelected] = useState<string | null>(focusUserId ?? null);
+  const [picked, setSelected] = useState<string | null>(focusUserId ?? null);
+  const selected = canWrite ? picked : null;
   const list = usePaged(
     (page) => adminFetch<Paged<AdminUser>>('/users', { query: { ...filters, page, pageSize: PAGE_SIZE } }),
     JSON.stringify(filters)
@@ -574,12 +583,16 @@ export function UsersSection({ focusUserId }: { focusUserId?: string | null }) {
                     <tr
                       key={user.id}
                       className={selected === user.id ? 'is-selected' : ''}
-                      onClick={() => setSelected(user.id)}
+                      onClick={canWrite ? () => setSelected(user.id) : undefined}
                     >
                       <td>
-                        <button type="button" className="admin-link" onClick={() => setSelected(user.id)}>
-                          {user.email}
-                        </button>
+                        {canWrite ? (
+                          <button type="button" className="admin-link" onClick={() => setSelected(user.id)}>
+                            {user.email}
+                          </button>
+                        ) : (
+                          user.email
+                        )}
                       </td>
                       <td>{fullName(user)}</td>
                       <td>
