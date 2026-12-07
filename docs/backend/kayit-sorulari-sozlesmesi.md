@@ -60,7 +60,7 @@ const OPTION_COUNTS = [5, 5, 6, 4, 5, 6, 4, 5, 5, 5]; // soru 2..11
 | 5    | Okul çıkışı arkadaşlarınla dışardasın ne içersin?          | 1. Kahve · 2. Bira · 3. Soda · 4. Çay                                                               |
 | 6    | Okuldasın ve açsın.                                        | 1. Med Makarna · 2. Küçük Ev Izgara Köfte · 3. Big Slice Pizza · 4. Bestra Salata · 5. Yemekhane    |
 | 7    | Hangi manifest kızısın?                                    | 1. Zoktay · 2. Hilal · 3. Sueda · 4. Mina · 5. Esin · 6. Lidya                                      |
-| 8    | Hangi hamam böceği viral videosusun?                       | 1. Deli gömlekli · 2. Polis çevirmesi · 3. Sosyetik · 4. Kebapçıda                                 |
+| 8    | Hangi hamam böceği viral videosusun?                       | 1. Deli gömlekli · 2. Polis çevirmesi · 3. Sosyetik · 4. Kebapçıda                                  |
 | 9    | İstanbul'a misafirin geldi. Hangisine götürürsün           | 1. Fakülte Teras · 2. Moda Sahil · 3. İTÜ Ayazağa · 4. Noh Merdivenler · 5. Karaköy Faruk Güllüoğlu |
 | 10   | Ayazağada iki saat boşluğun var. Nerede takılırsın?        | 1. MED · 2. Kovan · 3. Bestra · 4. Fanfan · 5. Gölet                                                |
 | 11   | Med'deki Eslab kapanıyor. Yerine hangisi açılsın?          | 1. McDonald's · 2. Kahve Dünyası · 3. Bol Soslu Hatay Dürümcü · 4. Ocakbaşı · 5. Sushico            |
