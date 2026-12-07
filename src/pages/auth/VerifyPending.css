@@ -31,6 +31,8 @@
 }
 
 .verify-pending-notifications {
+  display: flex;
+  justify-content: center;
   width: 100%;
   max-width: 480px;
   margin-top: 1.5rem;

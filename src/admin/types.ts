@@ -92,9 +92,26 @@ export interface ScoredMatch {
   participantB: MatchSide;
   /** 10 × shared hobbies + 6 × tag cosine + 3 × same answers: points, not a percentage. */
   score: number | null;
-  /** Score below the backend's LOW_SCORE: a candidate for a manual fix. */
+  /** Score below the backend's LOW_SCORE: a candidate for a manual fix (unless `preset`). */
   lowScore: boolean;
+  /** Paired by the admin before matching (K-026): a low score here is expected, not a fix. */
+  preset?: boolean;
   matchingRunId: string | null;
+  createdAt: string;
+}
+
+/** `GET /admin/observers`: read-only admins. Names are null for users without a participant. */
+export interface AdminObserver {
+  userId: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  /** True when the observer chose to stay out of matching. */
+  matchingOptOut: boolean;
+  /** Verified and not suspended: the observer can open the panel. */
+  active: boolean;
+  /** The admin email that granted it. */
+  grantedBy: string;
   createdAt: string;
 }
 
@@ -144,8 +161,13 @@ export interface SoloParticipant {
   email: string;
 }
 
-/** `GET /admin/matching/preview` (backend #13), computed with a fixed seed. */
+/**
+ * `GET /admin/matching/preview` (backend #13): runs the algorithm on the current pool. Since K-025
+ * every run is stored (`previewId`, `createdAt`); one runs at a time (409 PREVIEW_RUNNING).
+ */
 export interface MatchingPreview {
+  previewId?: string;
+  createdAt?: string;
   eligibleCount: number;
   pairCount: number;
   solo: SoloParticipant | null;
@@ -155,6 +177,37 @@ export interface MatchingPreview {
   score: { average: number; min: number; max: number } | null;
   zeroCommonHobbyPairs: number;
   lowScorePairs: number;
+  /** Pairs taken from the preset list (K-026); missing on older stored previews. */
+  presetPairCount?: number;
+  /** Presets left out because one side was not eligible; the other side was matched normally. */
+  skippedPresetIds?: string[];
+}
+
+interface PreviewSide {
+  userId: string;
+  firstName: string | null;
+  lastName: string | null;
+}
+
+/** One pair of a stored preview. */
+export interface PreviewPair {
+  participantA: PreviewSide;
+  participantB: PreviewSide;
+  score: number;
+  /** Shared hobby keys. */
+  commonHobbies: string[];
+  lowScore: boolean;
+  /** A preset pair (K-026). */
+  preset?: boolean;
+}
+
+/** `GET /admin/matching/preview/latest`: the last stored preview, pairs by score (highest first). */
+export interface StoredPreview extends MatchingPreview {
+  previewId: string;
+  createdAt: string;
+  /** Admin (or observer) email that ran it. */
+  createdBy: string;
+  pairs: PreviewPair[];
 }
 
 /** `POST /admin/matching/run`. */
@@ -164,6 +217,28 @@ export interface MatchingRunResult {
   notified: number;
   matchingRunId: string;
   seed: number;
+  presetPairCount?: number;
+  skippedPresetIds?: string[];
+}
+
+/** One side of a preset pair. */
+export interface PresetSide {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  department: Department;
+  email: string;
+  /** False: cannot be matched now (unverified, suspended or an opted-out observer); skipped at matching. */
+  eligible: boolean;
+}
+
+/** `GET /admin/matching/presets`: pairs the admin set before matching (K-026). */
+export interface MatchingPreset {
+  id: string;
+  participantA: PresetSide;
+  participantB: PresetSide;
+  createdBy: string;
+  createdAt: string;
 }
 
 /** `POST /admin/matching/reset`. */
@@ -271,4 +346,14 @@ export interface Statistics {
     questionOrder: string;
     answers: { answer: string; count: number; percentage: number }[];
   }[];
+  /**
+   * Verified participants by entry year from the email (`erdogar23@` → 2023), newest first;
+   * years with no one are left out. Share of `totalParticipants`. Missing on older backends.
+   */
+  entryYears?: { year: number; count: number; percentage: number }[];
+  /**
+   * Addresses the entry year cannot be read from (staff, faculty, other formats) or with a year
+   * in the future. Shown as "Veri yok": the backend calls it nonStudent, but it only means no year.
+   */
+  nonStudent?: { count: number; percentage: number };
 }

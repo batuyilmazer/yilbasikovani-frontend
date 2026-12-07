@@ -1,17 +1,24 @@
 import { useSyncExternalStore } from 'react';
 import { API_BASE_URL } from '../api/config';
-import { jsonRequestHeaders, readJsonBody, toApiException } from '../api/apiFetch';
+import { ApiException, apiFetch, jsonRequestHeaders, readJsonBody, toApiException } from '../api/apiFetch';
 import { createListeners } from '../utils/listeners';
 
 /**
- * Client for the backend's `/admin/*` API. The admin API has its own sign-in
- * (`POST /admin/login`, one account from the server's env) and its own token, separate from
- * the user session, so it does not go through apiFetch (no user token, no refresh).
- * The token lives in sessionStorage: closing the tab signs the admin out.
+ * Client for the backend's `/admin/*` API. The admin API has its own token, separate from the
+ * user session, so it does not go through apiFetch (no user token, no refresh). Two ways in:
+ *  - the main admin signs in with the server's env account (`POST /admin/login`);
+ *  - an observer (read-only admin, `user.adminRole === 'observer'`) trades their user session
+ *    for a token (`POST /admin/observer/session`). It lives as long as an access token, so it
+ *    is renewed the same way when the admin API turns it down.
+ * The token and how it was obtained live in sessionStorage: closing the tab signs out.
  */
 const TOKEN_KEY = 'admin:token';
+const MODE_KEY = 'admin:mode';
 const changes = createListeners();
 const notify = changes.notify;
+
+/** How the admin token was obtained: the env account or an observer's user session. */
+export type AdminMode = 'admin' | 'observer';
 
 function readToken(): string | null {
   try {
@@ -21,9 +28,20 @@ function readToken(): string | null {
   }
 }
 
-export function setAdminToken(token: string): void {
+/** `observer` when the token came from an observer session; `admin` otherwise. */
+export function getAdminMode(): AdminMode {
+  try {
+    return sessionStorage.getItem(MODE_KEY) === 'observer' ? 'observer' : 'admin';
+  } catch {
+    return 'admin';
+  }
+}
+
+export function setAdminToken(token: string, mode: AdminMode = 'admin'): void {
   try {
     sessionStorage.setItem(TOKEN_KEY, token);
+    if (mode === 'observer') sessionStorage.setItem(MODE_KEY, mode);
+    else sessionStorage.removeItem(MODE_KEY);
   } catch {
     // Storage blocked: the admin signs in again on the next visit.
   }
@@ -33,6 +51,7 @@ export function setAdminToken(token: string): void {
 export function clearAdminToken(): void {
   try {
     sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(MODE_KEY);
   } catch {
     // Nothing stored.
   }
@@ -62,30 +81,74 @@ export function toQueryString(query: Query = {}): string {
 }
 
 interface AdminFetchOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   query?: Query;
 }
 
-/** Calls `/admin{path}`. A 401/403 means the admin token is gone or expired: it is dropped. */
-export async function adminFetch<T>(
-  path: string,
-  { method = 'GET', body, query }: AdminFetchOptions = {}
-): Promise<T> {
-  const token = readToken();
+/** An observer's write that the backend refuses: the session is fine, only the action is not. */
+export const READ_ONLY_CODE = 'ADMIN_READ_ONLY';
+
+let renewing: Promise<string> | null = null;
+
+/**
+ * `POST /admin/observer/session` with the user's access token (apiFetch refreshes it if needed).
+ * Parallel callers share one request.
+ */
+export function startObserverSession(): Promise<string> {
+  renewing ??= apiFetch<{ access: string }>('/admin/observer/session', { method: 'POST' })
+    .then(({ access }) => {
+      setAdminToken(access, 'observer');
+      return access;
+    })
+    .finally(() => {
+      renewing = null;
+    });
+  return renewing;
+}
+
+function send(path: string, method: string, body: unknown, query: Query | undefined, token: string | null) {
   const headers = jsonRequestHeaders(method);
   if (token) headers.set('Authorization', `Bearer ${token}`);
-
-  const response = await fetch(`${API_BASE_URL}/admin${path}${toQueryString(query)}`, {
+  return fetch(`${API_BASE_URL}/admin${path}${toQueryString(query)}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
 
-  if (!response.ok) {
-    if ((response.status === 401 || response.status === 403) && path !== '/login') clearAdminToken();
-    throw await toApiException(response);
+/**
+ * Calls `/admin{path}`. A 401/403 means the admin token is gone or expired: an observer's is
+ * renewed once from the user session and the call retried (if the server refuses the renewal,
+ * the token is dropped; if the retry is refused, only that call fails); the main admin's is
+ * dropped (sign in again). `ADMIN_READ_ONLY` is only a refused action and keeps the token.
+ */
+export async function adminFetch<T>(
+  path: string,
+  { method = 'GET', body, query }: AdminFetchOptions = {}
+): Promise<T> {
+  let response = await send(path, method, body, query, readToken());
+
+  if ((response.status === 401 || response.status === 403) && path !== '/login') {
+    const error = await toApiException(response);
+    if (error.code === READ_ONLY_CODE) throw error;
+    if (getAdminMode() !== 'observer') {
+      clearAdminToken();
+      throw error;
+    }
+    const token = await startObserverSession().catch((renewError: unknown) => {
+      // The server refused a new token (role taken back, user session over): the panel closes.
+      // A network failure keeps the old token, so the next call tries again.
+      if (!(renewError instanceof ApiException)) throw error;
+      clearAdminToken();
+      throw renewError;
+    });
+    // A fresh token that is still refused means this one call is not allowed: report it and keep
+    // the session. Dropping the token here would make the panel reopen and repeat the same call.
+    response = await send(path, method, body, query, token);
   }
+
+  if (!response.ok) throw await toApiException(response);
   return readJsonBody<T>(response);
 }
 

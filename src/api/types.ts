@@ -10,7 +10,6 @@ export interface AppStatus {
   revealDate: string;
   /** End of the gift exchange / event; optional, set by the admin (null or missing: not set). */
   eventEndDate?: string | null;
-  verifiedUserCount?: number;
 }
 
 // Gender enum - mirrors backend
@@ -178,6 +177,8 @@ export interface User {
   nickname?: string | null;
   /** Organizer account: sees the admin panel button. Not sent by the backend yet (see src/admin/access.ts). */
   isAdmin?: boolean;
+  /** `observer`: a read-only admin (club managers), granted from the admin panel. Null otherwise. */
+  adminRole?: 'observer' | null;
 }
 
 export interface Session {
@@ -252,6 +253,7 @@ export interface MatchInfoResponse {
   /**
    * 0–1 compatibility of the 2025 backend. Backend #13 dropped it from GET /match (the new
    * score is admin-only and is points, not a percentage); the score box hides when it is missing.
+   * Asked back as a 0–1 value in arcaerdogar/itu-secretsanta-backend#30.
    */
   blend?: number;
 }

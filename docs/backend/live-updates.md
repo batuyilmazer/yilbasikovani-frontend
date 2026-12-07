@@ -63,7 +63,6 @@ Kaynak: `src/pages/Chat.tsx`.
     "registrationDeadline": "2026-12-10T21:00:00.000Z", // ISO 8601, UTC
     "matchingDate": "2026-12-15T21:00:00.000Z",
     "revealDate": "2026-12-20T21:00:00.000Z",
-    "verifiedUserCount": 1234, // opsiyonel
     "serverTime": "2026-12-15T20:59:58.120Z", // 🟡 ÖNERİ, opsiyonel (aşağıya bkz.)
   },
 }

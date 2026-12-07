@@ -11,6 +11,7 @@ import {
   getPhase,
   hasNoMatch,
   makeAnswer,
+  observers,
   saveUser,
   seedUser,
   session,
@@ -32,7 +33,6 @@ function statusFor(phase: AppState): AppStatus {
     matchingDate: at(1),
     revealDate: at(3),
     eventEndDate: at(4),
-    verifiedUserCount: 1234,
   };
 }
 
@@ -72,7 +72,6 @@ export const handlers = [
   }),
 
   http.get('/status', () => HttpResponse.json({ status: statusFor(getPhase()) })),
-  http.get('/status/statistics', () => HttpResponse.json({ participants: 1234, matches: 617 })),
 
   // --- backend feature flags: push and announcements on, games only after matching ---
   http.get('/features', () => {
@@ -224,7 +223,7 @@ export const handlers = [
     '/me',
     authed(() =>
       HttpResponse.json({
-        user: db.user,
+        user: { ...db.user, adminRole: observers.get(db.user.id) ? 'observer' : null },
         sessions: [
           {
             userAgent: navigator.userAgent,

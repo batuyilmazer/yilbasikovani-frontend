@@ -207,9 +207,9 @@ export const QUESTIONS: { id: number; text: string; options: QuestionOption[] }[
   {
     id: 8,
     text: 'Hangi hamam böceği viral videosusun?',
-    // One file per video in src/assets/hamamBocegi/ (1.gif, 2.mp4, 3.png…; see its README).
-    // An option without a file shows its label.
-    options: mediaOptions(['Video 1', 'Video 2', 'Video 3', 'Video 4', 'Video 5', 'Video 6']),
+    // One picture per option in src/assets/hamamBocegi/ (1.jpg … 4.jpg; see its README).
+    // The label is the tile's accessible name, and its text if the picture fails to load.
+    options: mediaOptions(['Deli gömlekli', 'Polis çevirmesi', 'Sosyetik', 'Kebapçıda']),
   },
   {
     id: 9,

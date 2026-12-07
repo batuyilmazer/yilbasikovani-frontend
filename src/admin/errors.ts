@@ -7,6 +7,12 @@ export const ADMIN_ERRORS: Record<string, string> = {
   FORBIDDEN: 'Admin oturumu geçersiz. Tekrar giriş yap.',
   RATE_LIMITED: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.',
   VALIDATION_ERROR: 'Girilen bilgilerden bazıları geçersiz.',
+  ADMIN_READ_ONLY: 'Gözlemci olarak yalnızca görüntüleyebilirsin; bu işlemi ana admin yapabilir.',
+  NOT_AN_OBSERVER: 'Gözlemci yetkin yok.',
+
+  EMAIL_CONFIRMATION_MISMATCH: 'Yazılan e-posta bu kullanıcının e-postasıyla aynı değil.',
+  ALREADY_OBSERVER: 'Bu kullanıcı zaten gözlemci.',
+  OBSERVER_NOT_FOUND: 'Bu kullanıcı gözlemci değil.',
 
   USER_NOT_FOUND: 'Kullanıcı bulunamadı.',
   ALREADY_SUSPENDED: 'Kullanıcı zaten askıya alınmış.',
@@ -17,11 +23,16 @@ export const ADMIN_ERRORS: Record<string, string> = {
   PARTICIPANT_NOT_FOUND: 'Katılımcı bulunamadı.',
   SAME_PARTICIPANT: 'Bir katılımcı kendisiyle eşleştirilemez.',
   ALREADY_MATCHED: 'Katılımcılardan biri zaten eşleşmiş.',
-  NOT_ELIGIBLE: 'Katılımcı eşleşmeye uygun değil (doğrulanmamış ya da askıda).',
+  NOT_ELIGIBLE:
+    'Katılımcı eşleşmeye uygun değil (doğrulanmamış, askıda ya da eşleştirmeye katılmamayı seçmiş bir gözlemci).',
   MATCHING_NOT_DONE: 'Eşleşme fazına geçmeden önce eşleştirmeyi çalıştır.',
   MATCHING_ALREADY_DONE: 'Eşleştirme zaten çalıştırıldı. Yeniden çalıştırmak için önce eşleşmeleri sıfırla.',
   NOT_ENOUGH_PARTICIPANTS: 'Eşleştirme için yeterli uygun katılımcı yok (en az 2).',
   POOL_CHANGED: 'Eşleştirme sırasında katılımcı havuzu değişti. Tekrar çalıştır.',
+  PREVIEW_RUNNING: 'Şu anda başka bir önizleme çalışıyor. Birkaç saniye sonra tekrar dene.',
+  PREVIEW_NOT_FOUND: 'Henüz önizleme yok.',
+  ALREADY_PRESET: 'Kişilerden biri zaten önceden belirlenen bir eşleşmede.',
+  PRESET_NOT_FOUND: 'Önceden belirlenen eşleşme bulunamadı.',
 
   REPORT_NOT_FOUND: 'Rapor bulunamadı.',
   QUESTION_NOT_FOUND: 'Soru bulunamadı.',
@@ -47,4 +58,6 @@ export const ADMIN_ERRORS: Record<string, string> = {
     'Yalnızca bir sonraki faza geçilebilir. Başka bir faz için "zorla" seçeneğini işaretle.',
 };
 
-export const describeAdminError = (error: unknown): string => describeApiError(error, ADMIN_ERRORS);
+/** `overrides` words a code for one place (e.g. NOT_ELIGIBLE when granting an observer). */
+export const describeAdminError = (error: unknown, overrides?: Record<string, string>): string =>
+  describeApiError(error, overrides ? { ...ADMIN_ERRORS, ...overrides } : ADMIN_ERRORS);

@@ -2,10 +2,12 @@
  * Mock of the backend's admin API (`/admin/*`) for `npm run dev:mock`.
  * Sign in with ADMIN_EMAIL / ADMIN_PASSWORD below. Data is generated and lives in memory;
  * the phase is shared with the user-facing mock (changing it here changes the app).
+ * Observers (read-only admins) are kept in localStorage: grant the test user here, or open the
+ * app with `?mockObserver=1`, then open the panel signed in as the test user.
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
 import { DEPARTMENT_LABELS, type AppState, type Department, type Gender } from '../api/types';
-import { PHASES, db, getPhase, setPhase } from './state';
+import { ACCESS_TOKEN, PHASES, db, getPhase, observers, setPhase } from './state';
 import { allDrawGuesses } from './drawGuess';
 import { announcements, contentReports, type Audience, type MockAnnouncement } from './content';
 import { wordRaceHistory } from './wordRace';
@@ -14,17 +16,33 @@ import { HOBBIES, QUESTIONS } from '../pages/auth/registrationQuestions';
 export const ADMIN_EMAIL = 'admin@itu.edu.tr';
 export const ADMIN_PASSWORD = 'admin123';
 const ADMIN_TOKEN = 'mock-admin-token';
+/** Token of an observer session; the observer is always the signed-in test user. */
+const OBSERVER_TOKEN = 'mock-observer-token';
+/** The one write an observer may make. */
+const OBSERVER_WRITABLE = '/admin/observer/matching-opt-out';
 
 const fail = (status: number, error: string, message = error) =>
   HttpResponse.json({ error, message }, { status });
+
+/** Who made the current admin call: the main admin or the observer (for the audit log). */
+let actor: { email: string; role: 'admin' | 'observer' } = { email: ADMIN_EMAIL, role: 'admin' };
 
 const admin =
   (resolver: HttpResponseResolver): HttpResponseResolver =>
   (info) => {
     const header = info.request.headers.get('Authorization');
     if (!header) return fail(401, 'UNAUTHORIZED', 'No token provided.');
-    if (header !== `Bearer ${ADMIN_TOKEN}`) return fail(403, 'FORBIDDEN', 'Admin access required');
-    return resolver(info);
+    if (header === `Bearer ${ADMIN_TOKEN}`) {
+      actor = { email: ADMIN_EMAIL, role: 'admin' };
+      return resolver(info);
+    }
+    if (header === `Bearer ${OBSERVER_TOKEN}` && observers.get(db.user.id)) {
+      if (info.request.method !== 'GET' && new URL(info.request.url).pathname !== OBSERVER_WRITABLE)
+        return fail(403, 'ADMIN_READ_ONLY', 'Observers can only view.');
+      actor = { email: db.user.email, role: 'observer' };
+      return resolver(info);
+    }
+    return fail(403, 'FORBIDDEN', 'Admin access required');
   };
 
 const HOUR = 60 * 60 * 1000;
@@ -66,7 +84,7 @@ const record = (
 ) =>
   audit.unshift({
     id: `audit-${auditId++}`,
-    adminEmail: ADMIN_EMAIL,
+    adminEmail: actor.email,
     action,
     targetType,
     targetId,
@@ -96,6 +114,24 @@ const LAST = ['Yılmaz', 'Kaya', 'Demir', 'Şahin', 'Çelik', 'Öztürk', 'Aydı
 const DEPARTMENTS = Object.keys(DEPARTMENT_LABELS) as Department[];
 const GENDERS: Gender[] = ['FEMALE', 'MALE', 'OTHER'];
 const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
+
+const slug = (text: string) => text.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ASCII[c] ?? c);
+// Seven years against 10 last and 15 first names: no two of the 42 users share an address.
+const ENTRY_YEARS = [26, 25, 24, 23, 22, 21, 20];
+/** ITU-style student addresses (`yilmazay23`), and two staff addresses (no entry year). */
+const emailOf = (firstName: string, lastName: string, i: number) =>
+  i % 20 === 9
+    ? `${slug(firstName)}.${slug(lastName)}@itu.edu.tr`
+    : `${slug(lastName)}${slug(firstName).slice(0, 2)}${ENTRY_YEARS[i % ENTRY_YEARS.length]}@itu.edu.tr`;
+/**
+ * Entry year from the address, like the backend: a local part that starts with a letter and ends
+ * in two digits is 2000 + digits; anything else, or a year in the future, is not a student.
+ */
+const entryYearOf = (email: string) => {
+  const digits = /^[a-z].*?(\d{2})$/i.exec(email.split('@')[0])?.[1];
+  const year = digits ? 2000 + Number(digits) : null;
+  return year && year <= new Date().getFullYear() ? year : null;
+};
 
 interface MockUser {
   id: string;
@@ -142,11 +178,7 @@ const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
   const id = i === 0 ? db.user.id : i === 1 ? db.partnerId : `user-${i + 1}`;
   return {
     id,
-    email:
-      i === 0
-        ? db.user.email
-        : `${firstName}.${lastName}${i}`.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ASCII[c] ?? c) +
-          '@itu.edu.tr',
+    email: i === 0 ? db.user.email : emailOf(firstName, lastName, i),
     emailVerified: i % 9 !== 5,
     isSuspended: i === 13,
     failedLoginCount: i === 17 ? 5 : 0,
@@ -172,7 +204,9 @@ const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
   };
 });
 const userById = (id: string) => users.find((user) => user.id === id);
-const eligible = (user: MockUser) => !!user.participant && user.emailVerified && !user.isSuspended;
+/** In the matching pool: verified, not suspended, and not an observer who opted out. */
+const eligible = (user: MockUser) =>
+  !!user.participant && user.emailVerified && !user.isSuspended && !observers.get(user.id)?.matchingOptOut;
 const side = (id: string) => {
   const user = userById(id)!;
   return {
@@ -202,6 +236,49 @@ const scoreOf = (aId: string, bId: string) => {
 };
 /** Below this the panel flags a match (backend LOW_SCORE). */
 const LOW_SCORE = 3;
+/** The last `GET /matching/preview`, as `/matching/preview/latest` returns it. */
+let latestPreview: Record<string, unknown> | null = null;
+let previewId = 1;
+let previewRunning = false;
+
+// --- preset pairs (K-026): the admin pairs people before matching ---
+interface MockPreset {
+  id: string;
+  participantAId: string;
+  participantBId: string;
+  createdBy: string;
+  createdAt: string;
+}
+const presets: MockPreset[] = [];
+let presetId = 1;
+const isPresetPair = (aId: string, bId: string) =>
+  presets.some(
+    (p) =>
+      (p.participantAId === aId && p.participantBId === bId) ||
+      (p.participantAId === bId && p.participantBId === aId)
+  );
+
+/** Like the backend's run plan: presets first (skipped if a side is not eligible), then the rest. */
+function matchingPlan() {
+  const pool = users.filter(eligible);
+  const inPool = new Set(pool.map((u) => u.id));
+  const used = new Set<string>();
+  const presetPairs: [MockUser, MockUser][] = [];
+  const skippedPresetIds: string[] = [];
+  for (const preset of presets) {
+    if (inPool.has(preset.participantAId) && inPool.has(preset.participantBId)) {
+      presetPairs.push([userById(preset.participantAId)!, userById(preset.participantBId)!]);
+      used.add(preset.participantAId).add(preset.participantBId);
+    } else skippedPresetIds.push(preset.id);
+  }
+  const rest = pool.filter((u) => !used.has(u.id));
+  const pairs: [MockUser, MockUser][] = Array.from({ length: Math.floor(rest.length / 2) }, (_, i) => [
+    rest[2 * i],
+    rest[2 * i + 1],
+  ]);
+  const solo = rest.length % 2 ? rest[rest.length - 1] : null;
+  return { pool, presetPairs, pairs: [...presetPairs, ...pairs], solo, skippedPresetIds };
+}
 let matchingRun = 1;
 let matchId = 1;
 const matches: MockMatch[] = [];
@@ -400,7 +477,81 @@ export const adminHandlers = [
   }),
   http.get(
     '/admin/me',
-    admin(() => HttpResponse.json({ admin: { email: ADMIN_EMAIL } }))
+    admin(() => HttpResponse.json({ admin: { email: actor.email, role: actor.role } }))
+  ),
+
+  // --- observers (read-only admins) ---
+  http.post('/admin/observer/session', ({ request }) => {
+    if (request.headers.get('Authorization') !== `Bearer ${ACCESS_TOKEN}`)
+      return fail(401, 'UNAUTHORIZED', 'No token provided.');
+    if (!observers.get(db.user.id)) return fail(403, 'NOT_AN_OBSERVER', 'You are not an observer admin.');
+    return HttpResponse.json({ access: OBSERVER_TOKEN });
+  }),
+  http.get(
+    '/admin/observers',
+    admin(() =>
+      HttpResponse.json({
+        observers: Object.entries(observers.all()).map(([userId, observer]) => {
+          const user = userById(userId);
+          return {
+            userId,
+            ...observer,
+            email: user?.email ?? db.user.email,
+            firstName: user?.participant?.firstName ?? null,
+            lastName: user?.participant?.lastName ?? null,
+            active: user ? user.emailVerified && !user.isSuspended : true,
+          };
+        }),
+      })
+    )
+  ),
+  http.post(
+    '/admin/observers',
+    admin(async ({ request }) => {
+      const { userId, confirmEmail } = (await request.json()) as { userId: string; confirmEmail: string };
+      const user = userById(userId);
+      if (!user) return fail(404, 'USER_NOT_FOUND');
+      if (confirmEmail.trim().toLowerCase() !== user.email.toLowerCase())
+        return fail(400, 'EMAIL_CONFIRMATION_MISMATCH');
+      if (!user.emailVerified || user.isSuspended) return fail(409, 'NOT_ELIGIBLE');
+      if (observers.get(userId)) return fail(409, 'ALREADY_OBSERVER');
+      const observer = { matchingOptOut: false, grantedBy: actor.email, createdAt: now() };
+      observers.set(userId, observer);
+      record('observer.grant', 'user', userId, { email: user.email });
+      return HttpResponse.json({ observer: { userId, ...observer } }, { status: 201 });
+    })
+  ),
+  http.delete(
+    '/admin/observers/:id',
+    admin(({ params }) => {
+      const userId = String(params.id);
+      const observer = observers.get(userId);
+      if (!observer) return fail(404, 'OBSERVER_NOT_FOUND');
+      observers.set(userId, null);
+      record('observer.revoke', 'user', userId, { matchingOptOut: observer.matchingOptOut });
+      return HttpResponse.json({ userId, revoked: true });
+    })
+  ),
+  http.get(
+    OBSERVER_WRITABLE,
+    admin(() =>
+      actor.role === 'observer'
+        ? HttpResponse.json({ matchingOptOut: observers.get(db.user.id)?.matchingOptOut ?? false })
+        : fail(403, 'NOT_AN_OBSERVER')
+    )
+  ),
+  http.put(
+    OBSERVER_WRITABLE,
+    admin(async ({ request }) => {
+      if (actor.role !== 'observer') return fail(403, 'NOT_AN_OBSERVER');
+      const { matchingOptOut } = (await request.json()) as { matchingOptOut: boolean };
+      if (getPhase() !== 'REGISTRATION_OPEN' && getPhase() !== 'REGISTRATION_CLOSED')
+        return fail(400, 'PHASE_NOT_OPEN');
+      if (isMatched(db.user.id)) return fail(409, 'ALREADY_MATCHED');
+      observers.set(db.user.id, { ...observers.get(db.user.id)!, matchingOptOut });
+      record('observer.matchingOptOut', 'user', db.user.id, { matchingOptOut });
+      return HttpResponse.json({ matchingOptOut });
+    })
   ),
 
   http.get(
@@ -612,6 +763,7 @@ export const adminHandlers = [
             participantB: side(m.participantBId),
             score: m.score,
             lowScore: m.score !== null && m.score < LOW_SCORE,
+            preset: isPresetPair(m.participantAId, m.participantBId),
             matchingRunId: m.matchingRunId,
             createdAt: m.createdAt,
           }))
@@ -703,36 +855,133 @@ export const adminHandlers = [
 
   // --- matching ---
   http.get(
-    '/admin/matching/preview',
+    '/admin/matching/presets',
     admin(() => {
-      const pool = users.filter(eligible);
-      const pairs = Array.from({ length: Math.floor(pool.length / 2) }, (_, i) => [
-        pool[2 * i],
-        pool[2 * i + 1],
-      ]);
-      const totals = pairs.map(([a, b]) => scoreOf(a.id, b.id));
-      const solo = pool.length % 2 ? pool[pool.length - 1] : null;
-      const round = (n: number) => Math.round(n * 1000) / 1000;
+      const view = (id: string) => {
+        const user = userById(id)!;
+        return {
+          userId: id,
+          firstName: user.participant!.firstName,
+          lastName: user.participant!.lastName,
+          department: user.participant!.department,
+          email: user.email,
+          eligible: eligible(user),
+        };
+      };
       return HttpResponse.json({
-        preview: {
-          eligibleCount: pool.length,
-          pairCount: pairs.length,
-          solo: solo && soloOf(solo),
-          suggestedPair:
-            solo && pairs.length
-              ? { participantAId: pairs[0][0].id, participantBId: pairs[0][1].id, score: 12.5 }
-              : null,
-          score: totals.length
-            ? {
-                average: round(totals.reduce((x, y) => x + y, 0) / totals.length),
-                min: round(Math.min(...totals)),
-                max: round(Math.max(...totals)),
-              }
-            : null,
-          zeroCommonHobbyPairs: totals.filter((t) => t < 10).length,
-          lowScorePairs: totals.filter((t) => t < LOW_SCORE).length,
-        },
+        presets: presets.map(({ participantAId, participantBId, ...preset }) => ({
+          ...preset,
+          participantA: view(participantAId),
+          participantB: view(participantBId),
+        })),
       });
+    })
+  ),
+  http.post(
+    '/admin/matching/presets',
+    admin(async ({ request }) => {
+      const { participantAId, participantBId } = (await request.json()) as {
+        participantAId: string;
+        participantBId: string;
+      };
+      if (participantAId === participantBId) return fail(400, 'SAME_PARTICIPANT');
+      if (getPhase() !== 'REGISTRATION_OPEN' && getPhase() !== 'REGISTRATION_CLOSED')
+        return fail(400, 'PHASE_NOT_OPEN');
+      if (matches.length) return fail(409, 'MATCHING_ALREADY_DONE');
+      const a = userById(participantAId);
+      const b = userById(participantBId);
+      if (!a?.participant || !b?.participant) return fail(404, 'PARTICIPANT_NOT_FOUND');
+      if (!eligible(a) || !eligible(b)) return fail(409, 'NOT_ELIGIBLE');
+      const ids = [participantAId, participantBId];
+      if (presets.some((p) => ids.includes(p.participantAId) || ids.includes(p.participantBId)))
+        return fail(409, 'ALREADY_PRESET');
+      const preset = {
+        id: `preset-${presetId++}`,
+        participantAId,
+        participantBId,
+        createdBy: actor.email,
+        createdAt: now(),
+      };
+      presets.push(preset);
+      record('matching.preset.create', 'matchingPreset', preset.id, { participantAId, participantBId });
+      return HttpResponse.json({ preset }, { status: 201 });
+    })
+  ),
+  http.delete(
+    '/admin/matching/presets/:id',
+    admin(({ params: route }) => {
+      const index = presets.findIndex((p) => p.id === route.id);
+      if (index < 0) return fail(404, 'PRESET_NOT_FOUND');
+      const [preset] = presets.splice(index, 1);
+      record('matching.preset.delete', 'matchingPreset', preset.id, {
+        participantAId: preset.participantAId,
+        participantBId: preset.participantBId,
+      });
+      return HttpResponse.json({ id: preset.id, deleted: true });
+    })
+  ),
+  http.get(
+    '/admin/matching/preview/latest',
+    admin(() =>
+      latestPreview ? HttpResponse.json({ preview: latestPreview }) : fail(404, 'PREVIEW_NOT_FOUND')
+    )
+  ),
+  http.get(
+    '/admin/matching/preview',
+    admin(async () => {
+      // Like the backend: one at a time, and it takes a moment.
+      if (previewRunning) return fail(409, 'PREVIEW_RUNNING');
+      previewRunning = true;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      previewRunning = false;
+      const { pool, presetPairs, pairs, solo, skippedPresetIds } = matchingPlan();
+      const totals = pairs.map(([a, b]) => scoreOf(a.id, b.id));
+      const round = (n: number) => Math.round(n * 1000) / 1000;
+      const summary = {
+        eligibleCount: pool.length,
+        pairCount: pairs.length,
+        solo: solo && soloOf(solo),
+        suggestedPair:
+          solo && pairs.length
+            ? { participantAId: pairs[0][0].id, participantBId: pairs[0][1].id, score: 12.5 }
+            : null,
+        score: totals.length
+          ? {
+              average: round(totals.reduce((x, y) => x + y, 0) / totals.length),
+              min: round(Math.min(...totals)),
+              max: round(Math.max(...totals)),
+            }
+          : null,
+        zeroCommonHobbyPairs: totals.filter((t) => t < 10).length,
+        lowScorePairs: totals.filter((t) => t < LOW_SCORE).length,
+        presetPairCount: presetPairs.length,
+        skippedPresetIds,
+      };
+      const name = (u: MockUser) => ({
+        userId: u.id,
+        firstName: u.participant!.firstName,
+        lastName: u.participant!.lastName,
+      });
+      const stored = {
+        ...summary,
+        previewId: `preview-${previewId++}`,
+        createdAt: now(),
+      };
+      latestPreview = {
+        ...stored,
+        createdBy: actor.email,
+        pairs: pairs
+          .map(([a, b], i) => ({
+            participantA: name(a),
+            participantB: name(b),
+            score: totals[i],
+            commonHobbies: a.participant!.interests.filter((key) => b.participant!.interests.includes(key)),
+            lowScore: totals[i] < LOW_SCORE,
+            preset: i < presetPairs.length,
+          }))
+          .sort((x, y) => y.score - x.score),
+      };
+      return HttpResponse.json({ preview: stored });
     })
   ),
   http.post(
@@ -740,28 +989,42 @@ export const adminHandlers = [
     admin(() => {
       if (getPhase() !== 'REGISTRATION_CLOSED') return fail(400, 'PHASE_NOT_OPEN');
       if (matches.length) return fail(409, 'MATCHING_ALREADY_DONE', 'Matching has already been run.');
-      const pool = users.filter(eligible);
-      if (pool.length < 2) return fail(409, 'NOT_ENOUGH_PARTICIPANTS');
+      const plan = matchingPlan();
+      if (plan.pool.length < 2) return fail(409, 'NOT_ENOUGH_PARTICIPANTS');
       const matchingRunId = `run-${matchingRun++}`;
       const seed = 123456789;
-      let pairCount = 0;
-      for (let i = 0; i + 1 < pool.length; i += 2, pairCount++)
+      for (const [a, b] of plan.pairs)
         matches.push({
           id: `match-${matchId++}`,
-          participantAId: pool[i].id,
-          participantBId: pool[i + 1].id,
+          participantAId: a.id,
+          participantBId: b.id,
           createdAt: now(),
-          score: scoreOf(pool[i].id, pool[i + 1].id),
+          score: scoreOf(a.id, b.id),
           matchingRunId,
         });
-      const solo = pool.length % 2 ? soloOf(pool[pool.length - 1]) : null;
+      const pairCount = plan.pairs.length;
+      const solo = plan.solo && soloOf(plan.solo);
+      const presetPairCount = plan.presetPairs.length;
+      const { skippedPresetIds } = plan;
       record('matching.run', 'matching', matchingRunId, {
         pairCount,
         soloUserId: solo?.userId ?? null,
         matchingRunId,
         seed,
+        presetPairCount,
+        skippedPresetIds,
       });
-      return HttpResponse.json({ result: { pairCount, solo, notified: pairCount * 2, matchingRunId, seed } });
+      return HttpResponse.json({
+        result: {
+          pairCount,
+          solo,
+          notified: pairCount * 2,
+          matchingRunId,
+          seed,
+          presetPairCount,
+          skippedPresetIds,
+        },
+      });
     })
   ),
   http.post(
@@ -1172,6 +1435,10 @@ export const adminHandlers = [
               ...share(n),
             })),
           })),
+          entryYears: tally(pool.flatMap((u) => entryYearOf(u.email) ?? []).map(String))
+            .map(([year, n]) => ({ year: Number(year), ...share(n) }))
+            .sort((a, b) => b.year - a.year),
+          nonStudent: share(pool.filter((u) => entryYearOf(u.email) === null).length),
         },
       });
     })

@@ -1,3 +1,10 @@
+import { useCanWrite } from './role';
+
+/** Renders its children only for the main admin (observers only look). */
+export function WriteOnly({ children }: { children: React.ReactNode }) {
+  return useCanWrite() ? <>{children}</> : null;
+}
+
 export function Feedback({ error, notice }: { error?: string; notice?: string }) {
   return (
     <>
@@ -84,6 +91,15 @@ export function Badge({
   children: React.ReactNode;
 }) {
   return <span className={`admin-badge admin-badge--${tone}`}>{children}</span>;
+}
+
+/**
+ * Marks a pair's score: "Düşük" (a candidate for a manual fix), or "Önceden belirlendi" for a
+ * pair the admin set before matching, whose low score is expected and needs no fix.
+ */
+export function ScoreBadge({ lowScore, preset }: { lowScore: boolean; preset?: boolean }) {
+  if (preset) return <Badge tone="neutral">Önceden belirlendi</Badge>;
+  return lowScore ? <Badge tone="warn">Düşük</Badge> : null;
 }
 
 export function ListState({ loading, error, empty }: { loading: boolean; error: string; empty: boolean }) {

@@ -9,7 +9,6 @@ import { SolidButton } from '../components/ui/SolidButton';
 import { EmailVerifiedCard, EmailVerifyCard } from '../components/EmailVerifyCard';
 import Countdown from '../components/Countdown';
 import { Showcase } from '../components/Showcase';
-import { InstallPrompt } from '../pwa/InstallPrompt';
 import { MINIGAME_FEATURES } from '../games/registry';
 import { AnnouncementsButton } from '../announcements/AnnouncementsButton';
 import { AdminButton } from '../admin/AdminButton';
@@ -118,9 +117,6 @@ function Home() {
       <div id="home-showcase">
         <Showcase />
       </div>
-
-      {/* Signed-in users get the install hint; it shows once until dismissed */}
-      <InstallPrompt />
 
       {/* Footer */}
       <footer id="home-footer">

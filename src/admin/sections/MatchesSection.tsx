@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useLoad, usePaged } from '../hooks';
 import { formatScore } from '../matchingFormat';
-import { Badge, JsonView, ListState, Pager, Section, TextField } from '../ui';
+import { JsonView, ListState, Pager, ScoreBadge, Section, TextField } from '../ui';
 import type { AdminMatch, AdminMessage, Paged, ScoredMatch } from '../types';
 
 type Side = { userId: string; firstName: string; lastName: string; user?: { email: string } };
@@ -148,7 +148,8 @@ export function MatchesSection() {
                     <td>
                       {'lowScore' in match ? (
                         <>
-                          {formatScore(match.score)} {match.lowScore && <Badge tone="warn">Düşük</Badge>}
+                          {formatScore(match.score)}{' '}
+                          <ScoreBadge lowScore={match.lowScore} preset={match.preset} />
                         </>
                       ) : (
                         `${match._count?.messages ?? 0} / ${match._count?.reports ?? 0}`

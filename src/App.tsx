@@ -8,6 +8,7 @@ import { ScrollToTop } from './components/ScrollToTop';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
 import { LiveBridge } from './pwa/LiveBridge';
+import { FirstRunPrompts } from './pwa/FirstRunPrompts';
 import { GamesBridge } from './games/GamesBridge';
 import { DRAW_GUESS_PATH, GAMES_PATH, WORD_RACE_PATH } from './games/registry';
 import { useAuth } from './contexts/useAuth';
@@ -57,10 +58,16 @@ function PublicOnlyRoute({
   return <>{children}</>;
 }
 
+/**
+ * Pages without the first-run popups: the verify-email page has its own notifications card,
+ * the auth pages come before the account is ready, and the admin panel is a work tool.
+ */
+const NO_FIRST_RUN_PROMPTS = /^\/(verify-pending|auth|admin)(\/|$)/;
+
 function App() {
   // When read-only "last seen" mode ends, remount the pages so they reload their data
   // (requests made while the server was unreachable are not retried on their own).
-  const { isOfflineSession } = useAuth();
+  const { isOfflineSession, isAuthenticated } = useAuth();
   const { pathname } = useLocation();
   return (
     <>
@@ -68,6 +75,8 @@ function App() {
       <OfflineBanner />
       <UpdatePrompt />
       <LiveBridge />
+      {/* Add-to-home-screen and notification permission popups, after sign-in. */}
+      {isAuthenticated && !NO_FIRST_RUN_PROMPTS.test(pathname) && <FirstRunPrompts />}
       {/* Optional: a failure in the games (e.g. their chunk) must not take the page down. */}
       <ErrorBoundary fallback={null}>
         <GamesBridge />
