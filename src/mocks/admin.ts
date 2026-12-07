@@ -116,10 +116,11 @@ const GENDERS: Gender[] = ['FEMALE', 'MALE', 'OTHER'];
 const ASCII: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
 
 const slug = (text: string) => text.toLocaleLowerCase('tr').replace(/[çğıöşü]/g, (c) => ASCII[c] ?? c);
-const ENTRY_YEARS = [26, 25, 24, 23, 22, 21, 20, 25, 24, 23];
-/** ITU-style student addresses (`yilmazay23`), and every tenth a staff address (no entry year). */
+// Seven years against 10 last and 15 first names: no two of the 42 users share an address.
+const ENTRY_YEARS = [26, 25, 24, 23, 22, 21, 20];
+/** ITU-style student addresses (`yilmazay23`), and two staff addresses (no entry year). */
 const emailOf = (firstName: string, lastName: string, i: number) =>
-  i % 10 === 9
+  i % 20 === 9
     ? `${slug(firstName)}.${slug(lastName)}@itu.edu.tr`
     : `${slug(lastName)}${slug(firstName).slice(0, 2)}${ENTRY_YEARS[i % ENTRY_YEARS.length]}@itu.edu.tr`;
 /**
@@ -239,6 +240,45 @@ const LOW_SCORE = 3;
 let latestPreview: Record<string, unknown> | null = null;
 let previewId = 1;
 let previewRunning = false;
+
+// --- preset pairs (K-026): the admin pairs people before matching ---
+interface MockPreset {
+  id: string;
+  participantAId: string;
+  participantBId: string;
+  createdBy: string;
+  createdAt: string;
+}
+const presets: MockPreset[] = [];
+let presetId = 1;
+const isPresetPair = (aId: string, bId: string) =>
+  presets.some(
+    (p) =>
+      (p.participantAId === aId && p.participantBId === bId) ||
+      (p.participantAId === bId && p.participantBId === aId)
+  );
+
+/** Like the backend's run plan: presets first (skipped if a side is not eligible), then the rest. */
+function matchingPlan() {
+  const pool = users.filter(eligible);
+  const inPool = new Set(pool.map((u) => u.id));
+  const used = new Set<string>();
+  const presetPairs: [MockUser, MockUser][] = [];
+  const skippedPresetIds: string[] = [];
+  for (const preset of presets) {
+    if (inPool.has(preset.participantAId) && inPool.has(preset.participantBId)) {
+      presetPairs.push([userById(preset.participantAId)!, userById(preset.participantBId)!]);
+      used.add(preset.participantAId).add(preset.participantBId);
+    } else skippedPresetIds.push(preset.id);
+  }
+  const rest = pool.filter((u) => !used.has(u.id));
+  const pairs: [MockUser, MockUser][] = Array.from({ length: Math.floor(rest.length / 2) }, (_, i) => [
+    rest[2 * i],
+    rest[2 * i + 1],
+  ]);
+  const solo = rest.length % 2 ? rest[rest.length - 1] : null;
+  return { pool, presetPairs, pairs: [...presetPairs, ...pairs], solo, skippedPresetIds };
+}
 let matchingRun = 1;
 let matchId = 1;
 const matches: MockMatch[] = [];
@@ -723,6 +763,7 @@ export const adminHandlers = [
             participantB: side(m.participantBId),
             score: m.score,
             lowScore: m.score !== null && m.score < LOW_SCORE,
+            preset: isPresetPair(m.participantAId, m.participantBId),
             matchingRunId: m.matchingRunId,
             createdAt: m.createdAt,
           }))
@@ -814,6 +855,72 @@ export const adminHandlers = [
 
   // --- matching ---
   http.get(
+    '/admin/matching/presets',
+    admin(() => {
+      const view = (id: string) => {
+        const user = userById(id)!;
+        return {
+          userId: id,
+          firstName: user.participant!.firstName,
+          lastName: user.participant!.lastName,
+          department: user.participant!.department,
+          email: user.email,
+          eligible: eligible(user),
+        };
+      };
+      return HttpResponse.json({
+        presets: presets.map(({ participantAId, participantBId, ...preset }) => ({
+          ...preset,
+          participantA: view(participantAId),
+          participantB: view(participantBId),
+        })),
+      });
+    })
+  ),
+  http.post(
+    '/admin/matching/presets',
+    admin(async ({ request }) => {
+      const { participantAId, participantBId } = (await request.json()) as {
+        participantAId: string;
+        participantBId: string;
+      };
+      if (participantAId === participantBId) return fail(400, 'SAME_PARTICIPANT');
+      if (getPhase() !== 'REGISTRATION_OPEN' && getPhase() !== 'REGISTRATION_CLOSED')
+        return fail(400, 'PHASE_NOT_OPEN');
+      if (matches.length) return fail(409, 'MATCHING_ALREADY_DONE');
+      const a = userById(participantAId);
+      const b = userById(participantBId);
+      if (!a?.participant || !b?.participant) return fail(404, 'PARTICIPANT_NOT_FOUND');
+      if (!eligible(a) || !eligible(b)) return fail(409, 'NOT_ELIGIBLE');
+      const ids = [participantAId, participantBId];
+      if (presets.some((p) => ids.includes(p.participantAId) || ids.includes(p.participantBId)))
+        return fail(409, 'ALREADY_PRESET');
+      const preset = {
+        id: `preset-${presetId++}`,
+        participantAId,
+        participantBId,
+        createdBy: actor.email,
+        createdAt: now(),
+      };
+      presets.push(preset);
+      record('matching.preset.create', 'matchingPreset', preset.id, { participantAId, participantBId });
+      return HttpResponse.json({ preset }, { status: 201 });
+    })
+  ),
+  http.delete(
+    '/admin/matching/presets/:id',
+    admin(({ params: route }) => {
+      const index = presets.findIndex((p) => p.id === route.id);
+      if (index < 0) return fail(404, 'PRESET_NOT_FOUND');
+      const [preset] = presets.splice(index, 1);
+      record('matching.preset.delete', 'matchingPreset', preset.id, {
+        participantAId: preset.participantAId,
+        participantBId: preset.participantBId,
+      });
+      return HttpResponse.json({ id: preset.id, deleted: true });
+    })
+  ),
+  http.get(
     '/admin/matching/preview/latest',
     admin(() =>
       latestPreview ? HttpResponse.json({ preview: latestPreview }) : fail(404, 'PREVIEW_NOT_FOUND')
@@ -827,13 +934,8 @@ export const adminHandlers = [
       previewRunning = true;
       await new Promise((resolve) => setTimeout(resolve, 600));
       previewRunning = false;
-      const pool = users.filter(eligible);
-      const pairs = Array.from({ length: Math.floor(pool.length / 2) }, (_, i) => [
-        pool[2 * i],
-        pool[2 * i + 1],
-      ]);
+      const { pool, presetPairs, pairs, solo, skippedPresetIds } = matchingPlan();
       const totals = pairs.map(([a, b]) => scoreOf(a.id, b.id));
-      const solo = pool.length % 2 ? pool[pool.length - 1] : null;
       const round = (n: number) => Math.round(n * 1000) / 1000;
       const summary = {
         eligibleCount: pool.length,
@@ -852,6 +954,8 @@ export const adminHandlers = [
           : null,
         zeroCommonHobbyPairs: totals.filter((t) => t < 10).length,
         lowScorePairs: totals.filter((t) => t < LOW_SCORE).length,
+        presetPairCount: presetPairs.length,
+        skippedPresetIds,
       };
       const name = (u: MockUser) => ({
         userId: u.id,
@@ -873,6 +977,7 @@ export const adminHandlers = [
             score: totals[i],
             commonHobbies: a.participant!.interests.filter((key) => b.participant!.interests.includes(key)),
             lowScore: totals[i] < LOW_SCORE,
+            preset: i < presetPairs.length,
           }))
           .sort((x, y) => y.score - x.score),
       };
@@ -884,28 +989,42 @@ export const adminHandlers = [
     admin(() => {
       if (getPhase() !== 'REGISTRATION_CLOSED') return fail(400, 'PHASE_NOT_OPEN');
       if (matches.length) return fail(409, 'MATCHING_ALREADY_DONE', 'Matching has already been run.');
-      const pool = users.filter(eligible);
-      if (pool.length < 2) return fail(409, 'NOT_ENOUGH_PARTICIPANTS');
+      const plan = matchingPlan();
+      if (plan.pool.length < 2) return fail(409, 'NOT_ENOUGH_PARTICIPANTS');
       const matchingRunId = `run-${matchingRun++}`;
       const seed = 123456789;
-      let pairCount = 0;
-      for (let i = 0; i + 1 < pool.length; i += 2, pairCount++)
+      for (const [a, b] of plan.pairs)
         matches.push({
           id: `match-${matchId++}`,
-          participantAId: pool[i].id,
-          participantBId: pool[i + 1].id,
+          participantAId: a.id,
+          participantBId: b.id,
           createdAt: now(),
-          score: scoreOf(pool[i].id, pool[i + 1].id),
+          score: scoreOf(a.id, b.id),
           matchingRunId,
         });
-      const solo = pool.length % 2 ? soloOf(pool[pool.length - 1]) : null;
+      const pairCount = plan.pairs.length;
+      const solo = plan.solo && soloOf(plan.solo);
+      const presetPairCount = plan.presetPairs.length;
+      const { skippedPresetIds } = plan;
       record('matching.run', 'matching', matchingRunId, {
         pairCount,
         soloUserId: solo?.userId ?? null,
         matchingRunId,
         seed,
+        presetPairCount,
+        skippedPresetIds,
       });
-      return HttpResponse.json({ result: { pairCount, solo, notified: pairCount * 2, matchingRunId, seed } });
+      return HttpResponse.json({
+        result: {
+          pairCount,
+          solo,
+          notified: pairCount * 2,
+          matchingRunId,
+          seed,
+          presetPairCount,
+          skippedPresetIds,
+        },
+      });
     })
   ),
   http.post(

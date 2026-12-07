@@ -92,8 +92,10 @@ export interface ScoredMatch {
   participantB: MatchSide;
   /** 10 × shared hobbies + 6 × tag cosine + 3 × same answers: points, not a percentage. */
   score: number | null;
-  /** Score below the backend's LOW_SCORE: a candidate for a manual fix. */
+  /** Score below the backend's LOW_SCORE: a candidate for a manual fix (unless `preset`). */
   lowScore: boolean;
+  /** Paired by the admin before matching (K-026): a low score here is expected, not a fix. */
+  preset?: boolean;
   matchingRunId: string | null;
   createdAt: string;
 }
@@ -175,6 +177,10 @@ export interface MatchingPreview {
   score: { average: number; min: number; max: number } | null;
   zeroCommonHobbyPairs: number;
   lowScorePairs: number;
+  /** Pairs taken from the preset list (K-026); missing on older stored previews. */
+  presetPairCount?: number;
+  /** Presets left out because one side was not eligible; the other side was matched normally. */
+  skippedPresetIds?: string[];
 }
 
 interface PreviewSide {
@@ -191,6 +197,8 @@ export interface PreviewPair {
   /** Shared hobby keys. */
   commonHobbies: string[];
   lowScore: boolean;
+  /** A preset pair (K-026). */
+  preset?: boolean;
 }
 
 /** `GET /admin/matching/preview/latest`: the last stored preview, pairs by score (highest first). */
@@ -209,6 +217,28 @@ export interface MatchingRunResult {
   notified: number;
   matchingRunId: string;
   seed: number;
+  presetPairCount?: number;
+  skippedPresetIds?: string[];
+}
+
+/** One side of a preset pair. */
+export interface PresetSide {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  department: Department;
+  email: string;
+  /** False: cannot be matched now (unverified, suspended or an opted-out observer); skipped at matching. */
+  eligible: boolean;
+}
+
+/** `GET /admin/matching/presets`: pairs the admin set before matching (K-026). */
+export interface MatchingPreset {
+  id: string;
+  participantA: PresetSide;
+  participantB: PresetSide;
+  createdBy: string;
+  createdAt: string;
 }
 
 /** `POST /admin/matching/reset`. */

@@ -6,7 +6,8 @@ import { adminFetch } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
 import { formatScore, hobbyList } from '../matchingFormat';
 import { useAdminRole, useCanWrite } from '../role';
-import { Badge, Feedback, JsonView, ListState, Pager, Section, TextField, WriteOnly } from '../ui';
+import { Feedback, JsonView, ListState, Pager, ScoreBadge, Section, TextField, WriteOnly } from '../ui';
+import { MatchingPresets } from './MatchingPresets';
 import type {
   MatchingPreview,
   MatchingResetResult,
@@ -24,6 +25,10 @@ const RESET_CONFIRMATION_TEXT = 'Eşleşmeleri sil';
 const soloText = (solo: SoloParticipant | null) =>
   solo ? `${solo.firstName} ${solo.lastName} (${solo.email})` : 'Yok';
 
+/** "N kayıt atlandı" when a preset could not be used (one side not eligible). */
+const skippedText = (skipped: string[] | undefined) =>
+  skipped?.length ? `${skipped.length} önceden belirlenen kayıt atlandı: taraflardan biri uygun değil.` : '';
+
 const sideName = (side: PreviewPair['participantA']) =>
   side.firstName || side.lastName ? `${side.firstName ?? ''} ${side.lastName ?? ''}`.trim() : side.userId;
 
@@ -34,7 +39,10 @@ function PreviewSummary({ preview }: { preview: MatchingPreview }) {
       <dt>Uygun katılımcı</dt>
       <dd>{preview.eligibleCount}</dd>
       <dt>Oluşacak çift</dt>
-      <dd>{preview.pairCount}</dd>
+      <dd>
+        {preview.pairCount}
+        {!!preview.presetPairCount && ` (${preview.presetPairCount} önceden belirlenen)`}
+      </dd>
       <dt>Uyum puanı (ort / min / maks)</dt>
       <dd>
         {preview.score
@@ -42,7 +50,10 @@ function PreviewSummary({ preview }: { preview: MatchingPreview }) {
           : '—'}
       </dd>
       <dt>Düşük puanlı çift</dt>
-      <dd>{preview.lowScorePairs}</dd>
+      <dd>
+        {preview.lowScorePairs}
+        {!!preview.presetPairCount && ' (önceden belirlenenler dahil)'}
+      </dd>
       <dt>Ortak hobisi olmayan çift</dt>
       <dd>{preview.zeroCommonHobbyPairs}</dd>
       <dt>Tek kalan</dt>
@@ -80,7 +91,7 @@ function PreviewPairs({ pairs }: { pairs: PreviewPair[] }) {
               <td>{sideName(pair.participantA)}</td>
               <td>{sideName(pair.participantB)}</td>
               <td className="admin-nowrap">
-                {formatScore(pair.score)} {pair.lowScore && <Badge tone="warn">Düşük</Badge>}
+                {formatScore(pair.score)} <ScoreBadge lowScore={pair.lowScore} preset={pair.preset} />
               </td>
               <td title={hobbyList(pair.commonHobbies)}>{pair.commonHobbies.length}</td>
             </tr>
@@ -136,6 +147,11 @@ function Preview() {
           <p>
             Son önizleme: <strong>{formatDateTime(stored.createdAt)}</strong> · {stored.createdBy}
           </p>
+          {skippedText(stored.skippedPresetIds) && (
+            <p className="admin-notice" role="status">
+              {skippedText(stored.skippedPresetIds)}
+            </p>
+          )}
           <PreviewSummary preview={stored} />
           <p className="admin-muted">
             Puan yüzde değil: 10 × ortak hobi + 6 × etiket benzerliği + 3 × aynı cevaplar.
@@ -158,8 +174,15 @@ function RunMatching({ onDone }: { onDone: () => void }) {
     const result = await run.run(
       () => adminFetch<{ result: MatchingRunResult }>('/matching/run', { method: 'POST' }),
       ({ result }) =>
-        `${result.pairCount} çift oluşturuldu, ${result.notified} kişiye mail kuyruğa alındı (seed ${result.seed}).` +
-        (result.solo ? ` Tek kalan: ${soloText(result.solo)}.` : '')
+        [
+          `${result.pairCount} çift oluşturuldu` +
+            (result.presetPairCount ? ` (${result.presetPairCount} önceden belirlenen)` : '') +
+            `, ${result.notified} kişiye mail kuyruğa alındı (seed ${result.seed}).`,
+          result.solo ? `Tek kalan: ${soloText(result.solo)}.` : '',
+          skippedText(result.skippedPresetIds),
+        ]
+          .filter(Boolean)
+          .join(' ')
     );
     if (result) onDone();
   };
@@ -346,6 +369,7 @@ export function MatchingSection() {
   return (
     <>
       {role === 'observer' && <ObserverOptOut />}
+      <MatchingPresets />
       <Preview key={previewKey} />
 
       <WriteOnly>
