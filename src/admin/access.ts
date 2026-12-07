@@ -12,13 +12,16 @@ const listedEmails = (import.meta.env.VITE_ADMIN_EMAILS ?? '')
   .map((email) => email.trim().toLocaleLowerCase('en'))
   .filter(Boolean);
 
-export function isAdminUser(user: User | null | undefined, emails: string[] = listedEmails): boolean {
+/** An organizer: signs in to the panel with the admin account (full access). */
+export function isOrganizerUser(user: User | null | undefined, emails: string[] = listedEmails): boolean {
   if (!user) return false;
-  if (user.isAdmin === true || isObserverUser(user)) return true;
-  return emails.includes(user.email.toLocaleLowerCase('en'));
+  return user.isAdmin === true || emails.includes(user.email.toLocaleLowerCase('en'));
 }
 
 /** A read-only admin: opens the panel with their user session instead of the admin sign-in. */
 export const isObserverUser = (user: User | null | undefined): boolean => user?.adminRole === 'observer';
+
+export const isAdminUser = (user: User | null | undefined, emails: string[] = listedEmails): boolean =>
+  isObserverUser(user) || isOrganizerUser(user, emails);
 
 export const ADMIN_PATH = '/admin';

@@ -52,26 +52,30 @@ interface HobbyRowCopyProps {
   selectedKeys: string;
   /** Only passed to the primary copy, so reaching the limit re-renders one copy per row, not all 27. */
   isLocked: boolean;
+  /** Primary copy only: while submitting, selected hobbies cannot be removed either. */
+  isSubmitting: boolean;
   onToggle: (key: string) => void;
 }
 
 // One copy of a row; each row repeats it DUPLICATE_COUNT times for seamless infinite scroll.
-const HobbyRowCopy = memo(({ row, isPrimaryCopy, selectedKeys, isLocked, onToggle }: HobbyRowCopyProps) => {
-  const selected = new Set(selectedKeys.split(','));
-  return row.map((option) => {
-    const isSelected = selected.has(option.key);
-    return (
-      <HobbyOption
-        key={option.key}
-        option={option}
-        isPrimaryCopy={isPrimaryCopy}
-        isSelected={isSelected}
-        isDisabled={isLocked && !isSelected}
-        onToggle={onToggle}
-      />
-    );
-  });
-});
+const HobbyRowCopy = memo(
+  ({ row, isPrimaryCopy, selectedKeys, isLocked, isSubmitting, onToggle }: HobbyRowCopyProps) => {
+    const selected = new Set(selectedKeys.split(','));
+    return row.map((option) => {
+      const isSelected = selected.has(option.key);
+      return (
+        <HobbyOption
+          key={option.key}
+          option={option}
+          isPrimaryCopy={isPrimaryCopy}
+          isSelected={isSelected}
+          isDisabled={isSubmitting || (isLocked && !isSelected)}
+          onToggle={onToggle}
+        />
+      );
+    });
+  }
+);
 
 interface MultiSelectStepProps {
   selectedOptions: string[];
@@ -206,6 +210,7 @@ const MultiSelectStep = ({
                       isPrimaryCopy={isPrimaryCopy}
                       selectedKeys={selectedKeysByRow[rowIndex]}
                       isLocked={isPrimaryCopy && isLocked}
+                      isSubmitting={isPrimaryCopy && isSubmitting}
                       onToggle={toggle}
                     />
                   );

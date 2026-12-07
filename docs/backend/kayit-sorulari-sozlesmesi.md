@@ -67,6 +67,8 @@ const OPTION_COUNTS = [5, 5, 6, 4, 5, 6, 4, 5, 5, 5]; // soru 2..11
 
 Soru 8'in 4 seçeneği görsel (hamam böceği resimleri, `src/assets/hamamBocegi/1.jpg` … `4.jpg`). Resim açılmazsa seçeneğin adı yazıyor. Backend için yalnızca numara önemli: geçerli cevaplar 1–4 (önceden 1–6).
 
+Eski cevaplar için migration: değişiklikten önce kaydolanların soru 8 cevabı "Video 1–6" listesine göre. 1–4 artık başka resimleri gösteriyor, 5–6 hiçbir seçeneğe denk gelmiyor. Bu kayıtlar varsa eşleştirmeden önce soru 8 cevapları boşaltılmalı (ya da "aynı cevaplar" puanında ve istatistikte soru 8 sayılmamalı); yoksa eski bir "Video 2" yeni "Polis çevirmesi" gibi sayılır. Değişiklikten önce gerçek kayıt alınmadıysa bir şey yapmaya gerek yok.
+
 Soru 1 hobi seçimi, soru 12 `giftAvoidance`.
 
 ### Hobi anahtarları (80)

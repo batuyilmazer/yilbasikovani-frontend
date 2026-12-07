@@ -119,8 +119,9 @@ function send(path: string, method: string, body: unknown, query: Query | undefi
 
 /**
  * Calls `/admin{path}`. A 401/403 means the admin token is gone or expired: an observer's is
- * renewed once from the user session and the call retried; otherwise it is dropped (sign in
- * again). `ADMIN_READ_ONLY` is only a refused action and keeps the token.
+ * renewed once from the user session and the call retried (if the server refuses the renewal,
+ * the token is dropped; if the retry is refused, only that call fails); the main admin's is
+ * dropped (sign in again). `ADMIN_READ_ONLY` is only a refused action and keeps the token.
  */
 export async function adminFetch<T>(
   path: string,
@@ -136,15 +137,15 @@ export async function adminFetch<T>(
       throw error;
     }
     const token = await startObserverSession().catch((renewError: unknown) => {
+      // The server refused a new token (role taken back, user session over): the panel closes.
+      // A network failure keeps the old token, so the next call tries again.
+      if (!(renewError instanceof ApiException)) throw error;
       clearAdminToken();
-      throw renewError instanceof ApiException ? renewError : error;
+      throw renewError;
     });
+    // A fresh token that is still refused means this one call is not allowed: report it and keep
+    // the session. Dropping the token here would make the panel reopen and repeat the same call.
     response = await send(path, method, body, query, token);
-    if ((response.status === 401 || response.status === 403) && path !== '/login') {
-      const retryError = await toApiException(response);
-      if (retryError.code !== READ_ONLY_CODE) clearAdminToken();
-      throw retryError;
-    }
   }
 
   if (!response.ok) throw await toApiException(response);

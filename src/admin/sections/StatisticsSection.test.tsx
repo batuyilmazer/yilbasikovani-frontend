@@ -41,6 +41,16 @@ describe('StatisticsSection', () => {
     expect(screen.getByText('6 · 60.0%')).toBeInTheDocument();
   });
 
+  it('still shows "Veri yok" when no one in the filter has a readable entry year', async () => {
+    vi.mocked(adminFetch).mockResolvedValue({
+      statistics: { ...base, entryYears: [], nonStudent: share(10) },
+    });
+    render(<StatisticsSection />);
+
+    expect(await screen.findByRole('heading', { name: 'Giriş yılı' })).toBeInTheDocument();
+    expect(screen.getByText('Veri yok')).toBeInTheDocument();
+  });
+
   it('hides the section when an older backend sends no entry years', async () => {
     vi.mocked(adminFetch).mockResolvedValue({ statistics: base });
     render(<StatisticsSection />);

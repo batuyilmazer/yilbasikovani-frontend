@@ -70,6 +70,8 @@ function InstallStep({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       await promptInstall();
+    } catch {
+      // The browser refused to show its dialog (event already used or stale): just move on.
     } finally {
       setBusy(false);
       onDone();

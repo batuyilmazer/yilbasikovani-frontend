@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, useNavigate, useParams } from 'react-router-do
 import { hasErrorCode } from '../api/errorMessages';
 import { useAuth } from '../contexts/useAuth';
 import { adminFetch, clearAdminToken, getAdminMode, startObserverSession, useAdminToken } from './adminApi';
-import { ADMIN_PATH, isAdminUser, isObserverUser } from './access';
+import { ADMIN_PATH, isAdminUser, isObserverUser, isOrganizerUser } from './access';
 import { AdminLogin } from './AdminLogin';
 import { describeAdminError } from './errors';
 import { useLoad } from './hooks';
@@ -148,7 +148,8 @@ export default function AdminPage() {
   const { user } = useAuth();
   const token = useAdminToken();
   const allowed = isAdminUser(user);
-  const observer = isObserverUser(user);
+  // An organizer who was also made an observer keeps the admin sign-in (full access).
+  const observer = isObserverUser(user) && !isOrganizerUser(user);
 
   return (
     <div className="admin-page">

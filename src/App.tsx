@@ -58,6 +58,12 @@ function PublicOnlyRoute({
   return <>{children}</>;
 }
 
+/**
+ * Pages without the first-run popups: the verify-email page has its own notifications card,
+ * the auth pages come before the account is ready, and the admin panel is a work tool.
+ */
+const NO_FIRST_RUN_PROMPTS = /^\/(verify-pending|auth|admin)(\/|$)/;
+
 function App() {
   // When read-only "last seen" mode ends, remount the pages so they reload their data
   // (requests made while the server was unreachable are not retried on their own).
@@ -70,7 +76,7 @@ function App() {
       <UpdatePrompt />
       <LiveBridge />
       {/* Add-to-home-screen and notification permission popups, after sign-in. */}
-      {isAuthenticated && <FirstRunPrompts />}
+      {isAuthenticated && !NO_FIRST_RUN_PROMPTS.test(pathname) && <FirstRunPrompts />}
       {/* Optional: a failure in the games (e.g. their chunk) must not take the page down. */}
       <ErrorBoundary fallback={null}>
         <GamesBridge />

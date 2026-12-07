@@ -112,6 +112,7 @@ function ReasonAction({
   );
 }
 
+const GRANTED_NOTICE = 'Gözlemci yapıldı. Admin panelini salt okunur görebilir.';
 const GRANT_MESSAGES = {
   NOT_ELIGIBLE: 'Yalnızca doğrulanmış ve askıda olmayan kullanıcılar gözlemci yapılabilir.',
 };
@@ -129,13 +130,11 @@ function GrantObserver({ user, onGranted }: { user: AdminUser; onGranted: () => 
 
   const grant = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = await action.run(
-      () =>
-        adminFetch<{ observer: unknown }>('/observers', {
-          method: 'POST',
-          body: { userId: user.id, confirmEmail: typed.trim() },
-        }),
-      'Gözlemci yapıldı. Admin panelini salt okunur görebilir.'
+    const result = await action.run(() =>
+      adminFetch<{ observer: unknown }>('/observers', {
+        method: 'POST',
+        body: { userId: user.id, confirmEmail: typed.trim() },
+      })
     );
     if (result) {
       setOpen(false);
@@ -144,14 +143,12 @@ function GrantObserver({ user, onGranted }: { user: AdminUser; onGranted: () => 
     }
   };
 
+  // The success notice is shown by UserDetail: this form is gone once the user is an observer.
   if (!open)
     return (
-      <>
-        <button type="button" className="admin-button" onClick={() => setOpen(true)}>
-          Gözlemci yap
-        </button>
-        <Feedback notice={action.notice} />
-      </>
+      <button type="button" className="admin-button" onClick={() => setOpen(true)}>
+        Gözlemci yap
+      </button>
     );
   return (
     <form className="admin-form admin-card" onSubmit={(event) => void grant(event)}>
@@ -212,6 +209,7 @@ function UserDetail({
   );
   const action = useAction();
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [granted, setGranted] = useState(false);
   const user = data?.user;
 
   const post = async (path: string, notice: string, body?: unknown) => {
@@ -325,7 +323,17 @@ function UserDetail({
           )}
         </div>
         <Feedback error={action.error} notice={action.notice} />
-        {!observer && <GrantObserver user={user} onGranted={onObserversChanged} />}
+        {observer ? (
+          granted && <Feedback notice={GRANTED_NOTICE} />
+        ) : (
+          <GrantObserver
+            user={user}
+            onGranted={() => {
+              setGranted(true);
+              onObserversChanged();
+            }}
+          />
+        )}
 
         <details className="admin-danger-zone">
           <summary>Kullanıcıyı sil</summary>
@@ -590,7 +598,11 @@ export function UsersSection({ focusUserId }: { focusUserId?: string | null }) {
               key={selected}
               id={selected}
               observer={observerList.find((observer) => observer.userId === selected)}
-              onChanged={list.reload}
+              onChanged={() => {
+                list.reload();
+                // An observer's "Etkin" badge follows their verified/suspended state.
+                observers.reload();
+              }}
               onDeleted={() => {
                 setSelected(null);
                 list.reload();

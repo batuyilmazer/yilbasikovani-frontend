@@ -78,6 +78,18 @@ describe('FirstRunPrompts: add to home screen', () => {
     expect(localStorage.getItem(INSTALL_SEEN_KEY)).toBe('true');
   });
 
+  it('closes quietly when the browser refuses to show its install dialog', async () => {
+    const event = fireInstallPrompt();
+    event.prompt.mockRejectedValue(new DOMException('already used', 'InvalidStateError'));
+    permission = 'granted';
+    await renderAndWait();
+
+    await user().click(screen.getByRole('button', { name: 'Ana Ekrana Ekle' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem(INSTALL_SEEN_KEY)).toBe('true');
+  });
+
   it('gives the share-sheet steps on iPhone Safari', async () => {
     setUserAgent(IPHONE_SAFARI);
     await renderAndWait();

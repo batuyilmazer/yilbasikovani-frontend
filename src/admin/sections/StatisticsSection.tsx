@@ -55,10 +55,10 @@ export function StatisticsSection() {
           <Bar label={GENDER_LABELS.MALE} {...stats.male} />
           <Bar label={GENDER_LABELS.FEMALE} {...stats.female} />
           <Bar label={GENDER_LABELS.OTHER} {...stats.other} />
-          {!!stats.entryYears?.length && (
+          {(!!stats.entryYears?.length || !!stats.nonStudent?.count) && (
             <>
               <h3 className="admin-subtitle">Giriş yılı</h3>
-              {stats.entryYears.map((entry) => (
+              {stats.entryYears?.map((entry) => (
                 <Bar key={entry.year} label={String(entry.year)} {...entry} />
               ))}
               {/* Backend `nonStudent`: no entry year can be read from the address, so no data. */}

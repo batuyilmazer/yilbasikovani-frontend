@@ -8,6 +8,7 @@ import {
   onSessionExpired,
 } from '../api/apiFetch';
 import type { LoginRequest, RegisterRequest, User } from '../api/types';
+import { clearAdminToken } from '../admin/adminApi';
 import { clearPersonalCache } from '../pwa/clearPersonalCache';
 import { removePushSubscription } from '../pwa/notifications';
 import { clearUserSnapshot, loadUserSnapshot, saveUserSnapshot } from '../pwa/userSnapshot';
@@ -36,11 +37,21 @@ const signedIn = (user: User): AuthState => {
 // ApiException means the server answered; anything else (TypeError from fetch) means no connection.
 const isNetworkError = (error: unknown) => !(error instanceof ApiException);
 
+/**
+ * Everything stored for one signed-in user, dropped whenever that user may change. The admin
+ * token goes too: an observer's belongs to their user account, and the next person on this
+ * tab must not open the panel with it (or with the main admin's).
+ */
+async function forgetUser() {
+  clearAdminToken();
+  await clearPersonalCache();
+}
+
 /** Ends the local session and removes everything stored for offline use. */
 async function clearLocalSession() {
   clearAccessToken();
   clearUserSnapshot();
-  await clearPersonalCache();
+  await forgetUser();
 }
 
 /**
@@ -84,7 +95,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // A request found the session revoked (refresh rejected); apiFetch already cleared
   // the token, stored user and cache. Protected routes then redirect to the landing page.
-  useEffect(() => onSessionExpired(() => setState(SIGNED_OUT)), []);
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        clearAdminToken();
+        setState(SIGNED_OUT);
+      }),
+    []
+  );
 
   // Leave read-only mode as soon as the session can be restored: when the device comes
   // back online, and periodically while it is online but the server was unreachable
@@ -115,14 +133,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Personal API responses cached by the service worker belong to one user:
   // drop them whenever the signed-in user may change.
   const login = useCallback(async (data: LoginRequest) => {
-    await clearPersonalCache();
+    await forgetUser();
     await loginApi(data);
     const { user } = await getMe();
     setState(signedIn(user));
   }, []);
 
   const register = useCallback(async (data: RegisterRequest) => {
-    await clearPersonalCache();
+    await forgetUser();
     await registerApi(data);
     clearVerificationAttempt(data.email);
     const { user } = await getMe();

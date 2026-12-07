@@ -10,7 +10,7 @@ import {
   startObserverSession,
   toQueryString,
 } from './adminApi';
-import { isAdminUser, isObserverUser } from './access';
+import { isAdminUser, isObserverUser, isOrganizerUser } from './access';
 import type { User } from '../api/types';
 
 const json = (status: number, body: unknown) =>
@@ -92,6 +92,29 @@ describe('admin API client', () => {
     expect(getAdminMode()).toBe('admin');
   });
 
+  it('keeps the renewed observer token when the retried call is still refused', async () => {
+    setAdminToken('old-observer-jwt', 'observer');
+    fetchMock
+      .mockResolvedValueOnce(json(403, { error: 'FORBIDDEN', message: 'expired' }))
+      .mockResolvedValueOnce(json(200, { access: 'new-observer-jwt' }))
+      .mockResolvedValueOnce(json(403, { error: 'FORBIDDEN', message: 'not for observers' }));
+
+    await expect(adminFetch('/audit-log')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(getAdminToken()).toBe('new-observer-jwt');
+    expect(getAdminMode()).toBe('observer');
+  });
+
+  it('keeps the observer token when the renewal cannot reach the server', async () => {
+    setAdminToken('observer-jwt', 'observer');
+    fetchMock
+      .mockResolvedValueOnce(json(401, { error: 'UNAUTHORIZED', message: 'expired' }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await expect(adminFetch('/overview')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(getAdminToken()).toBe('observer-jwt');
+  });
+
   it('shares one observer session request between parallel callers', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { access: 'observer-jwt' }));
     await Promise.all([startObserverSession(), startObserverSession()]);
@@ -128,5 +151,11 @@ describe('isAdminUser', () => {
     expect(isAdminUser(user({ adminRole: 'observer' }), [])).toBe(true);
     expect(isObserverUser(user({ adminRole: 'observer' }))).toBe(true);
     expect(isObserverUser(user({ adminRole: null }))).toBe(false);
+  });
+
+  it('keeps organizers and observers apart, so an organizer-observer still gets the admin sign-in', () => {
+    expect(isOrganizerUser(user({ adminRole: 'observer' }), [])).toBe(false);
+    expect(isOrganizerUser(user({ adminRole: 'observer' }), ['organizer@itu.edu.tr'])).toBe(true);
+    expect(isOrganizerUser(user({ adminRole: 'observer', isAdmin: true }), [])).toBe(true);
   });
 });
