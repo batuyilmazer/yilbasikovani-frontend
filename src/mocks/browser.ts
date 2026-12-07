@@ -5,12 +5,13 @@ import { emitMockLive, socketHandlers } from './socket';
 import { contentHandlers } from './content';
 import { adminHandlers } from './admin';
 import { drawGuessHandlers } from './drawGuess';
-import { PHASES, getPhase, setNoMatch, setPhase } from './state';
+import { PHASES, db, getPhase, observers, setNoMatch, setPhase } from './state';
 
 /**
  * Starts the mock backend (dev only, `VITE_MOCK=true`). `?mockPhase=OVER` in the URL or the
  * corner switcher changes the phase; the page reloads so every store picks it up.
  * `?mockNoMatch=1` leaves the user without a match (`?mockNoMatch=0` gives it back).
+ * `?mockObserver=1` makes the signed-in user a read-only admin (`?mockObserver=0` takes it back).
  * `window.mockLive('statusChanged', { currentState: 'OVER' })` sends a `/live` event from the console.
  */
 export async function startMockBackend(): Promise<void> {
@@ -18,6 +19,14 @@ export async function startMockBackend(): Promise<void> {
   if (fromUrl && PHASES.includes(fromUrl)) setPhase(fromUrl);
   const noMatch = new URLSearchParams(location.search).get('mockNoMatch');
   if (noMatch !== null) setNoMatch(noMatch === '1');
+  const observer = new URLSearchParams(location.search).get('mockObserver');
+  if (observer !== null)
+    observers.set(
+      db.user.id,
+      observer === '1'
+        ? { matchingOptOut: false, grantedBy: 'admin@itu.edu.tr', createdAt: new Date().toISOString() }
+        : null
+    );
 
   await setupWorker(
     ...handlers,

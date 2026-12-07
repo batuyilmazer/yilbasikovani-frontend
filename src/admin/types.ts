@@ -98,6 +98,21 @@ export interface ScoredMatch {
   createdAt: string;
 }
 
+/** `GET /admin/observers`: read-only admins. Names are null for users without a participant. */
+export interface AdminObserver {
+  userId: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  /** True when the observer chose to stay out of matching. */
+  matchingOptOut: boolean;
+  /** Verified and not suspended: the observer can open the panel. */
+  active: boolean;
+  /** The admin email that granted it. */
+  grantedBy: string;
+  createdAt: string;
+}
+
 export interface AdminMessage {
   id: string;
   matchId: string;
@@ -144,8 +159,13 @@ export interface SoloParticipant {
   email: string;
 }
 
-/** `GET /admin/matching/preview` (backend #13), computed with a fixed seed. */
+/**
+ * `GET /admin/matching/preview` (backend #13): runs the algorithm on the current pool. Since K-025
+ * every run is stored (`previewId`, `createdAt`); one runs at a time (409 PREVIEW_RUNNING).
+ */
 export interface MatchingPreview {
+  previewId?: string;
+  createdAt?: string;
   eligibleCount: number;
   pairCount: number;
   solo: SoloParticipant | null;
@@ -155,6 +175,31 @@ export interface MatchingPreview {
   score: { average: number; min: number; max: number } | null;
   zeroCommonHobbyPairs: number;
   lowScorePairs: number;
+}
+
+interface PreviewSide {
+  userId: string;
+  firstName: string | null;
+  lastName: string | null;
+}
+
+/** One pair of a stored preview. */
+export interface PreviewPair {
+  participantA: PreviewSide;
+  participantB: PreviewSide;
+  score: number;
+  /** Shared hobby keys. */
+  commonHobbies: string[];
+  lowScore: boolean;
+}
+
+/** `GET /admin/matching/preview/latest`: the last stored preview, pairs by score (highest first). */
+export interface StoredPreview extends MatchingPreview {
+  previewId: string;
+  createdAt: string;
+  /** Admin (or observer) email that ran it. */
+  createdBy: string;
+  pairs: PreviewPair[];
 }
 
 /** `POST /admin/matching/run`. */

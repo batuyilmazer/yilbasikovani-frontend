@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { adminFetch } from './adminApi';
 import { useAction } from './hooks';
+import { useCanWrite } from './role';
 import { REPORT_STATUS_NAMES } from './labels';
 import { EnumSelect, Feedback } from './ui';
 import type { ReportStatus } from './types';
@@ -18,6 +19,7 @@ export function ReportReview<T extends { status: ReportStatus; adminNote: string
   const [status, setStatus] = useState<ReportStatus | ''>(report.status);
   const [note, setNote] = useState(report.adminNote ?? '');
   const action = useAction();
+  const canWrite = useCanWrite();
   const changed = status !== report.status || note.trim() !== (report.adminNote ?? '');
 
   const save = async (event: React.FormEvent) => {
@@ -31,6 +33,13 @@ export function ReportReview<T extends { status: ReportStatus; adminNote: string
     );
     if (result) onSaved(result.report);
   };
+
+  if (!canWrite)
+    return (
+      <p className="admin-muted">
+        Durum: {REPORT_STATUS_NAMES[report.status]} · Admin notu: {report.adminNote || '—'}
+      </p>
+    );
 
   return (
     <form className="admin-inline-form admin-inline-form--wrap" onSubmit={(event) => void save(event)}>

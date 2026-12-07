@@ -177,6 +177,8 @@ export interface User {
   nickname?: string | null;
   /** Organizer account: sees the admin panel button. Not sent by the backend yet (see src/admin/access.ts). */
   isAdmin?: boolean;
+  /** `observer`: a read-only admin (club managers), granted from the admin panel. Null otherwise. */
+  adminRole?: 'observer' | null;
 }
 
 export interface Session {

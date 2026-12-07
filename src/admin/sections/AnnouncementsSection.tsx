@@ -2,7 +2,17 @@ import { useState } from 'react';
 import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, isoToLocalInput, localInputToIso, useAction, usePaged } from '../hooks';
 import { ANNOUNCEMENT_STATUS_NAMES, AUDIENCE_NAMES } from '../labels';
-import { Badge, EnumSelect, Feedback, JsonView, ListState, Pager, Section, TextField } from '../ui';
+import {
+  Badge,
+  EnumSelect,
+  Feedback,
+  JsonView,
+  ListState,
+  Pager,
+  Section,
+  TextField,
+  WriteOnly,
+} from '../ui';
 import type { AdminAnnouncement, AnnouncementStatus, Audience, Paged } from '../types';
 
 interface Draft {
@@ -237,34 +247,36 @@ function AnnouncementCard({
           {announcement.url && <p className="admin-muted">Bağlantı: {announcement.url}</p>}
         </>
       )}
-      <div className="admin-actions">
-        {status === 'SCHEDULED' && !editing && (
-          <>
-            <button type="button" className="admin-button" onClick={() => setEditing(true)}>
-              Düzenle
-            </button>
+      <WriteOnly>
+        <div className="admin-actions">
+          {status === 'SCHEDULED' && !editing && (
+            <>
+              <button type="button" className="admin-button" onClick={() => setEditing(true)}>
+                Düzenle
+              </button>
+              <button
+                type="button"
+                className="admin-button admin-button--danger"
+                disabled={action.busy}
+                onClick={() => void close('cancel')}
+              >
+                İptal et
+              </button>
+            </>
+          )}
+          {status === 'PUBLISHED' && (
             <button
               type="button"
-              className="admin-button admin-button--danger"
+              className="admin-button"
               disabled={action.busy}
-              onClick={() => void close('cancel')}
+              onClick={() => void close('archive')}
             >
-              İptal et
+              Arşivle (kullanıcılardan gizle)
             </button>
-          </>
-        )}
-        {status === 'PUBLISHED' && (
-          <button
-            type="button"
-            className="admin-button"
-            disabled={action.busy}
-            onClick={() => void close('archive')}
-          >
-            Arşivle (kullanıcılardan gizle)
-          </button>
-        )}
-      </div>
-      <Feedback error={action.error} notice={action.notice} />
+          )}
+        </div>
+        <Feedback error={action.error} notice={action.notice} />
+      </WriteOnly>
       <JsonView value={announcement} />
     </li>
   );
@@ -282,9 +294,11 @@ export function AnnouncementsSection() {
   );
   return (
     <>
-      <Section title="Yeni duyuru">
-        <AnnouncementForm initial={EMPTY} onDone={list.reload} />
-      </Section>
+      <WriteOnly>
+        <Section title="Yeni duyuru">
+          <AnnouncementForm initial={EMPTY} onDone={list.reload} />
+        </Section>
+      </WriteOnly>
       <Section title="Duyurular">
         <div className="admin-filters">
           <EnumSelect label="Durum" value={status} options={ANNOUNCEMENT_STATUS_NAMES} onChange={setStatus} />

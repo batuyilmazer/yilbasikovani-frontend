@@ -1,3 +1,10 @@
+import { useCanWrite } from './role';
+
+/** Renders its children only for the main admin (observers only look). */
+export function WriteOnly({ children }: { children: React.ReactNode }) {
+  return useCanWrite() ? <>{children}</> : null;
+}
+
 export function Feedback({ error, notice }: { error?: string; notice?: string }) {
   return (
     <>

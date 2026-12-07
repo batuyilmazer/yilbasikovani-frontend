@@ -35,6 +35,30 @@ export function setNoMatch(on: boolean): void {
   else localStorage.removeItem(NO_MATCH_KEY);
 }
 
+const OBSERVERS_KEY = 'mock:observers';
+
+export interface MockObserver {
+  matchingOptOut: boolean;
+  grantedBy: string;
+  createdAt: string;
+}
+
+/** Read-only admins by user id (backend K-025), kept across reloads like the accounts. */
+export const observers = {
+  all(): Record<string, MockObserver> {
+    return JSON.parse(localStorage.getItem(OBSERVERS_KEY) ?? '{}') as Record<string, MockObserver>;
+  },
+  get(userId: string): MockObserver | undefined {
+    return this.all()[userId];
+  },
+  set(userId: string, observer: MockObserver | null) {
+    const all = this.all();
+    if (observer) all[userId] = observer;
+    else delete all[userId];
+    localStorage.setItem(OBSERVERS_KEY, JSON.stringify(all));
+  },
+};
+
 /** The ready-made account: signs in with any password. */
 export const SEED_EMAIL = 'test@itu.edu.tr';
 

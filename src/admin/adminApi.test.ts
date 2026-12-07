@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiException } from '../api/apiFetch';
-import { adminFetch, adminLogin, clearAdminToken, getAdminToken, toQueryString } from './adminApi';
-import { isAdminUser } from './access';
+import {
+  adminFetch,
+  adminLogin,
+  clearAdminToken,
+  getAdminMode,
+  getAdminToken,
+  setAdminToken,
+  startObserverSession,
+  toQueryString,
+} from './adminApi';
+import { isAdminUser, isObserverUser } from './access';
 import type { User } from '../api/types';
 
 const json = (status: number, body: unknown) =>
@@ -46,6 +55,50 @@ describe('admin API client', () => {
     expect(getAdminToken()).toBeNull();
   });
 
+  it('keeps the token when an observer is refused an action (ADMIN_READ_ONLY)', async () => {
+    setAdminToken('observer-jwt', 'observer');
+    fetchMock.mockResolvedValueOnce(json(403, { error: 'ADMIN_READ_ONLY', message: 'read only' }));
+    await expect(adminFetch('/users/u1/suspend', { method: 'POST' })).rejects.toMatchObject({
+      code: 'ADMIN_READ_ONLY',
+    });
+    expect(getAdminToken()).toBe('observer-jwt');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("renews an observer's expired token from the user session and retries once", async () => {
+    setAdminToken('old-observer-jwt', 'observer');
+    fetchMock
+      .mockResolvedValueOnce(json(403, { error: 'FORBIDDEN', message: 'Admin access required' }))
+      .mockResolvedValueOnce(json(200, { access: 'new-observer-jwt' }))
+      .mockResolvedValueOnce(json(200, { overview: { ok: true } }));
+
+    await expect(adminFetch('/overview')).resolves.toEqual({ overview: { ok: true } });
+    expect(fetchMock.mock.calls[1][0]).toBe('/admin/observer/session');
+    expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get('Authorization')).toBe(
+      'Bearer new-observer-jwt'
+    );
+    expect(getAdminToken()).toBe('new-observer-jwt');
+    expect(getAdminMode()).toBe('observer');
+  });
+
+  it('drops the observer token when the role was taken back', async () => {
+    setAdminToken('observer-jwt', 'observer');
+    fetchMock
+      .mockResolvedValueOnce(json(403, { error: 'FORBIDDEN', message: 'Admin access required' }))
+      .mockResolvedValueOnce(json(403, { error: 'NOT_AN_OBSERVER', message: 'nope' }));
+
+    await expect(adminFetch('/overview')).rejects.toMatchObject({ code: 'NOT_AN_OBSERVER' });
+    expect(getAdminToken()).toBeNull();
+    expect(getAdminMode()).toBe('admin');
+  });
+
+  it('shares one observer session request between parallel callers', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { access: 'observer-jwt' }));
+    await Promise.all([startObserverSession(), startObserverSession()]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getAdminToken()).toBe('observer-jwt');
+  });
+
   it('keeps no token after a failed sign-in', async () => {
     fetchMock.mockResolvedValueOnce(json(401, { error: 'INVALID_CREDENTIALS', message: 'nope' }));
     await expect(adminLogin('admin@itu.edu.tr', 'wrong')).rejects.toMatchObject({
@@ -69,5 +122,11 @@ describe('isAdminUser', () => {
     expect(isAdminUser(user(), ['organizer@itu.edu.tr'])).toBe(true);
     expect(isAdminUser(user(), ['someone@itu.edu.tr'])).toBe(false);
     expect(isAdminUser(null, ['organizer@itu.edu.tr'])).toBe(false);
+  });
+
+  it('lets observers in, by their role', () => {
+    expect(isAdminUser(user({ adminRole: 'observer' }), [])).toBe(true);
+    expect(isObserverUser(user({ adminRole: 'observer' }))).toBe(true);
+    expect(isObserverUser(user({ adminRole: null }))).toBe(false);
   });
 });

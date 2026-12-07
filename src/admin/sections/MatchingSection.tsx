@@ -1,15 +1,20 @@
 import { useState } from 'react';
+import { hasErrorCode } from '../../api/errorMessages';
 import { DEPARTMENT_LABELS } from '../../api/types';
+import { useAppStatus } from '../../status/useAppStatus';
 import { adminFetch } from '../adminApi';
-import { PAGE_SIZE, useAction, useLoad, usePaged } from '../hooks';
+import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
 import { formatScore, hobbyList } from '../matchingFormat';
-import { Feedback, JsonView, ListState, Pager, Section, TextField } from '../ui';
+import { useAdminRole, useCanWrite } from '../role';
+import { Badge, Feedback, JsonView, ListState, Pager, Section, TextField, WriteOnly } from '../ui';
 import type {
   MatchingPreview,
   MatchingResetResult,
   MatchingRunResult,
   Paged,
+  PreviewPair,
   SoloParticipant,
+  StoredPreview,
   UnmatchedParticipant,
 } from '../types';
 
@@ -18,6 +23,182 @@ const RESET_CONFIRMATION_TEXT = 'Eşleşmeleri sil';
 
 const soloText = (solo: SoloParticipant | null) =>
   solo ? `${solo.firstName} ${solo.lastName} (${solo.email})` : 'Yok';
+
+const sideName = (side: PreviewPair['participantA']) =>
+  side.firstName || side.lastName ? `${side.firstName ?? ''} ${side.lastName ?? ''}`.trim() : side.userId;
+
+/** The summary both a fresh and a stored preview carry. */
+function PreviewSummary({ preview }: { preview: MatchingPreview }) {
+  return (
+    <dl className="admin-dl">
+      <dt>Uygun katılımcı</dt>
+      <dd>{preview.eligibleCount}</dd>
+      <dt>Oluşacak çift</dt>
+      <dd>{preview.pairCount}</dd>
+      <dt>Uyum puanı (ort / min / maks)</dt>
+      <dd>
+        {preview.score
+          ? `${formatScore(preview.score.average)} / ${formatScore(preview.score.min)} / ${formatScore(preview.score.max)}`
+          : '—'}
+      </dd>
+      <dt>Düşük puanlı çift</dt>
+      <dd>{preview.lowScorePairs}</dd>
+      <dt>Ortak hobisi olmayan çift</dt>
+      <dd>{preview.zeroCommonHobbyPairs}</dd>
+      <dt>Tek kalan</dt>
+      <dd>{soloText(preview.solo)}</dd>
+      {preview.suggestedPair && (
+        <>
+          <dt>Tek kalan için önerilen ikili</dt>
+          <dd className="admin-mono">
+            {preview.suggestedPair.participantAId} + {preview.suggestedPair.participantBId} (
+            {formatScore(preview.suggestedPair.score)})
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+function PreviewPairs({ pairs }: { pairs: PreviewPair[] }) {
+  if (!pairs.length) return null;
+  return (
+    <details className="admin-json" open={pairs.length <= 30}>
+      <summary>Çiftler ({pairs.length}, puana göre)</summary>
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>Kişi A</th>
+            <th>Kişi B</th>
+            <th>Puan</th>
+            <th>Ortak hobi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pairs.map((pair) => (
+            <tr key={`${pair.participantA.userId}|${pair.participantB.userId}`}>
+              <td>{sideName(pair.participantA)}</td>
+              <td>{sideName(pair.participantB)}</td>
+              <td className="admin-nowrap">
+                {formatScore(pair.score)} {pair.lowScore && <Badge tone="warn">Düşük</Badge>}
+              </td>
+              <td title={hobbyList(pair.commonHobbies)}>{pair.commonHobbies.length}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+/**
+ * `GET /matching/preview/latest` on open (no recomputing), `GET /matching/preview` on request.
+ * Observers may run it too: it is a GET and writes no matches.
+ */
+function Preview() {
+  const latest = useLoad(() =>
+    adminFetch<{ preview: StoredPreview }>('/matching/preview/latest').catch((error: unknown) => {
+      if (hasErrorCode(error, 'PREVIEW_NOT_FOUND')) return { preview: null };
+      throw error;
+    })
+  );
+  const run = useAction();
+  const stored = latest.data?.preview;
+
+  const runPreview = async () => {
+    const result = await run.run(() => adminFetch<{ preview: MatchingPreview }>('/matching/preview'));
+    if (result) latest.reload();
+  };
+
+  return (
+    <Section
+      title="Eşleştirme önizlemesi"
+      actions={
+        <button
+          type="button"
+          className="admin-button admin-button--primary"
+          onClick={() => void runPreview()}
+          disabled={run.busy}
+        >
+          {run.busy ? 'Önizleme çalışıyor...' : 'Önizleme çalıştır'}
+        </button>
+      }
+    >
+      <p className="admin-muted">
+        Önizleme algoritmayı baştan çalıştırır; kalabalık havuzda sunucuyu birkaç saniye yavaşlatabilir. Sonuç
+        kaydedilir ama gerçek eşleşme oluşturmaz.
+      </p>
+      <Feedback error={run.error || latest.error} />
+      {latest.loading && latest.data === null && <p className="admin-muted">Yükleniyor...</p>}
+      {latest.data && !stored && <p className="admin-muted">Henüz önizleme yok.</p>}
+      {stored && (
+        <>
+          <p>
+            Son önizleme: <strong>{formatDateTime(stored.createdAt)}</strong> · {stored.createdBy}
+          </p>
+          <PreviewSummary preview={stored} />
+          <p className="admin-muted">
+            Puan yüzde değil: 10 × ortak hobi + 6 × etiket benzerliği + 3 × aynı cevaplar.
+          </p>
+          <PreviewPairs pairs={stored.pairs ?? []} />
+          <JsonView value={stored} />
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** `POST /matching/run`: pairs everyone eligible and mails them. */
+function RunMatching({ onDone }: { onDone: () => void }) {
+  const run = useAction();
+  const [confirmRun, setConfirmRun] = useState(false);
+
+  const runMatching = async () => {
+    setConfirmRun(false);
+    const result = await run.run(
+      () => adminFetch<{ result: MatchingRunResult }>('/matching/run', { method: 'POST' }),
+      ({ result }) =>
+        `${result.pairCount} çift oluşturuldu, ${result.notified} kişiye mail kuyruğa alındı (seed ${result.seed}).` +
+        (result.solo ? ` Tek kalan: ${soloText(result.solo)}.` : '')
+    );
+    if (result) onDone();
+  };
+
+  return (
+    <Section title="Eşleştirmeyi çalıştır">
+      <p className="admin-muted">
+        Eşleştirme tüm uygun katılımcıları eşler ve eşleşenlere mail gönderir. Eşleşmeler açıklanmadan önce
+        aşağıdan sıfırlanabilir, ama giden mailler geri alınamaz.
+      </p>
+      {confirmRun ? (
+        <div className="admin-inline-form">
+          <span>Emin misin?</span>
+          <button
+            type="button"
+            className="admin-button admin-button--danger"
+            disabled={run.busy}
+            onClick={() => void runMatching()}
+          >
+            Evet, eşleştirmeyi çalıştır
+          </button>
+          <button type="button" className="admin-button" onClick={() => setConfirmRun(false)}>
+            Vazgeç
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="admin-button admin-button--primary"
+          disabled={run.busy}
+          onClick={() => setConfirmRun(true)}
+        >
+          Eşleştirmeyi çalıştır
+        </button>
+      )}
+      <Feedback error={run.error} notice={run.notice} />
+    </Section>
+  );
+}
 
 /** `POST /matching/reset`: deletes every match before the reveal so matching can run again. */
 function ResetMatching({ onReset }: { onReset: () => void }) {
@@ -66,15 +247,68 @@ function ResetMatching({ onReset }: { onReset: () => void }) {
   );
 }
 
+const OPT_OUT_MESSAGES = {
+  PHASE_NOT_OPEN: 'Bu tercih yalnızca kayıt fazlarında (eşleştirmeden önce) değiştirilebilir.',
+  ALREADY_MATCHED: 'Zaten eşleştin; tercih artık değiştirilemez.',
+};
+
 /**
- * `GET /matching/preview`, `POST /matching/run`, `POST /matching/reset`, `GET /matching/unmatched`,
- * `POST /matches`.
+ * The observer's own choice to stay out of matching (`GET/PUT /admin/observer/matching-opt-out`),
+ * the one write an observer may make. Only before matching (registration phases).
+ */
+function ObserverOptOut() {
+  const { phase } = useAppStatus();
+  const state = useLoad(() => adminFetch<{ matchingOptOut: boolean }>('/observer/matching-opt-out'));
+  const action = useAction(OPT_OUT_MESSAGES);
+  const open = phase === 'REGISTRATION_OPEN' || phase === 'REGISTRATION_CLOSED';
+  const optOut = state.data?.matchingOptOut;
+
+  const change = async (next: boolean) => {
+    const result = await action.run(
+      () =>
+        adminFetch<{ matchingOptOut: boolean }>('/observer/matching-opt-out', {
+          method: 'PUT',
+          body: { matchingOptOut: next },
+        }),
+      ({ matchingOptOut }) =>
+        matchingOptOut ? 'Eşleştirmeye katılmayacaksın.' : 'Eşleştirmeye katılacaksın.'
+    );
+    if (result) state.setData(result);
+  };
+
+  return (
+    <Section title="Eşleştirmeye katılım">
+      <p className="admin-muted">
+        Gözlemci olarak eşleştirmeye katılmamayı seçebilirsin; o zaman eşleştirmeye, önizlemeye ve
+        eşleşmesizler listesine girmezsin. Yalnızca kayıt fazlarında değiştirilebilir.
+      </p>
+      <Feedback error={state.error} />
+      {optOut !== undefined && (
+        <label className="admin-check">
+          <input
+            type="checkbox"
+            checked={optOut}
+            disabled={!open || action.busy}
+            onChange={(event) => void change(event.target.checked)}
+          />
+          Eşleştirmeye katılma
+        </label>
+      )}
+      {!open && phase && <p className="admin-muted">{OPT_OUT_MESSAGES.PHASE_NOT_OPEN}</p>}
+      <Feedback error={action.error} notice={action.notice} />
+    </Section>
+  );
+}
+
+/**
+ * Preview (`GET /matching/preview[/latest]`), `POST /matching/run`, `POST /matching/reset`,
+ * `GET /matching/unmatched`, `POST /matches`; for observers their matching opt-out.
  */
 export function MatchingSection() {
-  const preview = useLoad(() => adminFetch<{ preview: MatchingPreview }>('/matching/preview'));
-  const run = useAction();
+  const role = useAdminRole();
+  const canWrite = useCanWrite();
+  const [previewKey, setPreviewKey] = useState(0);
   const manual = useAction();
-  const [confirmRun, setConfirmRun] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const unmatched = usePaged(
     (page) =>
@@ -83,22 +317,9 @@ export function MatchingSection() {
       }),
     'unmatched'
   );
-
-  const runMatching = async () => {
-    setConfirmRun(false);
-    const result = await run.run(
-      () =>
-        adminFetch<{ result: MatchingRunResult }>('/matching/run', {
-          method: 'POST',
-        }),
-      ({ result }) =>
-        `${result.pairCount} çift oluşturuldu, ${result.notified} kişiye mail kuyruğa alındı (seed ${result.seed}).` +
-        (result.solo ? ` Tek kalan: ${soloText(result.solo)}.` : '')
-    );
-    if (result) {
-      preview.reload();
-      unmatched.reload();
-    }
+  const changed = () => {
+    setPreviewKey((key) => key + 1);
+    unmatched.reload();
   };
 
   const toggle = (id: string) =>
@@ -118,107 +339,30 @@ export function MatchingSection() {
     );
     if (result) {
       setPicked([]);
-      unmatched.reload();
-      preview.reload();
+      changed();
     }
   };
 
-  const p = preview.data?.preview;
   return (
     <>
-      <Section
-        title="Eşleştirme"
-        actions={
-          <button type="button" className="admin-button" onClick={preview.reload} disabled={preview.loading}>
-            Önizlemeyi yenile
-          </button>
-        }
-      >
-        <Feedback error={preview.error} />
-        {p && (
-          <>
-            <dl className="admin-dl">
-              <dt>Uygun katılımcı</dt>
-              <dd>{p.eligibleCount}</dd>
-              <dt>Oluşacak çift</dt>
-              <dd>{p.pairCount}</dd>
-              <dt>Uyum puanı (ort / min / maks)</dt>
-              <dd>
-                {p.score
-                  ? `${formatScore(p.score.average)} / ${formatScore(p.score.min)} / ${formatScore(p.score.max)}`
-                  : '—'}
-              </dd>
-              <dt>Düşük puanlı çift</dt>
-              <dd>{p.lowScorePairs}</dd>
-              <dt>Ortak hobisi olmayan çift</dt>
-              <dd>{p.zeroCommonHobbyPairs}</dd>
-              <dt>Tek kalan</dt>
-              <dd>{soloText(p.solo)}</dd>
-              {p.suggestedPair && (
-                <>
-                  <dt>Tek kalan için önerilen ikili</dt>
-                  <dd className="admin-mono">
-                    {p.suggestedPair.participantAId} + {p.suggestedPair.participantBId} (
-                    {formatScore(p.suggestedPair.score)})
-                  </dd>
-                </>
-              )}
-            </dl>
-            <p className="admin-muted">
-              Puan yüzde değil: 10 × ortak hobi + 6 × etiket benzerliği + 3 × aynı cevaplar.
-            </p>
-            <JsonView value={p} />
-          </>
-        )}
-        <p className="admin-muted">
-          Eşleştirme tüm uygun katılımcıları eşler ve eşleşenlere mail gönderir. Eşleşmeler açıklanmadan önce
-          aşağıdan sıfırlanabilir, ama giden mailler geri alınamaz.
-        </p>
-        {confirmRun ? (
-          <div className="admin-inline-form">
-            <span>Emin misin?</span>
-            <button
-              type="button"
-              className="admin-button admin-button--danger"
-              disabled={run.busy}
-              onClick={() => void runMatching()}
-            >
-              Evet, eşleştirmeyi çalıştır
-            </button>
-            <button type="button" className="admin-button" onClick={() => setConfirmRun(false)}>
-              Vazgeç
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="admin-button admin-button--primary"
-            disabled={run.busy}
-            onClick={() => setConfirmRun(true)}
-          >
-            Eşleştirmeyi çalıştır
-          </button>
-        )}
-        <Feedback error={run.error} notice={run.notice} />
-      </Section>
+      {role === 'observer' && <ObserverOptOut />}
+      <Preview key={previewKey} />
 
-      <Section title="Eşleştirmeyi sıfırla">
-        <ResetMatching
-          onReset={() => {
-            preview.reload();
-            unmatched.reload();
-          }}
-        />
-      </Section>
+      <WriteOnly>
+        <RunMatching onDone={changed} />
+        <Section title="Eşleştirmeyi sıfırla">
+          <ResetMatching onReset={changed} />
+        </Section>
+      </WriteOnly>
 
       <Section title="Eşleşmemiş uygun katılımcılar">
-        <p className="admin-muted">İki kişi seçip elle eşleştirebilirsin.</p>
+        {canWrite && <p className="admin-muted">İki kişi seçip elle eşleştirebilirsin.</p>}
         <ListState loading={unmatched.loading} error={unmatched.error} empty={!unmatched.items.length} />
         {unmatched.items.length > 0 && (
           <table className="admin-table">
             <thead>
               <tr>
-                <th aria-label="Seç" />
+                {canWrite && <th aria-label="Seç" />}
                 <th>Ad</th>
                 <th>E-posta</th>
                 <th>Bölüm</th>
@@ -231,14 +375,16 @@ export function MatchingSection() {
                   key={participant.userId}
                   className={picked.includes(participant.userId) ? 'is-selected' : ''}
                 >
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`${participant.firstName} ${participant.lastName} seç`}
-                      checked={picked.includes(participant.userId)}
-                      onChange={() => toggle(participant.userId)}
-                    />
-                  </td>
+                  {canWrite && (
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`${participant.firstName} ${participant.lastName} seç`}
+                        checked={picked.includes(participant.userId)}
+                        onChange={() => toggle(participant.userId)}
+                      />
+                    </td>
+                  )}
                   <td>
                     {participant.firstName} {participant.lastName}
                   </td>
@@ -251,15 +397,17 @@ export function MatchingSection() {
           </table>
         )}
         <Pager pagination={unmatched.pagination} page={unmatched.page} onPage={unmatched.setPage} />
-        <button
-          type="button"
-          className="admin-button admin-button--primary"
-          disabled={picked.length !== 2 || manual.busy}
-          onClick={() => void matchPicked()}
-        >
-          Seçilen ikisini eşleştir ({picked.length}/2)
-        </button>
-        <Feedback error={manual.error} notice={manual.notice} />
+        <WriteOnly>
+          <button
+            type="button"
+            className="admin-button admin-button--primary"
+            disabled={picked.length !== 2 || manual.busy}
+            onClick={() => void matchPicked()}
+          >
+            Seçilen ikisini eşleştir ({picked.length}/2)
+          </button>
+          <Feedback error={manual.error} notice={manual.notice} />
+        </WriteOnly>
       </Section>
     </>
   );

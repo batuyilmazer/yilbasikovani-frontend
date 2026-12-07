@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { AppState } from '../../api/types';
 import { PHASE_ORDER } from '../../status/phaseConfig';
 import { adminFetch } from '../adminApi';
 import { formatDateTime, isoToLocalInput, localInputToIso, useAction, useLoad } from '../hooks';
 import { PHASE_CONFIRMATION_TEXT, PHASE_NAMES } from '../labels';
+import { useCanWrite } from '../role';
 import { EnumSelect, Feedback, Section, TextField } from '../ui';
 import type { Settings } from '../types';
 
@@ -137,8 +138,25 @@ function PhaseForm({ settings, onSaved }: { settings: Settings; onSaved: (s: Set
   );
 }
 
+/** Observers see the dates and the phase without the forms. */
+function SettingsView({ settings }: { settings: Settings }) {
+  return (
+    <dl className="admin-dl">
+      <dt>Şu anki faz</dt>
+      <dd>{PHASE_NAMES[settings.currentState]}</dd>
+      {(Object.keys(DATE_LABELS) as DateField[]).map((field) => (
+        <Fragment key={field}>
+          <dt>{DATE_LABELS[field]}</dt>
+          <dd>{formatDateTime(settings[field])}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
 /** `GET/PATCH /admin/settings` and `POST /admin/phase`. */
 export function SettingsSection() {
+  const canWrite = useCanWrite();
   const { data, setData, loading, error } = useLoad(() =>
     adminFetch<{ settings: Settings }>('/settings').catch((err: unknown) => {
       // No settings yet (new season): the dates form creates them.
@@ -157,13 +175,21 @@ export function SettingsSection() {
         {loading && !data && <p className="admin-muted">Yükleniyor...</p>}
         {data && (
           <>
-            {!settings && <p className="admin-notice">Ayarlar henüz yok: üç tarihi de girip kaydet.</p>}
+            {!settings && (
+              <p className="admin-notice">
+                {canWrite ? 'Ayarlar henüz yok: üç tarihi de girip kaydet.' : 'Ayarlar henüz yok.'}
+              </p>
+            )}
             {settings && <p className="admin-muted">Son güncelleme: {formatDateTime(settings.updatedAt)}</p>}
-            <DatesForm key={settings?.updatedAt ?? 'new'} settings={settings} onSaved={save} />
+            {canWrite ? (
+              <DatesForm key={settings?.updatedAt ?? 'new'} settings={settings} onSaved={save} />
+            ) : (
+              settings && <SettingsView settings={settings} />
+            )}
           </>
         )}
       </Section>
-      {settings && (
+      {settings && canWrite && (
         <Section title="Faz">
           <PhaseForm key={settings.currentState} settings={settings} onSaved={save} />
         </Section>

@@ -12,9 +12,11 @@ import {
   Pager,
   Section,
   TextField,
+  WriteOnly,
 } from '../ui';
 import { hobbyList } from '../matchingFormat';
-import type { AdminUser, Paged } from '../types';
+import { useCanWrite } from '../role';
+import type { AdminObserver, AdminUser, Paged } from '../types';
 
 interface Filters {
   email: string;
@@ -110,14 +112,99 @@ function ReasonAction({
   );
 }
 
+const GRANT_MESSAGES = {
+  NOT_ELIGIBLE: 'Yalnızca doğrulanmış ve askıda olmayan kullanıcılar gözlemci yapılabilir.',
+};
+const sameEmail = (typed: string, email: string) =>
+  typed.trim().toLocaleLowerCase('en') === email.trim().toLocaleLowerCase('en');
+
+/**
+ * `POST /admin/observers`: the main admin grants read-only access. The person's email is typed
+ * again so the wrong row cannot be granted by a slip; the backend checks it as well.
+ */
+function GrantObserver({ user, onGranted }: { user: AdminUser; onGranted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const action = useAction(GRANT_MESSAGES);
+
+  const grant = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const result = await action.run(
+      () =>
+        adminFetch<{ observer: unknown }>('/observers', {
+          method: 'POST',
+          body: { userId: user.id, confirmEmail: typed.trim() },
+        }),
+      'Gözlemci yapıldı. Admin panelini salt okunur görebilir.'
+    );
+    if (result) {
+      setOpen(false);
+      setTyped('');
+      onGranted();
+    }
+  };
+
+  if (!open)
+    return (
+      <>
+        <button type="button" className="admin-button" onClick={() => setOpen(true)}>
+          Gözlemci yap
+        </button>
+        <Feedback notice={action.notice} />
+      </>
+    );
+  return (
+    <form className="admin-form admin-card" onSubmit={(event) => void grant(event)}>
+      <p className="admin-muted">
+        Gözlemci, admin panelindeki her şeyi (kullanıcılar, eşleşmeler, mesajlar, raporlar) görür ama hiçbir
+        işlem yapamaz. Onaylamak için kişinin e-postasını yaz.
+      </p>
+      <TextField
+        label="Kişinin e-postası"
+        value={typed}
+        onChange={setTyped}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={user.email}
+      />
+      <Feedback error={action.error} />
+      <div className="admin-actions">
+        <button
+          type="submit"
+          className="admin-button admin-button--primary"
+          disabled={action.busy || !sameEmail(typed, user.email)}
+        >
+          Gözlemci yap
+        </button>
+        <button
+          type="button"
+          className="admin-button"
+          onClick={() => {
+            setOpen(false);
+            setTyped('');
+            action.clear();
+          }}
+        >
+          Vazgeç
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function UserDetail({
   id,
+  observer,
   onChanged,
   onDeleted,
+  onObserversChanged,
 }: {
   id: string;
+  /** Set when this user is an observer (from `GET /admin/observers`). */
+  observer: AdminObserver | undefined;
   onChanged: () => void;
   onDeleted: () => void;
+  onObserversChanged: () => void;
 }) {
   const { data, setData, loading, error } = useLoad(
     () => adminFetch<{ user: AdminUser & Record<string, unknown> }>(`/users/${segment(id)}`),
@@ -154,6 +241,7 @@ function UserDetail({
     <div className="admin-detail">
       <h3 className="admin-subtitle">
         {user.email} <UserBadges user={user} />
+        {observer && <Badge tone="neutral">Gözlemci</Badge>}
       </h3>
       <dl className="admin-dl">
         <dt>Ad</dt>
@@ -189,83 +277,210 @@ function UserDetail({
         )}
       </dl>
 
-      <div className="admin-actions">
-        {user.isSuspended ? (
-          <button
-            type="button"
-            className="admin-button"
-            disabled={action.busy}
-            onClick={() => void post('unsuspend', 'Askı kaldırıldı.')}
-          >
-            Askıyı kaldır
-          </button>
-        ) : (
-          <ReasonAction
-            label="Askıya al"
-            danger
-            busy={action.busy}
-            onSubmit={(reason) => void post('suspend', 'Askıya alındı.', { reason })}
-          />
-        )}
-        {isLocked(user) && (
-          <button
-            type="button"
-            className="admin-button"
-            disabled={action.busy}
-            onClick={() => void post('unlock', 'Kilit açıldı.')}
-          >
-            Kilidi aç
-          </button>
-        )}
-        {!user.emailVerified && (
-          <button
-            type="button"
-            className="admin-button"
-            disabled={action.busy}
-            onClick={() => void post('verify-email', 'E-posta doğrulandı.')}
-          >
-            E-postayı doğrula
-          </button>
-        )}
-        {user.nickname && (
-          <ReasonAction
-            label="Takma adı sıfırla"
-            busy={action.busy}
-            onSubmit={(reason) => void post('reset-nickname', 'Takma ad sıfırlandı.', { reason })}
-          />
-        )}
-      </div>
-      <Feedback error={action.error} notice={action.notice} />
-
-      <details className="admin-danger-zone">
-        <summary>Kullanıcıyı sil</summary>
-        <p className="admin-muted">
-          Hesap, katılımcı kaydı ve eşleşmeleri kalıcı olarak silinir. Onaylamak için e-posta adresini yaz.
-        </p>
-        <div className="admin-inline-form">
-          <input
-            aria-label="Silmeyi onaylamak için e-posta"
-            value={confirmDelete}
-            onChange={(event) => setConfirmDelete(event.target.value)}
-            placeholder={user.email}
-          />
-          <button
-            type="button"
-            className="admin-button admin-button--danger"
-            disabled={action.busy || confirmDelete.trim() !== user.email}
-            onClick={() => void remove()}
-          >
-            Kalıcı olarak sil
-          </button>
+      <WriteOnly>
+        <div className="admin-actions">
+          {user.isSuspended ? (
+            <button
+              type="button"
+              className="admin-button"
+              disabled={action.busy}
+              onClick={() => void post('unsuspend', 'Askı kaldırıldı.')}
+            >
+              Askıyı kaldır
+            </button>
+          ) : (
+            <ReasonAction
+              label="Askıya al"
+              danger
+              busy={action.busy}
+              onSubmit={(reason) => void post('suspend', 'Askıya alındı.', { reason })}
+            />
+          )}
+          {isLocked(user) && (
+            <button
+              type="button"
+              className="admin-button"
+              disabled={action.busy}
+              onClick={() => void post('unlock', 'Kilit açıldı.')}
+            >
+              Kilidi aç
+            </button>
+          )}
+          {!user.emailVerified && (
+            <button
+              type="button"
+              className="admin-button"
+              disabled={action.busy}
+              onClick={() => void post('verify-email', 'E-posta doğrulandı.')}
+            >
+              E-postayı doğrula
+            </button>
+          )}
+          {user.nickname && (
+            <ReasonAction
+              label="Takma adı sıfırla"
+              busy={action.busy}
+              onSubmit={(reason) => void post('reset-nickname', 'Takma ad sıfırlandı.', { reason })}
+            />
+          )}
         </div>
-      </details>
+        <Feedback error={action.error} notice={action.notice} />
+        {!observer && <GrantObserver user={user} onGranted={onObserversChanged} />}
+
+        <details className="admin-danger-zone">
+          <summary>Kullanıcıyı sil</summary>
+          <p className="admin-muted">
+            Hesap, katılımcı kaydı ve eşleşmeleri kalıcı olarak silinir. Onaylamak için e-posta adresini yaz.
+          </p>
+          <div className="admin-inline-form">
+            <input
+              aria-label="Silmeyi onaylamak için e-posta"
+              value={confirmDelete}
+              onChange={(event) => setConfirmDelete(event.target.value)}
+              placeholder={user.email}
+            />
+            <button
+              type="button"
+              className="admin-button admin-button--danger"
+              disabled={action.busy || confirmDelete.trim() !== user.email}
+              onClick={() => void remove()}
+            >
+              Kalıcı olarak sil
+            </button>
+          </div>
+        </details>
+      </WriteOnly>
 
       <JsonView value={user} label="Tüm kayıt (eşleşmeler, oturumlar)" />
     </div>
   );
 }
 
-/** `GET /admin/users` with filters, and the actions on one user. */
+const observerName = (observer: AdminObserver) =>
+  observer.firstName || observer.lastName
+    ? `${observer.firstName ?? ''} ${observer.lastName ?? ''}`.trim()
+    : '—';
+
+/** One observer row; the main admin can take the role back (`DELETE /admin/observers/:userId`). */
+function ObserverRow({
+  observer,
+  onOpen,
+  onRevoked,
+}: {
+  observer: AdminObserver;
+  onOpen: () => void;
+  onRevoked: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const action = useAction();
+  const canWrite = useCanWrite();
+
+  const revoke = async () => {
+    const result = await action.run(() =>
+      adminFetch(`/observers/${segment(observer.userId)}`, { method: 'DELETE' })
+    );
+    if (result) onRevoked();
+  };
+
+  return (
+    <tr>
+      <td>
+        <button type="button" className="admin-link" onClick={onOpen}>
+          {observer.email}
+        </button>
+      </td>
+      <td>{observerName(observer)}</td>
+      <td>
+        <span className="admin-badges">
+          {observer.active ? (
+            <Badge tone="good">Etkin</Badge>
+          ) : (
+            <Badge tone="warn">Etkin değil (doğrulanmamış ya da askıda)</Badge>
+          )}
+          {observer.matchingOptOut && <Badge tone="neutral">Eşleştirmeye katılmıyor</Badge>}
+        </span>
+      </td>
+      <td>
+        {observer.grantedBy} · {formatDateTime(observer.createdAt)}
+      </td>
+      {canWrite && (
+        <td className="admin-nowrap">
+          {confirming ? (
+            <span className="admin-inline-form">
+              <button
+                type="button"
+                className="admin-button admin-button--danger"
+                disabled={action.busy}
+                onClick={() => void revoke()}
+              >
+                Evet, geri al
+              </button>
+              <button type="button" className="admin-button" onClick={() => setConfirming(false)}>
+                Vazgeç
+              </button>
+            </span>
+          ) : (
+            <button type="button" className="admin-button" onClick={() => setConfirming(true)}>
+              Yetkiyi geri al
+            </button>
+          )}
+          <Feedback error={action.error} />
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function ObserversList({
+  observers,
+  loading,
+  error,
+  onOpen,
+  onChanged,
+}: {
+  observers: AdminObserver[];
+  loading: boolean;
+  error: string;
+  onOpen: (userId: string) => void;
+  onChanged: () => void;
+}) {
+  return (
+    <Section title="Gözlemciler">
+      <p className="admin-muted">
+        Gözlemciler admin panelini kendi hesaplarıyla, şifresiz ve salt okunur açar. Yeni gözlemci, kullanıcı
+        detayındaki "Gözlemci yap" ile eklenir. Yetki geri alınınca eşleştirmeye katılmama tercihi de silinir.
+      </p>
+      <ListState loading={loading} error={error} empty={!observers.length} />
+      {observers.length > 0 && (
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>E-posta</th>
+              <th>Ad</th>
+              <th>Durum</th>
+              <th>Veren · tarih</th>
+              <WriteOnly>
+                <th aria-label="İşlemler" />
+              </WriteOnly>
+            </tr>
+          </thead>
+          <tbody>
+            {observers.map((observer) => (
+              <ObserverRow
+                key={observer.userId}
+                observer={observer}
+                onOpen={() => onOpen(observer.userId)}
+                onRevoked={onChanged}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
+  );
+}
+
+/** `GET /admin/users` with filters, the actions on one user, and the observers. */
 export function UsersSection({ focusUserId }: { focusUserId?: string | null }) {
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [filters, setFilters] = useState<Filters>(EMPTY);
@@ -275,105 +490,124 @@ export function UsersSection({ focusUserId }: { focusUserId?: string | null }) {
     (page) => adminFetch<Paged<AdminUser>>('/users', { query: { ...filters, page, pageSize: PAGE_SIZE } }),
     JSON.stringify(filters)
   );
+  const observers = useLoad(() => adminFetch<{ observers: AdminObserver[] }>('/observers'));
+  const observerList = observers.data?.observers ?? [];
   const set =
     <K extends keyof Filters>(key: K) =>
     (value: Filters[K]) =>
       setDraft((current) => ({ ...current, [key]: value }));
 
   return (
-    <Section title="Kullanıcılar">
-      <form
-        className="admin-filters"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setFilters(draft);
-        }}
-      >
-        <TextField label="E-posta" value={draft.email} onChange={set('email')} />
-        <TextField label="Ad" value={draft.firstName} onChange={set('firstName')} />
-        <TextField label="Soyad" value={draft.lastName} onChange={set('lastName')} />
-        <BoolSelect label="Doğrulanmış" value={draft.emailVerified} onChange={set('emailVerified')} />
-        <BoolSelect label="Askıda" value={draft.isSuspended} onChange={set('isSuspended')} />
-        <BoolSelect
-          label="Katılımcı"
-          value={draft.hasParticipant}
-          onChange={set('hasParticipant')}
-          yes="Var"
-          no="Yok"
-        />
-        <EnumSelect
-          label="Bölüm"
-          value={draft.department}
-          options={DEPARTMENT_LABELS}
-          onChange={set('department')}
-        />
-        <EnumSelect label="Cinsiyet" value={draft.gender} options={GENDER_LABELS} onChange={set('gender')} />
-        <div className="admin-filters__buttons">
-          <button type="submit" className="admin-button admin-button--primary">
-            Ara
-          </button>
-          <button
-            type="button"
-            className="admin-button"
-            onClick={() => {
-              setDraft(EMPTY);
-              setFilters(EMPTY);
-            }}
-          >
-            Temizle
-          </button>
-        </div>
-      </form>
-
-      <div className="admin-split">
-        <div>
-          <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
-          {list.items.length > 0 && (
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>E-posta</th>
-                  <th>Ad</th>
-                  <th>Durum</th>
-                  <th>Kayıt</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((user) => (
-                  <tr
-                    key={user.id}
-                    className={selected === user.id ? 'is-selected' : ''}
-                    onClick={() => setSelected(user.id)}
-                  >
-                    <td>
-                      <button type="button" className="admin-link" onClick={() => setSelected(user.id)}>
-                        {user.email}
-                      </button>
-                    </td>
-                    <td>{fullName(user)}</td>
-                    <td>
-                      <UserBadges user={user} />
-                    </td>
-                    <td>{formatDateTime(user.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
-        </div>
-        {selected && (
-          <UserDetail
-            key={selected}
-            id={selected}
-            onChanged={list.reload}
-            onDeleted={() => {
-              setSelected(null);
-              list.reload();
-            }}
+    <>
+      <Section title="Kullanıcılar">
+        <form
+          className="admin-filters"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setFilters(draft);
+          }}
+        >
+          <TextField label="E-posta" value={draft.email} onChange={set('email')} />
+          <TextField label="Ad" value={draft.firstName} onChange={set('firstName')} />
+          <TextField label="Soyad" value={draft.lastName} onChange={set('lastName')} />
+          <BoolSelect label="Doğrulanmış" value={draft.emailVerified} onChange={set('emailVerified')} />
+          <BoolSelect label="Askıda" value={draft.isSuspended} onChange={set('isSuspended')} />
+          <BoolSelect
+            label="Katılımcı"
+            value={draft.hasParticipant}
+            onChange={set('hasParticipant')}
+            yes="Var"
+            no="Yok"
           />
-        )}
-      </div>
-    </Section>
+          <EnumSelect
+            label="Bölüm"
+            value={draft.department}
+            options={DEPARTMENT_LABELS}
+            onChange={set('department')}
+          />
+          <EnumSelect
+            label="Cinsiyet"
+            value={draft.gender}
+            options={GENDER_LABELS}
+            onChange={set('gender')}
+          />
+          <div className="admin-filters__buttons">
+            <button type="submit" className="admin-button admin-button--primary">
+              Ara
+            </button>
+            <button
+              type="button"
+              className="admin-button"
+              onClick={() => {
+                setDraft(EMPTY);
+                setFilters(EMPTY);
+              }}
+            >
+              Temizle
+            </button>
+          </div>
+        </form>
+
+        <div className="admin-split">
+          <div>
+            <ListState loading={list.loading} error={list.error} empty={!list.items.length} />
+            {list.items.length > 0 && (
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>E-posta</th>
+                    <th>Ad</th>
+                    <th>Durum</th>
+                    <th>Kayıt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.items.map((user) => (
+                    <tr
+                      key={user.id}
+                      className={selected === user.id ? 'is-selected' : ''}
+                      onClick={() => setSelected(user.id)}
+                    >
+                      <td>
+                        <button type="button" className="admin-link" onClick={() => setSelected(user.id)}>
+                          {user.email}
+                        </button>
+                      </td>
+                      <td>{fullName(user)}</td>
+                      <td>
+                        <UserBadges user={user} />
+                      </td>
+                      <td>{formatDateTime(user.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <Pager pagination={list.pagination} page={list.page} onPage={list.setPage} />
+          </div>
+          {selected && (
+            <UserDetail
+              key={selected}
+              id={selected}
+              observer={observerList.find((observer) => observer.userId === selected)}
+              onChanged={list.reload}
+              onDeleted={() => {
+                setSelected(null);
+                list.reload();
+                observers.reload();
+              }}
+              onObserversChanged={observers.reload}
+            />
+          )}
+        </div>
+      </Section>
+      <ObserversList
+        observers={observerList}
+        loading={observers.loading}
+        error={observers.error}
+        onOpen={setSelected}
+        onChanged={observers.reload}
+      />
+    </>
   );
 }

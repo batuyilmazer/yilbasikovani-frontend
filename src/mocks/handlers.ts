@@ -11,6 +11,7 @@ import {
   getPhase,
   hasNoMatch,
   makeAnswer,
+  observers,
   saveUser,
   seedUser,
   session,
@@ -222,7 +223,7 @@ export const handlers = [
     '/me',
     authed(() =>
       HttpResponse.json({
-        user: db.user,
+        user: { ...db.user, adminRole: observers.get(db.user.id) ? 'observer' : null },
         sessions: [
           {
             userAgent: navigator.userAgent,

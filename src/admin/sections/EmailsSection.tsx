@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { adminFetch } from '../adminApi';
 import { useAction } from '../hooks';
 import { AUDIENCE_NAMES, EMAIL_TYPE_NAMES, type EmailType } from '../labels';
+import { useCanWrite } from '../role';
 import { EnumSelect, Feedback, Section } from '../ui';
 import type { Audience } from '../types';
 
@@ -20,6 +21,7 @@ export function EmailsSection() {
   const action = useAction();
   // The reminder works out its own recipients (people with unanswered questions).
   const computed = type === 'UNANSWERED_QUESTIONS_REMINDER';
+  const canWrite = useCanWrite();
 
   const send = (dryRun: boolean) =>
     action.run(
@@ -35,6 +37,15 @@ export function EmailsSection() {
         dryRun
           ? `${result.recipientCount} kişiye gidecek.`
           : `${result.recipientCount} mail gönderim kuyruğuna alındı.`
+    );
+
+  if (!canWrite)
+    return (
+      <Section title="Toplu mail">
+        <p className="admin-muted">
+          Toplu maili yalnızca ana admin gönderebilir. Gönderilen mailler işlem kaydında görünür.
+        </p>
+      </Section>
     );
 
   return (

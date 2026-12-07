@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { adminFetch } from '../adminApi';
 import { formatDateTime, useAction, useLoad } from '../hooks';
+import { useCanWrite } from '../role';
 import { Badge, Feedback, Section } from '../ui';
 import type { FeatureState, Paged } from '../types';
 
@@ -10,6 +11,7 @@ function FeatureRow({ feature, onSaved }: { feature: FeatureState; onSaved: (f: 
   );
   const [configError, setConfigError] = useState('');
   const action = useAction();
+  const canWrite = useCanWrite();
 
   const patch = async (body: { enabled?: boolean; config?: unknown }, notice: string) => {
     const result = await action.run(
@@ -38,32 +40,40 @@ function FeatureRow({ feature, onSaved }: { feature: FeatureState; onSaved: (f: 
       <div className="admin-card__header">
         <strong>{feature.key}</strong>
         <Badge tone={feature.enabled ? 'good' : 'bad'}>{feature.enabled ? 'Açık' : 'Kapalı'}</Badge>
-        <button
-          type="button"
-          className={`admin-button ${feature.enabled ? 'admin-button--danger' : 'admin-button--primary'}`}
-          disabled={action.busy}
-          onClick={() =>
-            void patch({ enabled: !feature.enabled }, feature.enabled ? 'Kapatıldı.' : 'Açıldı.')
-          }
-        >
-          {feature.enabled ? 'Kapat' : 'Aç'}
-        </button>
+        {canWrite && (
+          <button
+            type="button"
+            className={`admin-button ${feature.enabled ? 'admin-button--danger' : 'admin-button--primary'}`}
+            disabled={action.busy}
+            onClick={() =>
+              void patch({ enabled: !feature.enabled }, feature.enabled ? 'Kapatıldı.' : 'Açıldı.')
+            }
+          >
+            {feature.enabled ? 'Kapat' : 'Aç'}
+          </button>
+        )}
       </div>
       <p className="admin-muted">
         {feature.description} · son değişiklik {formatDateTime(feature.updatedAt)}
       </p>
       <details>
         <summary>Ayar (config, JSON)</summary>
-        <textarea
-          className="admin-textarea admin-mono"
-          rows={4}
-          value={config}
-          onChange={(event) => setConfig(event.target.value)}
-        />
-        {configError && <p className="admin-error">{configError}</p>}
-        <button type="button" className="admin-button" disabled={action.busy} onClick={saveConfig}>
-          Ayarı kaydet
-        </button>
+        {canWrite ? (
+          <>
+            <textarea
+              className="admin-textarea admin-mono"
+              rows={4}
+              value={config}
+              onChange={(event) => setConfig(event.target.value)}
+            />
+            {configError && <p className="admin-error">{configError}</p>}
+            <button type="button" className="admin-button" disabled={action.busy} onClick={saveConfig}>
+              Ayarı kaydet
+            </button>
+          </>
+        ) : (
+          <pre className="admin-mono">{config || '—'}</pre>
+        )}
       </details>
       <Feedback error={action.error} notice={action.notice} />
     </li>

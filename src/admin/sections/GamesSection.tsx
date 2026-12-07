@@ -2,7 +2,18 @@ import { useState } from 'react';
 import { adminFetch, segment } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useAction, useLoad, usePaged } from '../hooks';
 import { GAME_STATUS_NAMES } from '../labels';
-import { Badge, BoolSelect, EnumSelect, Feedback, ListState, Pager, Section, TextField } from '../ui';
+import { useCanWrite } from '../role';
+import {
+  Badge,
+  BoolSelect,
+  EnumSelect,
+  Feedback,
+  ListState,
+  Pager,
+  Section,
+  TextField,
+  WriteOnly,
+} from '../ui';
 import { DrawingView } from '../../games/drawGuess/DrawingView';
 import type { Drawing } from '../../games/drawGuess/types';
 import type { AdminDrawGuess, AdminWordRaceGame, GameStatus, GameTopic, Paged, TopicWord } from '../types';
@@ -48,34 +59,36 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
       <h3 className="admin-subtitle">
         {topic.name} · {topic.wordCount} kelime
       </h3>
-      <label className="admin-field">
-        <span>Kelimeler ({WORDS_HINT})</span>
-        <textarea
-          className="admin-textarea"
-          rows={4}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </label>
-      <div className="admin-actions">
-        <button
-          type="button"
-          className="admin-button admin-button--primary"
-          disabled={action.busy || !text.trim()}
-          onClick={() => void change('POST')}
-        >
-          Ekle
-        </button>
-        <button
-          type="button"
-          className="admin-button admin-button--danger"
-          disabled={action.busy || !text.trim()}
-          onClick={() => void change('DELETE')}
-        >
-          Sil
-        </button>
-      </div>
-      <Feedback error={action.error} notice={action.notice} />
+      <WriteOnly>
+        <label className="admin-field">
+          <span>Kelimeler ({WORDS_HINT})</span>
+          <textarea
+            className="admin-textarea"
+            rows={4}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </label>
+        <div className="admin-actions">
+          <button
+            type="button"
+            className="admin-button admin-button--primary"
+            disabled={action.busy || !text.trim()}
+            onClick={() => void change('POST')}
+          >
+            Ekle
+          </button>
+          <button
+            type="button"
+            className="admin-button admin-button--danger"
+            disabled={action.busy || !text.trim()}
+            onClick={() => void change('DELETE')}
+          >
+            Sil
+          </button>
+        </div>
+        <Feedback error={action.error} notice={action.notice} />
+      </WriteOnly>
       <ListState loading={words.loading} error={words.error} empty={!words.items.length} />
       <p className="admin-words">
         {words.items.map((word) => (
@@ -103,6 +116,7 @@ function TopicRow({
   const [name, setName] = useState(topic.name);
   const [editing, setEditing] = useState(false);
   const action = useAction();
+  const canWrite = useCanWrite();
   const patch = async (body: { name?: string; isActive?: boolean }) => {
     const result = await action.run(() =>
       adminFetch(`/games/topics/${segment(topic.id)}`, { method: 'PATCH', body })
@@ -148,19 +162,21 @@ function TopicRow({
       <td>
         <Badge tone={topic.isActive ? 'good' : 'neutral'}>{topic.isActive ? 'Aktif' : 'Pasif'}</Badge>
       </td>
-      <td className="admin-nowrap">
-        <button type="button" className="admin-button" onClick={() => setEditing((v) => !v)}>
-          {editing ? 'Vazgeç' : 'Adı değiştir'}
-        </button>
-        <button
-          type="button"
-          className="admin-button"
-          disabled={action.busy}
-          onClick={() => void patch({ isActive: !topic.isActive })}
-        >
-          {topic.isActive ? 'Pasifleştir' : 'Aktifleştir'}
-        </button>
-      </td>
+      {canWrite && (
+        <td className="admin-nowrap">
+          <button type="button" className="admin-button" onClick={() => setEditing((v) => !v)}>
+            {editing ? 'Vazgeç' : 'Adı değiştir'}
+          </button>
+          <button
+            type="button"
+            className="admin-button"
+            disabled={action.busy}
+            onClick={() => void patch({ isActive: !topic.isActive })}
+          >
+            {topic.isActive ? 'Pasifleştir' : 'Aktifleştir'}
+          </button>
+        </td>
+      )}
     </tr>
   );
 }
@@ -197,30 +213,32 @@ function Topics() {
 
   return (
     <Section title="Kelime yarışı konuları">
-      <form className="admin-form" onSubmit={(event) => void add(event)}>
-        <div className="admin-row">
-          <TextField label="Yeni konu" value={name} maxLength={80} onChange={setName} />
-        </div>
-        <label className="admin-field">
-          <span>İlk kelimeler (isteğe bağlı; {WORDS_HINT})</span>
-          <textarea
-            className="admin-textarea"
-            rows={3}
-            value={words}
-            onChange={(event) => setWords(event.target.value)}
-          />
-        </label>
-        <div>
-          <button
-            type="submit"
-            className="admin-button admin-button--primary"
-            disabled={create.busy || !name.trim()}
-          >
-            Konu ekle
-          </button>
-        </div>
-        <Feedback error={create.error} notice={create.notice} />
-      </form>
+      <WriteOnly>
+        <form className="admin-form" onSubmit={(event) => void add(event)}>
+          <div className="admin-row">
+            <TextField label="Yeni konu" value={name} maxLength={80} onChange={setName} />
+          </div>
+          <label className="admin-field">
+            <span>İlk kelimeler (isteğe bağlı; {WORDS_HINT})</span>
+            <textarea
+              className="admin-textarea"
+              rows={3}
+              value={words}
+              onChange={(event) => setWords(event.target.value)}
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              className="admin-button admin-button--primary"
+              disabled={create.busy || !name.trim()}
+            >
+              Konu ekle
+            </button>
+          </div>
+          <Feedback error={create.error} notice={create.notice} />
+        </form>
+      </WriteOnly>
       <div className="admin-filters">
         <BoolSelect label="Durum" value={isActive} onChange={setIsActive} yes="Aktif" no="Pasif" />
       </div>
@@ -234,7 +252,9 @@ function Topics() {
                   <th>Konu</th>
                   <th>Kelime</th>
                   <th>Durum</th>
-                  <th aria-label="İşlemler" />
+                  <WriteOnly>
+                    <th aria-label="İşlemler" />
+                  </WriteOnly>
                 </tr>
               </thead>
               <tbody>

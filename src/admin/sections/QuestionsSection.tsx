@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { adminFetch } from '../adminApi';
 import { PAGE_SIZE, formatDateTime, useAction, usePaged } from '../hooks';
-import { Badge, BoolSelect, Feedback, ListState, Pager, Section } from '../ui';
+import { useCanWrite } from '../role';
+import { Badge, BoolSelect, Feedback, ListState, Pager, Section, WriteOnly } from '../ui';
 import type { AdminQuestion, Paged } from '../types';
 
 function QuestionRow({
@@ -14,6 +15,7 @@ function QuestionRow({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(question.text);
   const action = useAction();
+  const canWrite = useCanWrite();
 
   const patch = async (body: { text?: string; isActive?: boolean }, notice: string) => {
     const result = await action.run(
@@ -64,26 +66,28 @@ function QuestionRow({
       </td>
       <td>{question._count?.answers ?? '—'}</td>
       <td>{formatDateTime(question.createdAt)}</td>
-      <td className="admin-nowrap">
-        {!editing && (
-          <button type="button" className="admin-button" onClick={() => setEditing(true)}>
-            Düzenle
+      {canWrite && (
+        <td className="admin-nowrap">
+          {!editing && (
+            <button type="button" className="admin-button" onClick={() => setEditing(true)}>
+              Düzenle
+            </button>
+          )}
+          <button
+            type="button"
+            className="admin-button"
+            disabled={action.busy}
+            onClick={() =>
+              void patch(
+                { isActive: !question.isActive },
+                question.isActive ? 'Pasifleştirildi.' : 'Aktifleştirildi.'
+              )
+            }
+          >
+            {question.isActive ? 'Pasifleştir' : 'Aktifleştir'}
           </button>
-        )}
-        <button
-          type="button"
-          className="admin-button"
-          disabled={action.busy}
-          onClick={() =>
-            void patch(
-              { isActive: !question.isActive },
-              question.isActive ? 'Pasifleştirildi.' : 'Aktifleştirildi.'
-            )
-          }
-        >
-          {question.isActive ? 'Pasifleştir' : 'Aktifleştir'}
-        </button>
-      </td>
+        </td>
+      )}
     </tr>
   );
 }
@@ -114,23 +118,25 @@ export function QuestionsSection() {
 
   return (
     <Section title="Keşif soruları">
-      <form className="admin-inline-form" onSubmit={(event) => void add(event)}>
-        <input
-          aria-label="Yeni soru"
-          placeholder="Yeni soru (en fazla 255 karakter)"
-          value={text}
-          maxLength={255}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="admin-button admin-button--primary"
-          disabled={create.busy || !text.trim()}
-        >
-          Ekle
-        </button>
-      </form>
-      <Feedback error={create.error} notice={create.notice} />
+      <WriteOnly>
+        <form className="admin-inline-form" onSubmit={(event) => void add(event)}>
+          <input
+            aria-label="Yeni soru"
+            placeholder="Yeni soru (en fazla 255 karakter)"
+            value={text}
+            maxLength={255}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <button
+            type="submit"
+            className="admin-button admin-button--primary"
+            disabled={create.busy || !text.trim()}
+          >
+            Ekle
+          </button>
+        </form>
+        <Feedback error={create.error} notice={create.notice} />
+      </WriteOnly>
       <div className="admin-filters">
         <BoolSelect label="Durum" value={isActive} onChange={setIsActive} yes="Aktif" no="Pasif" />
       </div>
@@ -143,7 +149,9 @@ export function QuestionsSection() {
               <th>Durum</th>
               <th>Cevap</th>
               <th>Eklenme</th>
-              <th aria-label="İşlemler" />
+              <WriteOnly>
+                <th aria-label="İşlemler" />
+              </WriteOnly>
             </tr>
           </thead>
           <tbody>
