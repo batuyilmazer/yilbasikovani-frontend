@@ -95,10 +95,12 @@ export function Badge({
 
 /**
  * Marks a pair's score: "Düşük" (a candidate for a manual fix), or "Önceden belirlendi" for a
- * pair the admin set before matching, whose low score is expected and needs no fix.
+ * pair the admin set before matching, whose low score is expected and needs no fix. Observers do
+ * not see which pairs were set in advance.
  */
 export function ScoreBadge({ lowScore, preset }: { lowScore: boolean; preset?: boolean }) {
-  if (preset) return <Badge tone="neutral">Önceden belirlendi</Badge>;
+  const canWrite = useCanWrite();
+  if (preset && canWrite) return <Badge tone="neutral">Önceden belirlendi</Badge>;
   return lowScore ? <Badge tone="warn">Düşük</Badge> : null;
 }
 

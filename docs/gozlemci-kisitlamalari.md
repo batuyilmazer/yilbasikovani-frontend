@@ -48,8 +48,14 @@ Dosya: `src/admin/sections/OverviewSection.tsx`
 ## Eşleştirme
 
 - Eşleştirmeyi çalıştırma, sıfırlama ve elle eşleştirme gözlemciye zaten gösterilmiyordu. Değişiklik gerekmedi; mock'ta tekrar kontrol edildi.
-- Gözlemci hâlâ şunları görüyor: kendi "eşleştirmeye katılım" tercihi, önceden belirlenen eşleşmeler, önizleme, eşleşmemiş uygun katılımcılar listesi (seçim kutuları yok).
+- **Eşleştirme önizlemesi görünmüyor.** Kart tamamen gizlendi: gözlemci önizleme çalıştıramıyor, son önizlemeyi de göremiyor. Kart şimdilik ana adminden de gizli (`SHOW_PREVIEW = false`), çünkü canlıdaki backend kayıtlı önizlemeyi henüz desteklemiyor. Açılırsa yalnızca ana admine görünecek.
+- **Match kilitleri (önceden belirlenen eşleşmeler, K-026) görünmüyor:**
+  - "Önceden belirlenen eşleşmeler" bölümü tamamen gizlendi.
+  - Eşleşmeler listesinde (puana göre) "Önceden belirlendi" rozeti görünmüyor. Eşleşme kaydı JSON'undan `preset` alanı çıkarıldı.
+- Gözlemci hâlâ şunları görüyor: kendi "eşleştirmeye katılım" tercihi ve eşleşmemiş uygun katılımcılar listesi (seçim kutuları yok).
+
+Dosyalar: `src/admin/sections/MatchingSection.tsx`, `src/admin/sections/MatchesSection.tsx`, `src/admin/ui.tsx` (`ScoreBadge`)
 
 ## Not: backend
 
-Bunlar yalnızca arayüzde kapatıldı. Backend (K-025) gözlemciye bütün GET uçlarını açık tutuyor. Gözlemcinin token'ıyla şu istekler hâlâ cevap döner: `GET /admin/users/:id`, `GET /admin/matches/:id/messages`, `GET /admin/audit-log`, `GET /admin/features`, `GET /admin/questions`, `GET /admin/announcements`. Tam koruma için bu uçların backend'de de gözlemciye kapatılması gerekiyor.
+Bunlar yalnızca arayüzde kapatıldı. Backend (K-025) gözlemciye bütün GET uçlarını açık tutuyor. Gözlemcinin token'ıyla şu istekler hâlâ cevap döner: `GET /admin/users/:id`, `GET /admin/matches/:id/messages`, `GET /admin/audit-log`, `GET /admin/features`, `GET /admin/questions`, `GET /admin/announcements`, `GET /admin/matching/presets`, `GET /admin/matching/preview`, `GET /admin/matching/preview/latest`. Tam koruma için bu uçların backend'de de gözlemciye kapatılması gerekiyor.

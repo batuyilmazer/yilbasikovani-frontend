@@ -103,8 +103,14 @@ function PreviewPairs({ pairs }: { pairs: PreviewPair[] }) {
 }
 
 /**
+ * The preview card is hidden from everyone, main admin included: the deployed backend has no
+ * stored previews yet. Observers must never see it either (who would be paired with whom).
+ */
+const SHOW_PREVIEW = false;
+
+/**
  * `GET /matching/preview/latest` on open (no recomputing), `GET /matching/preview` on request.
- * Observers may run it too: it is a GET and writes no matches.
+ * The main admin's alone: observers do not see the preview (who would be paired with whom).
  */
 function Preview() {
   const latest = useLoad(() =>
@@ -369,10 +375,10 @@ export function MatchingSection() {
   return (
     <>
       {role === 'observer' && <ObserverOptOut />}
-      <MatchingPresets />
-      <Preview key={previewKey} />
-
+      {/* The match locks (pairs set before matching) and the preview are the main admin's alone. */}
       <WriteOnly>
+        <MatchingPresets />
+        {SHOW_PREVIEW && <Preview key={previewKey} />}
         <RunMatching onDone={changed} />
         <Section title="Eşleştirmeyi sıfırla">
           <ResetMatching onReset={changed} />
