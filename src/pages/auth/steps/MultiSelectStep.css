@@ -48,75 +48,51 @@
   display: none; /* Chrome/Safari */
 }
 
-/* Scroll content - contains both original and duplicate rows */
+/* Scroll content: a grid of 5 rows x COPY_COUNT copies (MultiSelectStep.tsx). Each column is
+   as wide as the longest row's copy, so every row repeats at the same width and the loop can
+   jump by whole copies without shifting any row. */
 .multi-select-scroll-content {
-  @apply flex flex-col gap-3;
+  @apply grid gap-3;
+  grid-template-columns: repeat(7, max-content);
   width: max-content;
 }
 
-/* Each row is a horizontal flex container */
+/* A row only groups its copies; the copies are the grid cells. */
 .multi-select-row {
+  display: contents;
+}
+
+.multi-select-copy {
   @apply flex gap-3;
+}
+
+/* In a row shorter than the longest one, the last hobby grows to fill the copy, so no empty
+   space shows between copies. */
+.multi-select-copy > .multi-select-option:last-child {
+  flex-grow: 1;
 }
 
 /* Option width based on content */
 .multi-select-option {
   @apply flex items-center justify-center px-4 py-2 rounded cursor-pointer duration-150 ease-in-out;
-  /* Not transition-all: dimming ~2000 copies at the limit would animate each one's opacity. */
+  /* Not transition-all: dimming every copy at the limit would animate each one's opacity. */
   transition-property: transform, background-color;
   @apply hover:scale-105;
   @apply shrink-0; /* Prevent shrinking */
-  @apply relative;
   background-color: #2e4931;
-  border: none;
-}
-
-/* Dashed border using background gradient (18px dash & gap, 3px width) */
-.multi-select-option::before {
-  content: '';
-  @apply absolute inset-0 rounded pointer-events-none;
-  background:
-    repeating-linear-gradient(0deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(90deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(180deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(270deg, #edd1b5 0, #edd1b5 18px, transparent 18px, transparent 36px);
-  background-size:
-    3px 100%,
-    100% 3px,
-    3px 100%,
-    100% 3px;
-  background-position:
-    0 0,
-    0 0,
-    100% 0,
-    0 100%;
+  /* Dashed border (18px dash & gap, 3px wide), one SVG drawn at the option's size. */
+  background-image: url('./hobby-border.svg');
+  background-size: 100% 100%;
   background-repeat: no-repeat;
+  border: none;
 }
 
 .multi-select-option--selected {
   background-color: rgba(195, 64, 68, 0.8);
+  background-image: url('./hobby-border-selected.svg');
 }
 
-.multi-select-option--selected::before {
-  background:
-    repeating-linear-gradient(0deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(90deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(180deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px),
-    repeating-linear-gradient(270deg, #c34044 0, #c34044 18px, transparent 18px, transparent 36px);
-  background-size:
-    3px 100%,
-    100% 3px,
-    3px 100%,
-    100% 3px;
-  background-position:
-    0 0,
-    0 0,
-    100% 0,
-    0 100%;
-  background-repeat: no-repeat;
-}
-
-/* Set on the container, not on each of the ~2000 options, so reaching the limit
+/* Set on the container, not on each of the ~560 options, so reaching the limit
    re-renders no option copies. */
 .multi-select-scroll-content--locked .multi-select-option:not(.multi-select-option--selected) {
   @apply opacity-40 cursor-not-allowed;
