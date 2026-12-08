@@ -344,8 +344,8 @@ Uygulama `vite-plugin-pwa` (Workbox) ile kurulabilir bir PWA'dır. Yapılandırm
 1. **Projeyi klonlayın**
 
    ```bash
-   git clone <repository-url>
-   cd itu_tree_frontend
+   git clone git@github.com:batuyilmazer/yilbasikovani-frontend.git
+   cd yilbasikovani-frontend
    ```
 
 2. **Bağımlılıkları yükleyin**
@@ -503,8 +503,8 @@ Bu komut frontend'i `http://127.0.0.1:4008` adresinde çalıştırır.
 ### Manuel Docker Build
 
 ```bash
-docker build --build-arg VITE_API_BASE_URL=https://yilbasikovani-api.ituacm.com -t itu-tree-frontend .
-docker run -p 4008:80 itu-tree-frontend
+docker build --build-arg VITE_API_BASE_URL=https://yilbasikovani-api.ituacm.com -t yilbasikovani-frontend .
+docker run -p 4008:80 yilbasikovani-frontend
 ```
 
 `VITE_API_BASE_URL` zorunludur: tam bir `http(s)://` adresi ya da aynı origin'de `/api` gibi bir yol olmalıdır. Boş bırakılırsa build hata verir, çünkü API adresi CSP'nin `connect-src` kısmına bu değerden yazılır; adres eksik kalırsa tarayıcı bütün API isteklerini engeller. `docker compose build` bu değeri `docker-compose.yml`'den kendisi verir.
