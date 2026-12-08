@@ -25,12 +25,16 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # CSP connect-src: the API origin the bundle was built with, for REST (https) and sockets (wss).
+# A same-origin path such as /api needs nothing beyond 'self'. Anything else, an empty value
+# included, fails the build: a forgotten --build-arg once shipped a CSP that blocked every API call.
 ARG VITE_API_BASE_URL
 RUN case "$VITE_API_BASE_URL" in \
       http://*|https://*) \
         api="$(printf '%s' "$VITE_API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"; \
         origins="$api $(printf '%s' "$api" | sed -E 's#^http#ws#')" ;; \
-      *) origins="" ;; \
+      /*) origins="" ;; \
+      *) echo "VITE_API_BASE_URL must be an http(s) URL or a same-origin path like /api, got '$VITE_API_BASE_URL'. Pass it with --build-arg." >&2; \
+         exit 1 ;; \
     esac; \
     sed -i "s#__API_ORIGINS__#${origins}#" /etc/nginx/snippets/security-headers.conf; \
     ! grep -q __API_ORIGINS__ /etc/nginx/snippets/security-headers.conf
