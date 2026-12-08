@@ -80,9 +80,15 @@ const pwa = VitePWA({
     globIgnores: ['**/AdminPage-*'],
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/health$/],
+    // Precached responses keep the headers they were fetched with, CSP included, and the
+    // service worker serves index.html from there. Bump this when a release must reach
+    // clients with new headers but unchanged files: a new name re-fetches the whole app shell.
+    // yk-2: the 2026-12-08 build had a CSP without the API origin in connect-src.
+    cacheId: 'yk-2',
     cleanupOutdatedCaches: true,
-    // Push and notification-click handlers (docs/backend/live-updates.md).
-    importScripts: ['/push-sw.js'],
+    // Push and notification-click handlers (docs/backend/live-updates.md), and the one-off
+    // recovery for devices that cached the broken 2026-12-08 CSP (public/recover-sw.js).
+    importScripts: ['/push-sw.js', '/recover-sw.js'],
     runtimeCaching: [
       {
         urlPattern: ({ request, sameOrigin }) =>
