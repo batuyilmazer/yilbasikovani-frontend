@@ -49,7 +49,7 @@ const PersonalInfoStep = ({
       {error && <p className="register-error">{error}</p>}
       <form onSubmit={handleSubmit} className="register-form">
         <div className="register-field">
-          <label htmlFor="fullName">İsmin</label>
+          <label htmlFor="fullName">İsim Soyisim</label>
           <FramedInput
             type="text"
             id="fullName"
