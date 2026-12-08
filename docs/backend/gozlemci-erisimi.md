@@ -11,15 +11,17 @@ Aşağıda "gözlemci" denen her yerde kontrol aynı: admin token'ının rolü `
 
 Gözlemci bu uçlara istek atınca `403 ADMIN_FORBIDDEN_FOR_OBSERVER` dönmeli. Kod adı önerimiz bu; farklı bir kod seçilirse frontend'e bildirin. Ana admin için hiçbir şey değişmiyor.
 
-| Uç                                | Neden                                                  |
-| --------------------------------- | ------------------------------------------------------ |
-| `GET /admin/users/:id`            | Kişi ayrıntısı ve ham kayıt (eşleşmeler, oturumlar)    |
-| `GET /admin/matches/:id/messages` | Çiftlerin mesaj içerikleri                             |
-| `GET /admin/matching/presets`     | Match kilitleri (önceden belirlenen eşleşmeler, K-026) |
-| `GET /admin/audit-log`            | İşlem kaydı                                            |
-| `GET /admin/features`             | Özellik bayrakları ve ayarları                         |
-| `GET /admin/questions`            | Keşif soruları                                         |
-| `GET /admin/announcements`        | Duyurular                                              |
+| Uç                                   | Neden                                                  |
+| ------------------------------------ | ------------------------------------------------------ |
+| `GET /admin/users/:id`               | Kişi ayrıntısı ve ham kayıt (eşleşmeler, oturumlar)    |
+| `GET /admin/matches/:id/messages`    | Çiftlerin mesaj içerikleri                             |
+| `GET /admin/matching/presets`        | Match kilitleri (önceden belirlenen eşleşmeler, K-026) |
+| `GET /admin/matching/preview`        | Eşleştirme önizlemesi: kimin kiminle eşleşeceği        |
+| `GET /admin/matching/preview/latest` | Kayıtlı son önizleme (aynı veri)                       |
+| `GET /admin/audit-log`               | İşlem kaydı                                            |
+| `GET /admin/features`                | Özellik bayrakları ve ayarları                         |
+| `GET /admin/questions`               | Keşif soruları                                         |
+| `GET /admin/announcements`           | Duyurular                                              |
 
 `POST /admin/emails` (toplu mail) zaten bir yazma ucu olduğu için gözlemciye kapalı; değişiklik gerekmiyor.
 
@@ -27,12 +29,11 @@ Gözlemci bu uçlara istek atınca `403 ADMIN_FORBIDDEN_FOR_OBSERVER` dönmeli. 
 
 Bu uçlar gözlemciye açık kalıyor, ama cevaplardan şu alanlar çıkarılmalı. Alan ya hiç gönderilmemeli ya da `null` olmalı; frontend iki durumu da kaldırıyor.
 
-| Uç                                                                  | Çıkarılacak alan                                        |
-| ------------------------------------------------------------------- | ------------------------------------------------------- |
-| `GET /admin/overview`                                               | `messages` (toplam mesaj sayısı)                        |
-| `GET /admin/matches`, `GET /admin/matches/:id`                      | `_count.messages`, `preset`                             |
-| `GET /admin/matches-with-score`                                     | `preset`                                                |
-| `GET /admin/matching/preview`, `GET /admin/matching/preview/latest` | `presetPairCount`, `skippedPresetIds`, `pairs[].preset` |
+| Uç                                             | Çıkarılacak alan                 |
+| ---------------------------------------------- | -------------------------------- |
+| `GET /admin/overview`                          | `messages` (toplam mesaj sayısı) |
+| `GET /admin/matches`, `GET /admin/matches/:id` | `_count.messages`, `preset`      |
+| `GET /admin/matches-with-score`                | `preset`                         |
 
 `GET /admin/matches/:id` cevabındaki gömülü raporlarda veya başka bir yerde mesaj içeriği varsa (ör. `messages`, `lastMessage`), onlar da gözlemciye gitmemeli.
 
