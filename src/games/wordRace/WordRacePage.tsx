@@ -80,19 +80,16 @@ function Rules() {
 
 function IncomingInvite({ invite, now }: { invite: NonNullable<WordRaceSnapshot['incoming']>; now: number }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  // No error here: the invite closes with the answer, so a refusal is shown by the lobby (startError).
   const answer = async (accept: boolean) => {
     setBusy(true);
-    setError('');
-    const result = accept ? await acceptInvite(invite.inviteId) : await declineInvite(invite.inviteId);
+    await (accept ? acceptInvite(invite.inviteId) : declineInvite(invite.inviteId));
     setBusy(false);
-    if (!result.ok) setError(describeWordRaceError(result.code));
   };
   return (
     <section className="word-race-card word-race-card--highlight" role="alert">
       <h2 className="word-race-card__title">{PARTNER_NAME} seni yarışa çağırıyor!</h2>
       <p className="word-race-muted">Davet {secondsUntil(invite.expiresAt, now)} saniye içinde düşecek.</p>
-      {error && <p className="word-race-error">{error}</p>}
       <div className="word-race-actions">
         <SolidButton variant="outline" onClick={() => void answer(false)} disabled={busy}>
           Reddet
@@ -234,6 +231,11 @@ function Lobby({ race, now, hasMatch }: { race: WordRaceSnapshot; now: number; h
       {race.lostTrack && (
         <p className="word-race-notice" role="status">
           Bağlantın koptuğu sırada oyun bitti. Sonucu aşağıdaki geçmişte görebilirsin.
+        </p>
+      )}
+      {race.startError && (
+        <p className="word-race-notice" role="alert">
+          {describeWordRaceError(race.startError)}
         </p>
       )}
       {race.incoming && <IncomingInvite invite={race.incoming} now={now} />}

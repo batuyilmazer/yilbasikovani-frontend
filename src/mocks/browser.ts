@@ -5,6 +5,7 @@ import { emitMockLive, socketHandlers } from './socket';
 import { contentHandlers } from './content';
 import { adminHandlers } from './admin';
 import { drawGuessHandlers } from './drawGuess';
+import { setMockNoTopic } from './wordRace';
 import { PHASES, db, getPhase, observers, setNoMatch, setPhase } from './state';
 
 /**
@@ -13,6 +14,7 @@ import { PHASES, db, getPhase, observers, setNoMatch, setPhase } from './state';
  * `?mockNoMatch=1` leaves the user without a match (`?mockNoMatch=0` gives it back).
  * `?mockObserver=1` makes the signed-in user a read-only admin (`?mockObserver=0` takes it back).
  * `window.mockLive('statusChanged', { currentState: 'OVER' })` sends a `/live` event from the console.
+ * `window.mockNoTopic()` makes the word race refuse to start for lack of a topic (`mockNoTopic(false)` undoes it).
  */
 export async function startMockBackend(): Promise<void> {
   const fromUrl = new URLSearchParams(location.search).get('mockPhase') as AppState | null;
@@ -42,7 +44,7 @@ export async function startMockBackend(): Promise<void> {
     },
     quiet: true,
   });
-  (window as unknown as { mockLive: typeof emitMockLive }).mockLive = emitMockLive;
+  Object.assign(window, { mockLive: emitMockLive, mockNoTopic: setMockNoTopic });
 
   mountPhaseSwitcher();
 }

@@ -234,6 +234,42 @@ describe('wordRaceStore', () => {
     expect(store.getWordRace()).toMatchObject({ outgoing: null, outgoingOutcome: 'declined' });
   });
 
+  it('keeps the error of an accepted invite after the invite itself closed', async () => {
+    const replies: Record<string, unknown> = {};
+    const { fire } = fakeSocket(replies);
+    fire('wordRace:invited', { inviteId: 'i1', from: 'partner', expiresAt: 110_000, serverNow: 50_000 });
+    replies['wordRace:accept'] = { error: { code: 'NO_TOPIC_AVAILABLE', message: 'none' } };
+    const answer = store.acceptInvite('i1');
+    // The backend closes the invite before it looks for a topic.
+    fire('wordRace:inviteClosed', { inviteId: 'i1', reason: 'ACCEPTED' });
+    await expect(answer).resolves.toEqual({ ok: false, code: 'NO_TOPIC_AVAILABLE' });
+    expect(store.getWordRace()).toMatchObject({ incoming: null, startError: 'NO_TOPIC_AVAILABLE' });
+    // The next invite starts clean.
+    fire('wordRace:invited', { inviteId: 'i2', from: 'partner', expiresAt: 110_000, serverNow: 50_000 });
+    expect(store.getWordRace().startError).toBeNull();
+  });
+
+  it('tells the inviter when the partner accepted but no game came', async () => {
+    const { fire } = fakeSocket({ 'wordRace:invite': { ok: true, inviteId: 'i2', expiresAt: 108_000 } });
+    await store.invitePartner();
+    fire('wordRace:inviteClosed', { inviteId: 'i2', reason: 'ACCEPTED' });
+    expect(store.getWordRace()).toMatchObject({ outgoing: null, startError: null });
+    vi.advanceTimersByTime(5_000);
+    expect(store.getWordRace().startError).toBe(store.START_FAILED_CODE);
+    store.dismissStartError();
+    expect(store.getWordRace().startError).toBeNull();
+  });
+
+  it('reports no failed start when the game follows the accepted invite', async () => {
+    const { fire } = fakeSocket({ 'wordRace:invite': { ok: true, inviteId: 'i2', expiresAt: 108_000 } });
+    await store.invitePartner();
+    fire('wordRace:inviteClosed', { inviteId: 'i2', reason: 'ACCEPTED' });
+    fire('wordRace:start', state());
+    vi.advanceTimersByTime(5_000);
+    expect(store.getWordRace().startError).toBeNull();
+    expect(store.getWordRace().game?.gameId).toBe('g1');
+  });
+
   it('returns the server code when a word is refused', async () => {
     fakeSocket({ 'wordRace:word': { error: { code: 'WORD_ALREADY_USED', message: 'used' } } });
     await expect(store.submitWord('elma')).resolves.toEqual({ ok: false, code: 'WORD_ALREADY_USED' });

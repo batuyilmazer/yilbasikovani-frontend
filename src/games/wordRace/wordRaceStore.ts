@@ -50,6 +50,12 @@ export interface WordRaceSnapshot {
   outgoing: { inviteId: string; expiresAt: number } | null;
   /** What happened to the last outgoing invite, until the next one. */
   outgoingOutcome: 'declined' | 'expired' | null;
+  /**
+   * Error code of an accepted invite that did not become a game, until the next try. Kept here and
+   * not in the invite card: the server closes the invite (`ACCEPTED`) before it refuses the game,
+   * so the card is already gone when the error arrives.
+   */
+  startError: string | null;
   /** Waiting in the stranger queue. */
   queued: boolean;
   /** Local time at which the server gives up looking for an opponent (null: unknown). */
@@ -79,6 +85,7 @@ const EMPTY: WordRaceSnapshot = {
   incoming: null,
   outgoing: null,
   outgoingOutcome: null,
+  startError: null,
   queued: false,
   queueExpiresAt: null,
   queueOutcome: null,
@@ -87,6 +94,11 @@ const EMPTY: WordRaceSnapshot = {
   result: null,
   lostTrack: false,
 };
+
+/** Client-side code: the partner accepted, but the server never started the game. */
+export const START_FAILED_CODE = 'START_FAILED';
+/** How long the inviter waits for `wordRace:start` after the partner accepted. */
+const START_TIMEOUT_MS = 5_000;
 
 let snapshot: WordRaceSnapshot = EMPTY;
 const changes = createListeners();
@@ -150,11 +162,13 @@ function onState(state: WordRaceStatePayload) {
   const game = { ...toGame(state, Date.now(), known?.opponent), misses: known?.misses ?? [] };
   clearTimer('outgoing');
   clearTimer('incoming');
+  clearTimer('start');
   update({
     game,
     incoming: null,
     outgoing: null,
     outgoingOutcome: null,
+    startError: null,
     queued: false,
     queueExpiresAt: null,
     queueOutcome: null,
@@ -188,7 +202,7 @@ function onEnd(end: WordRaceEndPayload) {
 /** Shows the partner's invite (server times) until it closes or expires. */
 function showIncoming(invite: WordRacePendingInvite) {
   const expiresAt = clock.toLocal(invite.expiresAt);
-  update({ incoming: { inviteId: invite.inviteId, expiresAt } });
+  update({ incoming: { inviteId: invite.inviteId, expiresAt }, startError: null });
   // `wordRace:inviteClosed` normally ends it; this covers a missed event.
   timerAt('incoming', expiresAt, () => {
     if (snapshot.incoming?.inviteId === invite.inviteId) update({ incoming: null });
@@ -198,7 +212,8 @@ function showIncoming(invite: WordRacePendingInvite) {
 /** Tracks this player's invite (server times) until the partner answers or it expires. */
 function showOutgoing(invite: WordRacePendingInvite) {
   const expiresAt = clock.toLocal(invite.expiresAt);
-  update({ outgoing: { inviteId: invite.inviteId, expiresAt }, outgoingOutcome: null });
+  clearTimer('start');
+  update({ outgoing: { inviteId: invite.inviteId, expiresAt }, outgoingOutcome: null, startError: null });
   // Fallback in case `wordRace:inviteClosed` is missed (socket dropped meanwhile).
   timerAt('outgoing', expiresAt + 2_000, () => onOutgoingClosed('expired', invite.inviteId));
 }
@@ -227,12 +242,25 @@ function onInviteClosed({ inviteId, reason }: { inviteId: string; reason: WordRa
     clearTimer('incoming');
     update({ incoming: null });
   }
+  if (reason === 'ACCEPTED' && snapshot.outgoing?.inviteId === inviteId) {
+    // `wordRace:start` follows. If the server cannot start the game, only the partner (who
+    // accepted) gets the error; this side just never hears of a game.
+    timerAt('start', Date.now() + START_TIMEOUT_MS, () => update({ startError: START_FAILED_CODE }));
+  }
   onOutgoingClosed(CLOSE_OUTCOMES[reason] ?? null, inviteId);
 }
 
 function setQueued(expiresAt: number | null) {
   clearTimer('queue');
-  update({ queued: true, queueExpiresAt: expiresAt, queueOutcome: null, result: null, lostTrack: false });
+  clearTimer('start');
+  update({
+    queued: true,
+    queueExpiresAt: expiresAt,
+    queueOutcome: null,
+    startError: null,
+    result: null,
+    lostTrack: false,
+  });
   // `wordRace:queueTimeout` normally ends it; this covers a missed event.
   if (expiresAt) timerAt('queue', expiresAt + 2_000, () => leftQueue('timeout'));
 }
@@ -402,12 +430,17 @@ export const cancelInvite = () =>
     if (inviteId) onOutgoingClosed(null, inviteId);
   });
 
+/** Accepts the partner's invite. A refusal is also kept in `startError`, see there. */
 export const acceptInvite = (inviteId: string) =>
   run(async (socket) => {
     await emitWithAck<{ gameId: string }>(socket, 'wordRace:accept', { inviteId });
     // `wordRace:start` follows with the game.
   }).then((result) => {
-    if (!result.ok && snapshot.incoming?.inviteId === inviteId) update({ incoming: null });
+    if (!result.ok) {
+      if (snapshot.incoming?.inviteId === inviteId) update({ incoming: null });
+      // With a game running the ack was only late or lost: nothing to report.
+      if (!snapshot.game) update({ startError: result.code });
+    }
     return result;
   });
 
@@ -442,6 +475,10 @@ export const forfeit = () =>
 
 export function dismissResult(): void {
   update({ result: null, lostTrack: false });
+}
+
+export function dismissStartError(): void {
+  if (snapshot.startError) update({ startError: null });
 }
 
 export function subscribeWordRace(listener: () => void): () => void {

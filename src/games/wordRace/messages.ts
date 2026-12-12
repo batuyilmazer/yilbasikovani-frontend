@@ -49,6 +49,8 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
   ALREADY_IN_GAME: 'Zaten devam eden bir oyunun var.',
   ALREADY_QUEUED: 'Zaten rakip arıyorsun.',
   NICKNAME_REQUIRED: 'Yabancılarla oynamak için önce bir takma ad seçmelisin.',
+  // Client-side (START_FAILED_CODE): the partner accepted but no game came.
+  START_FAILED: `${PARTNER_NAME} daveti kabul etti ama oyun başlatılamadı. Biraz sonra tekrar dene.`,
   NO_TOPIC_AVAILABLE: 'Şu anda oynanabilecek bir konu yok. Organizatörler konu eklediğinde tekrar dene.',
 
   // Playing

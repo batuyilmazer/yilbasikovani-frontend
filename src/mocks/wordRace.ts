@@ -14,6 +14,7 @@ import type {
  * with a bot playing the partner. The bot accepts invites after a moment, answers with a
  * topic word after 1–3.5 s, and starts running out of words as the game goes on. It also
  * invites the player once, a few seconds after the first connection, to show the invite toast.
+ * `window.mockNoTopic()` in the console makes every later game fail with NO_TOPIC_AVAILABLE.
  * The stranger queue needs a nickname (NICKNAME_REQUIRED) and finds a bot stranger after 3 s.
  */
 
@@ -115,6 +116,12 @@ let queueTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 let lastInviteAt = 0;
 let botInvited = false;
 let nextId = 1;
+let noTopic = false;
+
+/** Like a backend without a topic of at least `minTopicWords` words: games cannot start. */
+export function setMockNoTopic(value = true): void {
+  noTopic = value;
+}
 export const wordRaceHistory: WordRaceHistoryItem[] = [];
 
 const fail = (code: string, message: string, details?: unknown): Ack => ({
@@ -338,7 +345,7 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
             closeInvite(inviteId, 'DECLINED');
           } else {
             closeInvite(inviteId, 'ACCEPTED');
-            start();
+            if (!noTopic) start();
           }
         }, 2500),
       };
@@ -356,6 +363,12 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
     case 'wordRace:accept': {
       if (!incoming || incoming.inviteId !== data.inviteId || incoming.expiresAt < Date.now())
         return fail('INVITE_NOT_FOUND', 'Invite not found or expired.');
+      if (noTopic) {
+        // The backend closes the invite before it looks for a topic.
+        closeInvite(incoming.inviteId, 'ACCEPTED');
+        incoming = null;
+        return fail('NO_TOPIC_AVAILABLE', 'No topic is available right now.');
+      }
       return { ok: true, gameId: start() };
     }
 
