@@ -363,7 +363,7 @@ const features = [
     key: 'game.wordRace',
     description: 'Kelime yarışı',
     enabled: true,
-    config: { turnSeconds: 7 },
+    config: { baseSpeed: 0.1, minTopicWords: 7 },
     updatedAt: ago(50),
   },
   {
