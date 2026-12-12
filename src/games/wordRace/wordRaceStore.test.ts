@@ -239,6 +239,35 @@ describe('wordRaceStore', () => {
     await expect(store.submitWord('elma')).resolves.toEqual({ ok: false, code: 'WORD_ALREADY_USED' });
   });
 
+  it('keeps refused words until the result, but not for the next game', async () => {
+    const { fire } = fakeSocket({ 'wordRace:word': { error: { code: 'WORD_NOT_IN_TOPIC', message: 'no' } } });
+    fire('wordRace:start', state({ turn: 1, moves: [{ by: 0, word: 'Elma' }] }));
+    await store.submitWord('masa');
+    const misses = [{ by: 1, word: 'masa', afterMoves: 1 }];
+    expect(store.getWordRace().game?.misses).toEqual(misses);
+    fire(
+      'wordRace:move',
+      state({
+        moves: [
+          { by: 0, word: 'Elma' },
+          { by: 1, word: 'Armut' },
+        ],
+      })
+    );
+    expect(store.getWordRace().game?.misses).toEqual(misses);
+    fire('wordRace:end', { gameId: 'g1', reason: 'TIMEOUT', result: 'WIN', moves: [] });
+    expect(store.getWordRace().result?.misses).toEqual(misses);
+    fire('wordRace:start', state({ gameId: 'g2' }));
+    expect(store.getWordRace().game?.misses).toEqual([]);
+  });
+
+  it('does not show a word as wrong when the refusal is not about the word', async () => {
+    const { fire } = fakeSocket({ 'wordRace:word': { error: { code: 'RATE_LIMITED', message: 'slow' } } });
+    fire('wordRace:start', state({ turn: 1 }));
+    await store.submitWord('armut');
+    expect(store.getWordRace().game?.misses).toEqual([]);
+  });
+
   it('notices a game that ended while the device was away', async () => {
     const { fire, socket } = fakeSocket({ 'wordRace:state': { ok: true, state: null } });
     fire('wordRace:start', state());

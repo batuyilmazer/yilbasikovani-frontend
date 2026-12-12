@@ -9,6 +9,7 @@ import type {
   WordRaceEndPayload,
   WordRaceInviteCloseReason,
   WordRaceInvitedPayload,
+  WordRaceMiss,
   WordRacePendingInvite,
   WordRaceMode,
   WordRaceMove,
@@ -38,6 +39,8 @@ export interface WordRaceGame {
   /** Local time at which the bar reaches the edge of the player whose turn it is. */
   deadline: number;
   moves: WordRaceMove[];
+  /** This player's refused words, kept across updates of the same game (lost on a reload). */
+  misses: WordRaceMiss[];
 }
 
 export interface WordRaceSnapshot {
@@ -60,7 +63,14 @@ export interface WordRaceSnapshot {
   /** The partner dropped; they lose if they are not back by `until` (local time). */
   partnerAway: { until: number } | null;
   /** The last finished game, shown until the next one starts or the player dismisses it. */
-  result: (WordRaceEndPayload & { you: Slot; topic: string; opponent: WordRaceOpponent }) | null;
+  result:
+    | (WordRaceEndPayload & {
+        you: Slot;
+        topic: string;
+        opponent: WordRaceOpponent;
+        misses: WordRaceMiss[];
+      })
+    | null;
   /** The game ended while this device was offline, so the result was missed. */
   lostTrack: boolean;
 }
@@ -131,12 +141,13 @@ export function toGame(
     motion: { pos: state.pos, speed: state.speed, turn: state.turn, anchor: Math.max(receivedAt, startsAt) },
     deadline: clock.toLocal(state.deadline),
     moves: state.moves,
+    misses: [],
   };
 }
 
 function onState(state: WordRaceStatePayload) {
-  const known = snapshot.game?.gameId === state.gameId ? snapshot.game.opponent : undefined;
-  const game = toGame(state, Date.now(), known);
+  const known = snapshot.game?.gameId === state.gameId ? snapshot.game : undefined;
+  const game = { ...toGame(state, Date.now(), known?.opponent), misses: known?.misses ?? [] };
   clearTimer('outgoing');
   clearTimer('incoming');
   update({
@@ -170,7 +181,7 @@ function onEnd(end: WordRaceEndPayload) {
   update({
     game: null,
     partnerAway: null,
-    result: { ...end, you: game.you, topic: game.topic, opponent: game.opponent },
+    result: { ...end, you: game.you, topic: game.topic, opponent: game.opponent, misses: game.misses },
   });
 }
 
@@ -407,11 +418,22 @@ export const declineInvite = (inviteId: string) =>
     await emitWithAck(socket, 'wordRace:decline', { inviteId });
   });
 
-export const submitWord = (word: string) =>
-  run(async (socket) => {
+/** Whether a refusal is about the word itself, so the word is shown as a wrong answer. */
+export const isWrongWord = (code: string) => code === 'WORD_NOT_IN_TOPIC' || code === 'WORD_ALREADY_USED';
+
+export const submitWord = async (word: string): Promise<ActionResult> => {
+  const sentIn = snapshot.game;
+  const result = await run(async (socket) => {
     await emitWithAck<{ word: string }>(socket, 'wordRace:word', { word });
     // `wordRace:move` follows with the new state.
   });
+  const game = snapshot.game;
+  if (!result.ok && isWrongWord(result.code) && sentIn && game?.gameId === sentIn.gameId) {
+    const miss: WordRaceMiss = { by: game.you, word, afterMoves: sentIn.moves.length };
+    update({ game: { ...game, misses: [...game.misses, miss] } });
+  }
+  return result;
+};
 
 export const forfeit = () =>
   run(async (socket) => {

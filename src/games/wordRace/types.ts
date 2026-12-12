@@ -15,6 +15,17 @@ export interface WordRaceMove {
   word: string;
 }
 
+/**
+ * A refused word. The server tells only the player who sent it (the ack of `wordRace:word`), so
+ * this is kept on the client and only ever holds this player's own words.
+ */
+export interface WordRaceMiss {
+  by: Slot;
+  word: string;
+  /** How many accepted words there were when it was sent: its place in the conversation. */
+  afterMoves: number;
+}
+
 /** Who the opponent is: the Secret Santa match (MATCH mode) or a stranger shown by nickname (RANDOM). */
 export type WordRaceOpponent = { partner: true } | { nickname: string | null };
 

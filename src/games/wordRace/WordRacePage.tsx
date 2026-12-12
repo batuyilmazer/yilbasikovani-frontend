@@ -10,6 +10,7 @@ import { SolidButton } from '../../components/ui/SolidButton';
 import { Modal } from '../../components/ui/Modal';
 import { useGamesConnection } from '../gamesSocket';
 import { WordRaceBar } from './WordRaceBar';
+import { WordRaceChat } from './WordRaceChat';
 import { WordRaceHistory } from './WordRaceHistory';
 import { NicknameDialog } from '../../nickname/NicknameDialog';
 import {
@@ -20,7 +21,6 @@ import {
   describeInviteError,
   describeWordRaceError,
   opponentWords,
-  type OpponentWords,
 } from './messages';
 import {
   acceptInvite,
@@ -29,6 +29,7 @@ import {
   dismissResult,
   forfeit,
   invitePartner,
+  isWrongWord,
   joinQueue,
   leaveQueue,
   submitWord,
@@ -36,14 +37,17 @@ import {
   type WordRaceGame,
   type WordRaceSnapshot,
 } from './wordRaceStore';
-import type { Slot, WordRaceMove } from './types';
+import { useVisibleHeight } from './useVisibleHeight';
 import './WordRace.css';
 
 const MAX_WORD_LENGTH = 60;
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** `playing` turns the page into a fixed chat screen: only the conversation scrolls. */
+function Shell({ playing = false, children }: { playing?: boolean; children: React.ReactNode }) {
+  const pageRef = useRef<HTMLDivElement>(null);
+  useVisibleHeight(pageRef, playing);
   return (
-    <div className="word-race-page">
+    <div ref={pageRef} className={`word-race-page${playing ? ' word-race-page--playing' : ''}`}>
       <div className="word-race-inner">
         <Link to="/home" className="word-race-back-link">
           &lt; Geri
@@ -52,23 +56,6 @@ function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
-  );
-}
-
-function MoveList({ moves, you, opponent }: { moves: WordRaceMove[]; you: Slot; opponent: OpponentWords }) {
-  if (moves.length === 0) return <p className="word-race-muted">Henüz kelime yok.</p>;
-  return (
-    <ol className="word-race-moves" reversed>
-      {[...moves].reverse().map((move, index) => (
-        <li
-          key={`${moves.length - index}-${move.word}`}
-          className={move.by === you ? 'is-mine' : 'is-theirs'}
-        >
-          <span className="word-race-moves__who">{move.by === you ? 'Sen' : opponent.label}</span>
-          <span className="word-race-moves__word">{move.word}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -288,22 +275,31 @@ function Game({
     event.preventDefault();
     const trimmed = word.trim();
     if (!trimmed || sending || !yourTurn || !started) return;
+    // Within the tap on the button, so phones keep the keyboard open for the next word.
+    inputRef.current?.focus();
     setSending(true);
     const result = await submitWord(trimmed);
     setSending(false);
     if (result.ok) {
       setWord('');
       setError('');
-    } else {
-      setError(describeWordRaceError(result.code));
-      inputRef.current?.select();
+      return;
     }
+    setError(describeWordRaceError(result.code));
+    // A wrong word is already in the conversation; after any other refusal it can be sent again.
+    if (isWrongWord(result.code)) setWord('');
+    else inputRef.current?.select();
   };
 
   return (
     <>
-      <p className="word-race-topic">
-        Konu: <strong>{game.topic}</strong>
+      <button type="button" className="word-race-forfeit" onClick={() => setConfirmForfeit(true)}>
+        Çekil
+      </button>
+      <WordRaceBar motion={game.motion} you={game.you} deadline={game.deadline} opponent={opponent} />
+      <p className="word-race-card word-race-topic">
+        <span className="word-race-topic__label">Konu</span>
+        <strong>{game.topic}</strong>
       </p>
       {partnerAway && (
         <p className="word-race-notice" role="status">
@@ -317,12 +313,19 @@ function Game({
           {yourTurn ? 'İlk sıra sende!' : `İlk sıra ${opponent.locative}.`}
         </p>
       )}
-      <WordRaceBar motion={game.motion} you={game.you} deadline={game.deadline} opponent={opponent} />
 
+      <WordRaceChat moves={game.moves} misses={game.misses} you={game.you} opponent={opponent} />
+
+      {error && (
+        <p id="word-race-input-error" className="word-race-error" role="alert">
+          {error}
+        </p>
+      )}
       <form className="word-race-form" onSubmit={(event) => void send(event)}>
         <label htmlFor="word-race-input" className="sr-only">
           Kelimen
         </label>
+        {/* Never disabled: that would close the phone's keyboard on every turn. */}
         <input
           id="word-race-input"
           ref={inputRef}
@@ -332,14 +335,13 @@ function Game({
             setWord(event.target.value);
             if (error) setError('');
           }}
-          placeholder={yourTurn ? `${game.topic}: bir kelime yaz` : `${opponent.subject} düşünüyor…`}
+          placeholder={yourTurn ? 'Bir kelime yaz' : `${opponent.subject} düşünüyor…`}
           maxLength={MAX_WORD_LENGTH}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="send"
-          disabled={!yourTurn}
           aria-invalid={!!error}
           aria-describedby={error ? 'word-race-input-error' : undefined}
         />
@@ -351,19 +353,7 @@ function Game({
           Gönder
         </SolidButton>
       </form>
-      {error && (
-        <p id="word-race-input-error" className="word-race-error" role="alert">
-          {error}
-        </p>
-      )}
 
-      <section className="word-race-card" aria-label="Söylenen kelimeler">
-        <MoveList moves={game.moves} you={game.you} opponent={opponent} />
-      </section>
-
-      <button type="button" className="word-race-link-button" onClick={() => setConfirmForfeit(true)}>
-        Oyundan çekil
-      </button>
       <Modal
         isOpen={confirmForfeit}
         onClose={() => setConfirmForfeit(false)}
@@ -418,7 +408,7 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
           Konu: {result.topic} · {result.moves.length} kelime
         </p>
       )}
-      <MoveList moves={result.moves} you={result.you} opponent={opponent} />
+      <WordRaceChat moves={result.moves} misses={result.misses} you={result.you} opponent={opponent} />
       {error && <p className="word-race-error">{error}</p>}
       <div className="word-race-actions">
         <SolidButton variant="outline" onClick={dismissResult}>
@@ -493,7 +483,7 @@ function WordRacePage() {
   const connected = connection.status === 'connected';
 
   return (
-    <Shell>
+    <Shell playing={!!race.game}>
       {!connected && (
         <p className="word-race-muted" role="status">
           Oyun sunucusuna bağlanılıyor...
