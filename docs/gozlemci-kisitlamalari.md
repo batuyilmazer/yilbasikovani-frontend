@@ -48,7 +48,7 @@ Dosya: `src/admin/sections/OverviewSection.tsx`
 ## Eşleştirme
 
 - Eşleştirmeyi çalıştırma, sıfırlama ve elle eşleştirme gözlemciye zaten gösterilmiyordu. Değişiklik gerekmedi; mock'ta tekrar kontrol edildi.
-- **Eşleştirme önizlemesi görünmüyor.** Kart tamamen gizlendi: gözlemci önizleme çalıştıramıyor, son önizlemeyi de göremiyor. Kart şimdilik ana adminden de gizli (`SHOW_PREVIEW = false`), çünkü canlıdaki backend kayıtlı önizlemeyi henüz desteklemiyor. Açılırsa yalnızca ana admine görünecek.
+- **Eşleştirme önizlemesi görünmüyor.** Kart tamamen gizlendi: gözlemci önizleme çalıştıramıyor, son önizlemeyi de göremiyor. Kart yalnızca ana admine görünüyor (2026-12-13'te açıldı).
 - **Match kilitleri (önceden belirlenen eşleşmeler, K-026) görünmüyor:**
   - "Önceden belirlenen eşleşmeler" bölümü tamamen gizlendi.
   - Eşleşmeler listesinde (puana göre) "Önceden belirlendi" rozeti görünmüyor. Eşleşme kaydı JSON'undan `preset` alanı çıkarıldı.
