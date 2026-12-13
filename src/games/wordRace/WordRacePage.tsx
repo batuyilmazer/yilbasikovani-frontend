@@ -389,6 +389,7 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
   const [reported, setReported] = useState(false);
   const opponent = opponentWords(result.opponent);
   const withStranger = !('partner' in result.opponent);
+  const endReason = describeEnd(result.reason, result.result, opponent);
   // Again with the same kind of opponent: the match by invite, a stranger through the queue.
   const playAgain = async () => {
     setBusy(true);
@@ -399,18 +400,38 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
       setError(withStranger ? describeWordRaceError(outcome.code) : describeInviteError(outcome));
   };
   return (
-    <section className={`word-race-card word-race-result is-${result.result.toLowerCase()}`} role="status">
-      <h2 className="word-race-result__title">{RESULT_TITLES[result.result]}</h2>
-      {withStranger && result.opponent && 'nickname' in result.opponent && result.opponent.nickname && (
-        <p className="word-race-muted">Rakibin: {result.opponent.nickname}</p>
-      )}
-      <p>{describeEnd(result.reason, result.result, opponent)}</p>
-      {result.topic && (
-        <p className="word-race-muted">
-          Konu: {result.topic} · {result.moves.length} kelime
-        </p>
-      )}
-      <WordRaceChat moves={result.moves} misses={result.misses} you={result.you} opponent={opponent} />
+    <>
+      <section className={`word-race-card word-race-result is-${result.result.toLowerCase()}`} role="status">
+        <h2 className="word-race-result__title">{RESULT_TITLES[result.result]}</h2>
+        {withStranger && result.opponent && 'nickname' in result.opponent && result.opponent.nickname && (
+          <p className="word-race-muted">Rakibin: {result.opponent.nickname}</p>
+        )}
+        {endReason && <p>{endReason}</p>}
+        {result.topic && (
+          <p className="word-race-muted">
+            Konu: {result.topic} · {result.moves.length} kelime
+          </p>
+        )}
+        <WordRaceChat moves={result.moves} misses={result.misses} you={result.you} opponent={opponent} />
+        {reported ? (
+          <p className="word-race-muted">Bildirimin alındı.</p>
+        ) : (
+          <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>
+            {withStranger ? 'Rakibini bildir' : "Match'ini bildir"}
+          </button>
+        )}
+        {reporting && (
+          <ReportDialog
+            isOpen
+            onClose={() => setReporting(false)}
+            targetType="WORD_RACE_GAME"
+            targetId={result.gameId}
+            subject={opponent.label}
+            context={'nickname' in result.opponent ? { nickname: result.opponent.nickname } : undefined}
+            onReported={() => setReported(true)}
+          />
+        )}
+      </section>
       {error && <p className="word-race-error">{error}</p>}
       <div className="word-race-actions">
         <SolidButton variant="outline" onClick={dismissResult}>
@@ -420,25 +441,7 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
           {withStranger ? 'Yeni rakip bul' : 'Tekrar oyna'}
         </SolidButton>
       </div>
-      {reported ? (
-        <p className="word-race-muted">Bildirimin alındı.</p>
-      ) : (
-        <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>
-          {withStranger ? 'Rakibini bildir' : "Match'ini bildir"}
-        </button>
-      )}
-      {reporting && (
-        <ReportDialog
-          isOpen
-          onClose={() => setReporting(false)}
-          targetType="WORD_RACE_GAME"
-          targetId={result.gameId}
-          subject={opponent.label}
-          context={'nickname' in result.opponent ? { nickname: result.opponent.nickname } : undefined}
-          onReported={() => setReported(true)}
-        />
-      )}
-    </section>
+    </>
   );
 }
 
