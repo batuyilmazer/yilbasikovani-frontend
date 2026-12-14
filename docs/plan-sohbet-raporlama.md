@@ -1,6 +1,8 @@
 # Plan: sohbette mesaj raporlama
 
-> Durum: **Plan** (kod yazılmadı) · Tarih: 2026-12-07 · Ön koşul: backend [#33](https://github.com/arcaerdogar/itu-secretsanta-backend/issues/33)
+> Durum: **Yapıldı** (2026-12-14, #41) · Plan tarihi: 2026-12-07 · Ön koşul: backend [#33](https://github.com/arcaerdogar/itu-secretsanta-backend/issues/33) (master'da)
+>
+> Verilen kararlar: Basılı tutma ve sağ tık, "Bildir / Kopyala" menüsünü açar (§4). Menü balonun içinde görünür. Seçili metne sağ tıklanınca tarayıcının kendi menüsü kalır. Gerçek telefonlardaki elle kontrol (§6) henüz yapılmadı.
 
 Uygulamada kullanıcının sohbeti raporlayabileceği bir ekran yok. `POST /match/report` frontend'de hiç çağrılmıyor. Bu plan, eşleştiği kişinin mesajlarını bildirmek isteyen kullanıcı için bir seçim modu tarif ediyor. Kural şu: gözlemci yalnızca bildirilen mesajları görecek ([gozlemci-erisimi.md](./backend/gozlemci-erisimi.md) §4). Bu yüzden kullanıcının hangi mesajları bildirdiğini tek tek seçmesi gerekiyor.
 

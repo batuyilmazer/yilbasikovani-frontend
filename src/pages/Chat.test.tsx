@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiException, apiFetch } from '../api/apiFetch';
 import { getChatMessages } from '../api/chat';
 import type { ChatMessage, ChatMessagesResponse } from '../api/types';
 import { CHAT_NOTICE } from '../config/event';
@@ -35,6 +36,10 @@ vi.mock('../api/chat', async (importOriginal) => {
     }),
   };
 });
+vi.mock('../api/apiFetch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/apiFetch')>()),
+  apiFetch: vi.fn(),
+}));
 vi.mock('../contexts/useAuth', () => ({
   useAuth: () => ({ user: { id: 'me', participant: { firstName: 'A' } }, isOfflineSession: false }),
 }));
@@ -73,6 +78,7 @@ beforeEach(() => {
   fake.handlers.clear();
   fake.emitWithAck.mockReset().mockReturnValue(new Promise(() => {}));
   fake.connected = false;
+  vi.mocked(apiFetch).mockReset().mockResolvedValue({});
   sessionStorage.setItem(CHAT_NOTICE.storageKey, 'true');
   Element.prototype.scrollTo = vi.fn();
   vi.mocked(getChatMessages)
@@ -173,5 +179,99 @@ describe('Chat', () => {
     expect(await screen.findByText('mesaj 4')).toBeInTheDocument();
     expect(getChatMessages).toHaveBeenLastCalledWith(100, 1);
     expect(screen.queryByRole('button', { name: 'Daha eski mesajlar' })).not.toBeInTheDocument();
+  });
+});
+
+describe('reporting messages', () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      message(`p${i}`, 'partner', `2026-12-05T10:${String(i).padStart(2, '0')}:00.000Z`)
+    );
+  const messageBox = (text: string) => screen.getByRole('checkbox', { name: new RegExp(`${text}$`) });
+
+  it('reports the picked partner messages with a description', async () => {
+    vi.mocked(getChatMessages).mockResolvedValue(
+      page([...many(2), message('mine', 'me', '2026-12-05T11:00:00.000Z')])
+    );
+    await renderChat();
+    await userEvent.click(screen.getByRole('button', { name: 'Mesaj bildir' }));
+    // Own messages are not offered, nothing is picked yet and the input is out of the way.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Bildir (0)' })).toBeDisabled();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    await userEvent.click(messageBox('mesaj p1'));
+    await userEvent.click(messageBox('mesaj p0'));
+    expect(messageBox('mesaj p0')).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Bildir (2)' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Açıklama/ }), ' rahatsız edici ');
+    await userEvent.click(screen.getByRole('button', { name: 'Gönder' }));
+
+    expect(apiFetch).toHaveBeenCalledWith('/match/report', {
+      method: 'POST',
+      body: { scope: 'CHAT', messageIds: ['p0', 'p1'], description: 'rahatsız edici' },
+    });
+    expect(await screen.findByText(/Bildirimin alındı/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tamam' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Mesajın' })).toBeInTheDocument();
+  });
+
+  it('keeps the selection when the server refuses the report', async () => {
+    vi.mocked(apiFetch).mockRejectedValue(new ApiException(409, 'REPORT_ALREADY_EXISTS', 'exists'));
+    await renderChat();
+    await userEvent.click(screen.getByRole('button', { name: 'Mesaj bildir' }));
+    await userEvent.click(messageBox('mesaj 1'));
+    await userEvent.click(screen.getByRole('button', { name: 'Bildir (1)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gönder' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('zaten incelenen bir bildirimin var');
+    await userEvent.click(screen.getByRole('button', { name: 'Kapat' }));
+    expect(messageBox('mesaj 1')).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Vazgeç' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('stops at 20 messages', async () => {
+    vi.mocked(getChatMessages).mockResolvedValue(page(many(21)));
+    await renderChat();
+    await userEvent.click(screen.getByRole('button', { name: 'Mesaj bildir' }));
+    screen.getAllByRole('checkbox').forEach((box) => fireEvent.click(box));
+    expect(screen.getByRole('button', { name: 'Bildir (20)' })).toBeInTheDocument();
+    expect(screen.getByText('En fazla 20 mesaj bildirebilirsin.')).toBeInTheDocument();
+    expect(messageBox('mesaj p20')).toHaveAttribute('aria-disabled', 'true');
+    // Taking one out makes room again.
+    fireEvent.click(messageBox('mesaj p0'));
+    fireEvent.click(messageBox('mesaj p20'));
+    expect(messageBox('mesaj p20')).toBeChecked();
+  });
+
+  it('opens a menu on a partner message to report it or copy its text', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    await renderChat();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    fireEvent.contextMenu(screen.getByText('mesaj 1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopyala' }));
+    expect(writeText).toHaveBeenCalledWith('mesaj 1');
+    expect(await screen.findByRole('button', { name: 'Kopyalandı ✓' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bildir' }));
+    expect(messageBox('mesaj 1')).toBeChecked();
+  });
+
+  it('closes the menu on Escape and on a press elsewhere', async () => {
+    await renderChat();
+    const bubble = screen.getByText('mesaj 1');
+    fireEvent.contextMenu(bubble);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Kopyala' })).not.toBeInTheDocument();
+    fireEvent.contextMenu(bubble);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('button', { name: 'Kopyala' })).not.toBeInTheDocument();
+  });
+
+  it('offers no reporting before the partner wrote anything', async () => {
+    vi.mocked(getChatMessages).mockResolvedValue(page([message('1', 'me')]));
+    await renderChat();
+    expect(screen.queryByRole('button', { name: 'Mesaj bildir' })).not.toBeInTheDocument();
   });
 });

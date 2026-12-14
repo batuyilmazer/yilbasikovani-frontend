@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getMe } from '../api/auth';
 import { describeApiError } from '../api/errorMessages';
@@ -9,12 +9,15 @@ import { useAuth } from '../contexts/useAuth';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { ChatMessageList } from './chat/ChatMessageList';
-import { CHAT_CLOSED_MESSAGE, MAX_MESSAGE_LENGTH } from './chat/chatText';
+import { ChatReportDialog } from './chat/ChatReportDialog';
+import { CHAT_CLOSED_MESSAGE } from './chat/chatText';
+import { MessageForm } from './chat/MessageForm';
 import { withOutgoing } from './chat/outbox';
-import { useAutosizeTextarea } from './chat/useAutosizeTextarea';
+import { ReportBar } from './chat/ReportBar';
 import { useChatHistory } from './chat/useChatHistory';
 import { useChatSocket } from './chat/useChatSocket';
 import { useOutbox } from './chat/useOutbox';
+import { useReportSelection } from './chat/useReportSelection';
 import { useStickToBottom } from './chat/useStickToBottom';
 import './Chat.css';
 
@@ -92,20 +95,18 @@ function Chat() {
   });
   const messages = withOutgoing(history.messages, outbox.outgoing, participantId);
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const sendButtonRef = useRef<HTMLButtonElement>(null);
   const { containerRef: messagesRef, newBelow, scrollToBottom } = useStickToBottom(messages, isOwn);
-  useAutosizeTextarea(textareaRef, sendButtonRef, draft);
 
-  const trimmed = draft.trim();
-  const canSend = chat.connected && trimmed.length > 0 && trimmed.length <= MAX_MESSAGE_LENGTH;
-
-  const send = (event?: React.FormEvent) => {
-    event?.preventDefault();
-    if (!canSend) return;
-    outbox.submit(trimmed);
+  const send = (content: string) => {
+    outbox.submit(content);
     setDraft('');
   };
+
+  // Only the partner's saved messages can be reported, and only online.
+  const selection = useReportSelection();
+  const [reporting, setReporting] = useState(false);
+  const canReport = !isOfflineSession && history.messages.some((message) => !isOwn(message));
+  const picked = history.messages.filter((message) => selection.ids?.includes(message.id));
 
   const awaitingParticipant = chatOpen && !participantId && !participantError;
   if (statusLoading || awaitingParticipant || (participantId && chatOpen && history.loading)) {
@@ -155,7 +156,14 @@ function Chat() {
       <ChatShell>
         <div className="chat-header">
           <h1 className="chat-title">Mesajlaşma</h1>
-          {!chat.connected && <div className="chat-status chat-status--disconnected">○ Bağlantı yok</div>}
+          <div className="chat-header__side">
+            {!chat.connected && <div className="chat-status chat-status--disconnected">○ Bağlantı yok</div>}
+            {canReport && !selection.ids && (
+              <button type="button" className="chat-pill-button" onClick={() => selection.start()}>
+                Mesaj bildir
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="chat-body">
@@ -166,6 +174,8 @@ function Chat() {
             onRetry={outbox.retry}
             onDiscard={(item) => outbox.remove(item.localId)}
             isOwn={isOwn}
+            selection={selection}
+            canReport={canReport}
             containerRef={messagesRef}
             hasMore={history.hasMore}
             loadingOlder={history.loadingOlder}
@@ -184,46 +194,22 @@ function Chat() {
             </p>
           )}
 
-          <form className="chat-input-form" onSubmit={send}>
-            <div className="chat-input-wrapper">
-              <textarea
-                ref={textareaRef}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault();
-                    send();
-                  }
-                }}
-                placeholder="Mesajını yaz..."
-                aria-label="Mesajın"
-                maxLength={MAX_MESSAGE_LENGTH}
-                disabled={!chat.connected}
-                className="chat-input"
-                rows={1}
-              />
-            </div>
-            <button
-              ref={sendButtonRef}
-              type="submit"
-              disabled={!canSend}
-              className="chat-send-button"
-              aria-label="Mesaj gönder"
-            >
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path
-                  d="M3.33334 10L16.6667 10M16.6667 10L11.6667 5M16.6667 10L11.6667 15"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          </form>
+          {selection.ids ? (
+            <ReportBar selection={selection} onReport={() => setReporting(true)} />
+          ) : (
+            <MessageForm draft={draft} onDraft={setDraft} connected={chat.connected} onSend={send} />
+          )}
         </div>
       </ChatShell>
+      {reporting && (
+        <ChatReportDialog
+          messages={picked}
+          onClose={(sent) => {
+            setReporting(false);
+            if (sent) selection.stop();
+          }}
+        />
+      )}
     </>
   );
 }

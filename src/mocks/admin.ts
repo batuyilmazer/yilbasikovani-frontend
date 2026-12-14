@@ -6,7 +6,13 @@
  * app with `?mockObserver=1`, then open the panel signed in as the test user.
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
-import { DEPARTMENT_LABELS, type AppState, type Department, type Gender } from '../api/types';
+import {
+  DEPARTMENT_LABELS,
+  type AppState,
+  type ChatMessage,
+  type Department,
+  type Gender,
+} from '../api/types';
 import { ACCESS_TOKEN, PHASES, db, getPhase, observers, setPhase } from './state';
 import { allDrawGuesses } from './drawGuess';
 import { announcements, contentReports, type Audience, type MockAnnouncement } from './content';
@@ -330,17 +336,59 @@ const presentMatch = (m: MockMatch) => ({
 
 // --- match reports ---
 type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
-const matchReports = matches.slice(0, 2).map((m, i) => ({
+interface MockMatchReport {
+  id: string;
+  matchId: string;
+  reporterId: string;
+  scope: 'CHAT' | 'QUESTIONS';
+  description: string | null;
+  reportedMessages: ChatMessage[];
+  status: ReportStatus;
+  adminNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+/** match-1: with the reported messages; match-2: about questions; match-3: from before backend #33. */
+const matchReports: MockMatchReport[] = matches.slice(0, 3).map((m, i) => ({
   id: `mrep-${i + 1}`,
   matchId: m.id,
   reporterId: m.participantAId,
-  scope: i ? 'QUESTIONS' : 'CHAT',
-  description: i ? 'Sorulara anlamsız cevaplar verilmiş.' : 'Sohbette rahatsız edici mesajlar attı.',
+  scope: i === 1 ? 'QUESTIONS' : 'CHAT',
+  description: i === 1 ? 'Sorulara anlamsız cevaplar verilmiş.' : 'Sohbette rahatsız edici mesajlar attı.',
+  reportedMessages:
+    i === 0
+      ? [
+          { id: 'rm-1', senderId: m.participantBId, content: 'Cevap versene!!', createdAt: ago(8) },
+          { id: 'rm-2', senderId: m.participantBId, content: 'Hediyeni almayacağım.', createdAt: ago(7) },
+        ]
+      : [],
   status: 'OPEN',
-  adminNote: null as string | null,
-  resolvedAt: null as string | null,
+  adminNote: null,
+  resolvedAt: null,
   createdAt: ago(6 + i),
 }));
+
+/** `POST /match/report` of the test user, whose match is the first one here. */
+export function addMatchReport(
+  report: Pick<MockMatchReport, 'scope' | 'description' | 'reportedMessages'>
+): { id: string } | null {
+  const open = matchReports.some(
+    (r) => r.reporterId === db.user.id && r.scope === report.scope && r.status === 'OPEN'
+  );
+  if (open) return null;
+  const saved: MockMatchReport = {
+    id: `mrep-${matchReports.length + 1}`,
+    matchId: matches[0].id,
+    reporterId: db.user.id,
+    status: 'OPEN',
+    adminNote: null,
+    resolvedAt: null,
+    createdAt: now(),
+    ...report,
+  };
+  matchReports.unshift(saved);
+  return saved;
+}
 
 // --- features ---
 const features = [

@@ -242,6 +242,119 @@
   cursor: not-allowed;
 }
 
+/* Holding a partner message opens its own menu: without these the phone would also select text
+   and show its menu. The message menu has "Kopyala" instead. */
+@media (pointer: coarse) {
+  .chat-message--other {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Picking messages for a report */
+.chat-message.is-selectable {
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s ease;
+}
+
+.chat-message.is-selectable:focus-visible {
+  outline-color: rgba(245, 226, 207, 0.6);
+}
+
+.chat-message.is-selected {
+  outline-color: #eabc88;
+  background-color: #4d6f50;
+}
+
+.chat-message.is-selectable[aria-disabled='true'],
+.chat-message.is-unselectable {
+  opacity: 0.45;
+}
+
+.chat-header__side {
+  @apply flex flex-wrap items-center justify-end gap-2;
+}
+
+.chat-pill-button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgba(173, 186, 174, 0.4);
+  border-radius: 999px;
+  background: transparent;
+  color: #f5e2cf;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chat-pill-button--danger {
+  border-color: rgba(239, 68, 68, 0.6);
+  background-color: rgba(239, 68, 68, 0.25);
+}
+
+.chat-pill-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.chat-report-bar {
+  @apply flex flex-wrap items-center justify-between gap-2;
+  padding: 1rem 0.5rem 0;
+}
+
+.chat-report-bar__text {
+  margin: 0;
+  color: #f5e2cf;
+  font-size: 0.9rem;
+}
+
+.chat-report-bar__text.is-warning {
+  color: #fca5a5;
+}
+
+.chat-report-bar__buttons {
+  @apply flex gap-2;
+  margin-left: auto;
+}
+
+.chat-report-preview {
+  margin: 0;
+  padding: 0;
+  max-height: 10rem;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.chat-report-preview li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 8px;
+  background-color: rgba(245, 226, 207, 0.08);
+  font-size: 0.9rem;
+}
+
+.chat-report-preview__text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.chat-report-preview time {
+  color: #adbaae;
+  font-size: 0.75rem;
+}
+
 .chat-input-form {
   @apply flex gap-2;
   padding: 1rem 0.5rem 0;
