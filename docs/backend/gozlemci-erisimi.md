@@ -1,5 +1,7 @@
 # Gözlemci erişimi: kapatılacak uçlar ve rapor işlemleri
 
+> Durum (2026-12-14): Backend #31 ve #32 ile master'a girdi. Aşağısı isteğin ilk halidir; güncel durum ve hâlâ açık olanlar [../gozlemci-kisitlamalari.md](../gozlemci-kisitlamalari.md) içinde.
+
 Gözlemci, admin panelini kendi kullanıcı hesabıyla ve salt okunur açan kişi (K-025). Frontend gözlemciye birçok bölümü artık göstermiyor; ne gizlendiğinin listesi [../gozlemci-kisitlamalari.md](../gozlemci-kisitlamalari.md) içinde. Ancak backend bugün gözlemciye bütün `GET /admin/*` uçlarını açık tutuyor, yani gizlenen veri gözlemci token'ıyla hâlâ alınabiliyor. Bu belge iki şeyi istiyor:
 
 1. Gözlemciye kapanması gereken uçlar ve alanlar.

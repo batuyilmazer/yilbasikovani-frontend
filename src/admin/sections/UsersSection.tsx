@@ -15,6 +15,7 @@ import {
   WriteOnly,
 } from '../ui';
 import { hobbyList } from '../matchingFormat';
+import { ReasonAction } from '../ReasonAction';
 import { useCanWrite } from '../role';
 import type { AdminObserver, AdminUser, Paged } from '../types';
 
@@ -57,62 +58,7 @@ function UserBadges({ user }: { user: AdminUser }) {
   );
 }
 
-/** Reason prompt for suspend / reset-nickname (the backend wants 1–500 characters). */
-function ReasonAction({
-  label,
-  danger,
-  busy,
-  onSubmit,
-}: {
-  label: string;
-  danger?: boolean;
-  busy: boolean;
-  onSubmit: (reason: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  if (!open)
-    return (
-      <button
-        type="button"
-        className={`admin-button${danger ? ' admin-button--danger' : ''}`}
-        onClick={() => setOpen(true)}
-      >
-        {label}
-      </button>
-    );
-  return (
-    <form
-      className="admin-inline-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit(reason.trim());
-        setOpen(false);
-        setReason('');
-      }}
-    >
-      <input
-        aria-label={`${label}: sebep`}
-        placeholder="Sebep (kayda geçer)"
-        value={reason}
-        maxLength={500}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      <button
-        type="submit"
-        className={`admin-button${danger ? ' admin-button--danger' : ''}`}
-        disabled={busy || !reason.trim()}
-      >
-        {label}
-      </button>
-      <button type="button" className="admin-button" onClick={() => setOpen(false)}>
-        Vazgeç
-      </button>
-    </form>
-  );
-}
-
-const GRANTED_NOTICE = 'Gözlemci yapıldı. Admin panelini salt okunur görebilir.';
+const GRANTED_NOTICE = 'Gözlemci yapıldı. Admin panelini görebilir ve raporları işleyebilir.';
 const GRANT_MESSAGES = {
   NOT_ELIGIBLE: 'Yalnızca doğrulanmış ve askıda olmayan kullanıcılar gözlemci yapılabilir.',
 };
@@ -459,8 +405,9 @@ function ObserversList({
   return (
     <Section title="Gözlemciler">
       <p className="admin-muted">
-        Gözlemciler admin panelini kendi hesaplarıyla, şifresiz ve salt okunur açar. Yeni gözlemci, kullanıcı
-        detayındaki "Gözlemci yap" ile eklenir. Yetki geri alınınca eşleştirmeye katılmama tercihi de silinir.
+        Gözlemciler admin panelini kendi hesaplarıyla, şifresiz açar; yalnızca raporları işleyebilir, başka
+        bir şeyi değiştiremez. Yeni gözlemci, kullanıcı detayındaki "Gözlemci yap" ile eklenir. Yetki geri
+        alınınca eşleştirmeye katılmama tercihi de silinir.
       </p>
       <ListState loading={loading} error={error} empty={!observers.length} />
       {observers.length > 0 && (

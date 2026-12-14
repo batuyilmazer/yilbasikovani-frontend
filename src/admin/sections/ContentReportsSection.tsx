@@ -4,15 +4,24 @@ import { PAGE_SIZE, formatDateTime, usePaged } from '../hooks';
 import {
   CONTENT_TARGET_FILTERS,
   CONTENT_TARGET_NAMES,
+  NICKNAME_TARGETS,
   REPORT_REASON_NAMES,
   REPORT_STATUS_NAMES,
 } from '../labels';
 import { ReportReview } from '../ReportReview';
 import { useCanWrite } from '../role';
 import { Badge, EnumSelect, JsonView, ListState, Pager, Section, TextField } from '../ui';
-import type { ContentReport, Paged, ReportStatus } from '../types';
+import type { ContentReport, Paged, ReportAction, ReportStatus } from '../types';
 
 type Target = keyof typeof CONTENT_TARGET_NAMES;
+
+/** What the backend allows on a report: nothing without a target user, the reset only for nicknames. */
+const actionsFor = (report: ContentReport): ReportAction[] =>
+  !report.targetUserId
+    ? []
+    : NICKNAME_TARGETS.includes(report.targetType)
+      ? ['RESET_NICKNAME', 'SUSPEND']
+      : ['SUSPEND'];
 
 /** The nickname at the time of the report (it may have changed since), when the report is about one. */
 function reportedNickname(context: unknown): string | null {
@@ -23,8 +32,7 @@ function reportedNickname(context: unknown): string | null {
 }
 
 /**
- * `GET /admin/content-reports` (nicknames, games), `PATCH /admin/content-reports/:id`.
- * Acting on a report (resetting a nickname, suspending) is done from the user's page.
+ * `GET /admin/content-reports` (nicknames, games). Handling a report: see ReportReview.
  */
 export function ContentReportsSection({ onOpenUser }: { onOpenUser: (userId: string) => void }) {
   const canWrite = useCanWrite();
@@ -113,6 +121,7 @@ export function ContentReportsSection({ onOpenUser }: { onOpenUser: (userId: str
               <ReportReview
                 path={`/content-reports/${report.id}`}
                 report={report}
+                actions={actionsFor(report)}
                 onSaved={(next) => setSaved((current) => ({ ...current, [next.id]: { ...report, ...next } }))}
               />
             </li>

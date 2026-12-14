@@ -24,8 +24,18 @@ export const ADMIN_PASSWORD = 'admin123';
 const ADMIN_TOKEN = 'mock-admin-token';
 /** Token of an observer session; the observer is always the signed-in test user. */
 const OBSERVER_TOKEN = 'mock-observer-token';
-/** The one write an observer may make. */
-const OBSERVER_WRITABLE = '/admin/observer/matching-opt-out';
+/** The writes an observer may make (backend #32). */
+const OBSERVER_WRITABLE = [
+  /^PUT \/admin\/observer\/matching-opt-out$/,
+  /^PATCH \/admin\/(reports|content-reports)\/[^/]+$/,
+  /^POST \/admin\/(reports|content-reports)\/[^/]+\/actions$/,
+];
+/** What only the main admin may read (backend #31). */
+const OBSERVER_FORBIDDEN = [
+  /^\/admin\/users\/[^/]+$/,
+  /^\/admin\/matches\/[^/]+\/messages$/,
+  /^\/admin\/(matching\/presets|audit-log|features|questions|announcements)$/,
+];
 
 const fail = (status: number, error: string, message = error) =>
   HttpResponse.json({ error, message }, { status });
@@ -43,8 +53,12 @@ const admin =
       return resolver(info);
     }
     if (header === `Bearer ${OBSERVER_TOKEN}` && observers.get(db.user.id)) {
-      if (info.request.method !== 'GET' && new URL(info.request.url).pathname !== OBSERVER_WRITABLE)
+      const { method, url } = info.request;
+      const { pathname } = new URL(url);
+      if (method !== 'GET' && !OBSERVER_WRITABLE.some((allowed) => allowed.test(`${method} ${pathname}`)))
         return fail(403, 'ADMIN_READ_ONLY', 'Observers can only view.');
+      if (method === 'GET' && OBSERVER_FORBIDDEN.some((closed) => closed.test(pathname)))
+        return fail(403, 'ADMIN_FORBIDDEN_FOR_OBSERVER', 'Not available to observer admins.');
       actor = { email: db.user.email, role: 'observer' };
       return resolver(info);
     }
@@ -390,6 +404,36 @@ export function addMatchReport(
   return saved;
 }
 
+/** `POST /admin/{reports,content-reports}/:id/actions` (backend #32). */
+async function actOnReport(
+  request: Request,
+  report: { id: string; status: ReportStatus; resolvedAt: string | null },
+  targetUserId: string | null,
+  allowed: string[],
+  kind: 'report' | 'content-report'
+) {
+  const { action, reason } = (await request.json()) as { action?: string; reason?: string };
+  if ((action !== 'SUSPEND' && action !== 'RESET_NICKNAME') || !reason?.trim() || reason.length > 500)
+    return fail(400, 'VALIDATION_ERROR');
+  if (!targetUserId || !allowed.includes(action)) return fail(400, 'ACTION_NOT_ALLOWED');
+  const user = userById(targetUserId);
+  if (!user) return fail(404, 'USER_NOT_FOUND');
+  if (action === 'SUSPEND') {
+    if (user.isSuspended) return fail(409, 'ALREADY_SUSPENDED');
+    Object.assign(user, { isSuspended: true, suspendedAt: now(), suspendReason: reason });
+  } else {
+    user.nickname = null;
+    if (user.id === db.user.id) db.user = { ...db.user, nickname: null };
+  }
+  if (report.status === 'OPEN') Object.assign(report, { status: 'RESOLVED', resolvedAt: now() });
+  const name = action === 'SUSPEND' ? 'suspend' : 'reset-nickname';
+  record(`${kind}.action.${name}`, 'user', user.id, { reason, reportId: report.id });
+  return HttpResponse.json({
+    report,
+    user: { id: user.id, isSuspended: user.isSuspended, nickname: user.nickname },
+  });
+}
+
 // --- features ---
 const features = [
   { key: 'push', description: 'Web push bildirimleri', enabled: true, config: null, updatedAt: ago(200) },
@@ -646,7 +690,7 @@ export const adminHandlers = [
     })
   ),
   http.get(
-    OBSERVER_WRITABLE,
+    '/admin/observer/matching-opt-out',
     admin(() =>
       actor.role === 'observer'
         ? HttpResponse.json({ matchingOptOut: observers.get(db.user.id)?.matchingOptOut ?? false })
@@ -654,7 +698,7 @@ export const adminHandlers = [
     )
   ),
   http.put(
-    OBSERVER_WRITABLE,
+    '/admin/observer/matching-opt-out',
     admin(async ({ request }) => {
       if (actor.role !== 'observer') return fail(403, 'NOT_AN_OBSERVER');
       const { matchingOptOut } = (await request.json()) as { matchingOptOut: boolean };
@@ -963,6 +1007,17 @@ export const adminHandlers = [
       Object.assign(report, body, body.status && body.status !== 'OPEN' ? { resolvedAt: now() } : {});
       record('report.update', 'report', report.id, body);
       return HttpResponse.json({ report });
+    })
+  ),
+
+  http.post(
+    '/admin/reports/:id/actions',
+    admin(async ({ request, params: route }) => {
+      const report = matchReports.find((r) => r.id === route.id);
+      if (!report) return fail(404, 'REPORT_NOT_FOUND');
+      const match = matches.find((m) => m.id === report.matchId)!;
+      const target = report.reporterId === match.participantAId ? match.participantBId : match.participantAId;
+      return actOnReport(request, report, target, ['SUSPEND'], 'report');
     })
   ),
 
@@ -1367,6 +1422,16 @@ export const adminHandlers = [
       Object.assign(report, body, body.status && body.status !== 'OPEN' ? { resolvedAt: now() } : {});
       record('content-report.update', 'content-report', report.id, body);
       return HttpResponse.json({ report });
+    })
+  ),
+
+  http.post(
+    '/admin/content-reports/:id/actions',
+    admin(async ({ request, params: route }) => {
+      const report = contentReports.find((r) => r.id === route.id);
+      if (!report) return fail(404, 'REPORT_NOT_FOUND');
+      const allowed = report.targetType.endsWith('NICKNAME') ? ['RESET_NICKNAME', 'SUSPEND'] : ['SUSPEND'];
+      return actOnReport(request, report, report.targetUserId, allowed, 'content-report');
     })
   ),
 

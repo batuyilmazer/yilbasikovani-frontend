@@ -125,12 +125,34 @@ export interface AdminMessage {
 
 export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
 
+export interface ReportedMessage {
+  id: string;
+  /** Participant id, like in the chat. */
+  senderId: string;
+  content: string;
+  createdAt: string;
+}
+
+/** What can be done to the reported user from a report (`POST /admin/{reports,content-reports}/:id/actions`). */
+export type ReportAction = 'RESET_NICKNAME' | 'SUSPEND';
+
+/** Its answer: an open report comes back resolved. */
+export interface ReportActionResult<T> {
+  report: T;
+  user: { id: string; isSuspended: boolean; nickname: string | null };
+}
+
 export interface MatchReport {
   id: string;
   matchId: string;
   reporterId: string;
   scope: 'CHAT' | 'QUESTIONS';
   description: string | null;
+  /**
+   * Copies of the reported chat messages, oldest first (backend #33). Empty for QUESTIONS and for
+   * reports from before #33; missing on older backends.
+   */
+  reportedMessages?: ReportedMessage[];
   status: ReportStatus;
   adminNote: string | null;
   resolvedAt: string | null;

@@ -86,8 +86,11 @@ interface AdminFetchOptions {
   query?: Query;
 }
 
-/** An observer's write that the backend refuses: the session is fine, only the action is not. */
-export const READ_ONLY_CODE = 'ADMIN_READ_ONLY';
+/**
+ * Refusals of one call to an observer, for a write (`ADMIN_READ_ONLY`) or a section only the main
+ * admin sees (`ADMIN_FORBIDDEN_FOR_OBSERVER`, backend #31): the session itself is fine.
+ */
+const OBSERVER_REFUSALS = new Set(['ADMIN_READ_ONLY', 'ADMIN_FORBIDDEN_FOR_OBSERVER']);
 
 let renewing: Promise<string> | null = null;
 
@@ -121,7 +124,7 @@ function send(path: string, method: string, body: unknown, query: Query | undefi
  * Calls `/admin{path}`. A 401/403 means the admin token is gone or expired: an observer's is
  * renewed once from the user session and the call retried (if the server refuses the renewal,
  * the token is dropped; if the retry is refused, only that call fails); the main admin's is
- * dropped (sign in again). `ADMIN_READ_ONLY` is only a refused action and keeps the token.
+ * dropped (sign in again). An observer refusal is only about that call and keeps the token.
  */
 export async function adminFetch<T>(
   path: string,
@@ -131,7 +134,7 @@ export async function adminFetch<T>(
 
   if ((response.status === 401 || response.status === 403) && path !== '/login') {
     const error = await toApiException(response);
-    if (error.code === READ_ONLY_CODE) throw error;
+    if (OBSERVER_REFUSALS.has(error.code)) throw error;
     if (getAdminMode() !== 'observer') {
       clearAdminToken();
       throw error;

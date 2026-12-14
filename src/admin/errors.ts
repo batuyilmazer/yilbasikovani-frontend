@@ -8,6 +8,7 @@ export const ADMIN_ERRORS: Record<string, string> = {
   RATE_LIMITED: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.',
   VALIDATION_ERROR: 'Girilen bilgilerden bazıları geçersiz.',
   ADMIN_READ_ONLY: 'Gözlemci olarak yalnızca görüntüleyebilirsin; bu işlemi ana admin yapabilir.',
+  ADMIN_FORBIDDEN_FOR_OBSERVER: 'Bu bölüm gözlemcilere kapalı; yalnızca ana admin görebilir.',
   NOT_AN_OBSERVER: 'Gözlemci yetkin yok.',
 
   EMAIL_CONFIRMATION_MISMATCH: 'Yazılan e-posta bu kullanıcının e-postasıyla aynı değil.',
@@ -35,6 +36,7 @@ export const ADMIN_ERRORS: Record<string, string> = {
   PRESET_NOT_FOUND: 'Önceden belirlenen eşleşme bulunamadı.',
 
   REPORT_NOT_FOUND: 'Rapor bulunamadı.',
+  ACTION_NOT_ALLOWED: 'Bu işlem bu rapor için yapılamaz.',
   QUESTION_NOT_FOUND: 'Soru bulunamadı.',
   TOPIC_NOT_FOUND: 'Konu bulunamadı.',
   TOPIC_EXISTS: 'Bu isimde bir konu zaten var.',

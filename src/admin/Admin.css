@@ -393,6 +393,24 @@
   gap: 0.4rem;
 }
 
+.admin-quotes {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.admin-quotes li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid rgba(234, 188, 136, 0.5);
+  background: rgba(245, 226, 207, 0.05);
+}
+
 .admin-card__header {
   display: flex;
   align-items: center;
