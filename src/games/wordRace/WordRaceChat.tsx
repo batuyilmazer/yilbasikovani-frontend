@@ -53,7 +53,7 @@ export function WordRaceChat({ moves, misses, you, opponent }: WordRaceChatProps
                 )}
                 <span className="word-race-message__verdict">
                   <span aria-hidden="true">{message.correct ? '✓' : '✕'}</span>
-                  {message.correct ? 'Doğru' : 'Yanlış'}
+                  {message.correct ? 'Doğru' : message.used ? 'Söylendi' : 'Yanlış'}
                 </span>
               </p>
             </div>

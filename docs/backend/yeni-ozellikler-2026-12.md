@@ -206,6 +206,14 @@ REST: `GET /games/word-race/history?page&pageSize` (bitmiş oyunlar).
 - Ack hataları artık `details` taşıyabiliyor: `{ error: { code, message, details? } }`.
 - ✅ Frontend hepsini uyguluyor: oyun başında geri sayım, "Daveti geri çek", bekleme süresi mesajı, kuyrukta kalan süre ve zaman aşımı notu, yenilemeden sonra davet ve kuyruğun geri gelmesi.
 
+### 6.1.2 Yaklaşık eşleştirme ve alternatif yazımlar (backend #34, #36)
+
+- Tek harf hatası, bir kelime farkı ve alternatif yazımlar kabul ediliyor. `wordRace:move` ve ack yazılanı değil **asıl cevabı** taşıyor: "EHB" → "Elektronik ve Haberleşme Mühendisliği".
+- Bir cevap hangi yazımıyla söylenirse söylensin bir kez sayılıyor; başka yazımı `WORD_ALREADY_USED` dönüyor.
+- Admin: `POST /admin/games/topics/:id/words` `words` içinde `{ word, aliases }` alıyor; sonuçta `aliasesAdded`, `converted`, `conflicts` var. `GET` her cevabı `aliases` ile, konu listesi `aliasCount` ile dönüyor. `wordCount` yalnızca asıl cevapları sayıyor. Silme düz yazımlarla; asıl cevap silinince yalnızca ona bağlı alternatifler de siliniyor.
+- ✅ Frontend: panelde "Cevap = alternatif, alternatif" satırıyla ekleme, alternatiflerin listede gösterimi; oyunda önceden söylenmiş cevap "Yanlış" yerine "Söylendi" görünüyor.
+- Alternatifler [kelime-yarisi-alternatifler.json](./kelime-yarisi-alternatifler.json) listesinden 14 Aralık 2026'da canlıya yüklendi. **Kısa yazımları ayrı kelime olarak eklemeyin:** aynı cevap birden çok kez söylenebiliyor.
+
 ### 6.2 Eşle çiz-tahmin (`game.drawGuess`, backend #18)
 
 Çizim zinciri (oda, 3–8 kişi) kaldırıldı; yerine Secret Santa eşleri arasında eşzamansız bir oyun geldi:

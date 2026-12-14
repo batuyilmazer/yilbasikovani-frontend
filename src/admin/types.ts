@@ -269,12 +269,16 @@ export interface GameTopic {
   name: string;
   isActive: boolean;
   createdAt: string;
+  /** Answers only; their alternative spellings are in `aliasCount` (backend #36). */
   wordCount: number;
+  aliasCount?: number;
 }
 
 export interface TopicWord {
   word: string;
   normalized: string;
+  /** Other spellings that count as this answer (missing before backend #36). */
+  aliases?: string[];
 }
 
 export type GameStatus = 'ACTIVE' | 'FINISHED' | 'ABORTED';

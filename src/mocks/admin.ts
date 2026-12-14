@@ -393,6 +393,8 @@ interface Topic {
   isActive: boolean;
   createdAt: string;
   words: string[];
+  /** Alternative spelling → its answers (backend #36). */
+  aliases: Map<string, string[]>;
 }
 let topicId = 1;
 const topics: Topic[] = [
@@ -405,10 +407,73 @@ const topics: Topic[] = [
   isActive: true,
   createdAt: ago(500),
   words: words as string[],
+  aliases: new Map(name === 'Meyveler' ? [['kiwi', ['kivi']]] : []),
 }));
-const presentTopic = ({ words, ...topic }: Topic) => ({ ...topic, wordCount: words.length });
-const splitWords = (body: { words?: string[]; text?: string }) =>
-  [...(body.words ?? []), ...(body.text ?? '').split(/[\n,]/)].map((w) => w.trim()).filter(Boolean);
+const presentTopic = ({ words, aliases, ...topic }: Topic) => ({
+  ...topic,
+  wordCount: words.length,
+  aliasCount: aliases.size,
+});
+type WordInput = string | { word: string; aliases?: string[] };
+interface WordsBody {
+  words?: WordInput[];
+  text?: string;
+}
+const splitWords = (body: WordsBody) =>
+  [...(body.words ?? []), ...(body.text ?? '').split(/[\n,;]/)]
+    .map((entry) =>
+      typeof entry === 'string' ? { word: entry.trim(), aliases: [] } : { aliases: [], ...entry }
+    )
+    .filter((entry) => entry.word);
+/** Like the backend: a spelling that is an answer without aliases of its own becomes an alias. */
+function insertWords(topic: Topic, body: WordsBody) {
+  const entries = splitWords(body);
+  const conflicts: string[] = [];
+  const converted: string[] = [];
+  let added = 0;
+  let aliasesAdded = 0;
+  for (const { word } of entries) {
+    if (topic.aliases.has(word)) conflicts.push(word);
+    else if (!topic.words.includes(word)) {
+      topic.words.push(word);
+      added += 1;
+    }
+  }
+  for (const { word, aliases } of entries) {
+    if (!topic.words.includes(word)) continue;
+    for (const alias of aliases) {
+      if (alias === word) continue;
+      const hasOwn = [...topic.aliases.values()].some((answers) => answers.includes(alias));
+      if (hasOwn || entries.some((entry) => entry.word === alias)) {
+        conflicts.push(alias);
+        continue;
+      }
+      if (topic.words.includes(alias)) {
+        topic.words = topic.words.filter((w) => w !== alias);
+        converted.push(alias);
+      }
+      const answers = topic.aliases.get(alias);
+      if (!answers) aliasesAdded += 1;
+      topic.aliases.set(alias, [...new Set([...(answers ?? []), word])]);
+    }
+  }
+  return { added, skipped: entries.length - added, aliasesAdded, converted, conflicts };
+}
+function removeWords(topic: Topic, body: WordsBody) {
+  const gone = splitWords(body).map((entry) => entry.word);
+  const before = { words: topic.words.length, aliases: topic.aliases.size };
+  topic.words = topic.words.filter((word) => !gone.includes(word));
+  topic.aliases = new Map(
+    [...topic.aliases]
+      .filter(([alias]) => !gone.includes(alias))
+      .map(([alias, answers]): [string, string[]] => [alias, answers.filter((a) => !gone.includes(a))])
+      .filter(([, answers]) => answers.length)
+  );
+  return {
+    removed: before.words - topic.words.length,
+    aliasesRemoved: before.aliases - topic.aliases.size,
+  };
+}
 
 // --- word race games (the signed-in user's history plus a few others) ---
 const otherGames = Array.from({ length: 6 }, (_, i) => ({
@@ -1117,24 +1182,22 @@ export const adminHandlers = [
   http.post(
     '/admin/games/topics',
     admin(async ({ request }) => {
-      const body = (await request.json()) as { name?: string; words?: string[]; text?: string };
+      const body = (await request.json()) as WordsBody & { name?: string };
       if (!body.name?.trim()) return fail(400, 'VALIDATION_ERROR');
       if (topics.some((t) => t.name.toLocaleLowerCase('tr') === body.name!.trim().toLocaleLowerCase('tr')))
         return fail(409, 'TOPIC_EXISTS');
-      const words = [...new Set(splitWords(body))];
-      const topic = {
+      const topic: Topic = {
         id: `topic-${topicId++}`,
         name: body.name.trim(),
         isActive: true,
         createdAt: now(),
-        words,
+        words: [],
+        aliases: new Map(),
       };
+      const result = insertWords(topic, body);
       topics.push(topic);
       record('game.topic.create', 'game-topic', topic.id);
-      return HttpResponse.json(
-        { topic: presentTopic(topic), added: words.length, skipped: 0 },
-        { status: 201 }
-      );
+      return HttpResponse.json({ topic: presentTopic(topic), ...result }, { status: 201 });
     })
   ),
   http.patch(
@@ -1156,7 +1219,11 @@ export const adminHandlers = [
             request,
             [...topic.words]
               .sort((a, b) => a.localeCompare(b, 'tr'))
-              .map((word) => ({ word, normalized: word.toLocaleLowerCase('tr') }))
+              .map((word) => ({
+                word,
+                normalized: word.toLocaleLowerCase('tr'),
+                aliases: [...topic.aliases].filter(([, answers]) => answers.includes(word)).map(([a]) => a),
+              }))
           )
         : fail(404, 'TOPIC_NOT_FOUND');
     })
@@ -1166,11 +1233,9 @@ export const adminHandlers = [
     admin(async ({ request, params: route }) => {
       const topic = topics.find((t) => t.id === route.id);
       if (!topic) return fail(404, 'TOPIC_NOT_FOUND');
-      const words = splitWords((await request.json()) as { words?: string[]; text?: string });
-      const fresh = [...new Set(words)].filter((w) => !topic.words.includes(w));
-      topic.words.push(...fresh);
-      record('game.topic.words.add', 'game-topic', topic.id, { added: fresh.length });
-      return HttpResponse.json({ result: { added: fresh.length, skipped: words.length - fresh.length } });
+      const result = insertWords(topic, (await request.json()) as WordsBody);
+      record('game.topic.words.add', 'game-topic', topic.id, result);
+      return HttpResponse.json({ result });
     })
   ),
   http.delete(
@@ -1178,11 +1243,9 @@ export const adminHandlers = [
     admin(async ({ request, params: route }) => {
       const topic = topics.find((t) => t.id === route.id);
       if (!topic) return fail(404, 'TOPIC_NOT_FOUND');
-      const words = splitWords((await request.json()) as { words?: string[]; text?: string });
-      const before = topic.words.length;
-      topic.words = topic.words.filter((w) => !words.includes(w));
-      record('game.topic.words.remove', 'game-topic', topic.id, { removed: before - topic.words.length });
-      return HttpResponse.json({ result: { removed: before - topic.words.length } });
+      const result = removeWords(topic, (await request.json()) as WordsBody);
+      record('game.topic.words.remove', 'game-topic', topic.id, result);
+      return HttpResponse.json({ result });
     })
   ),
 

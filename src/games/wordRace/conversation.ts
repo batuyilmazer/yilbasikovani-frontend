@@ -5,6 +5,8 @@ export interface WordMessage {
   by: Slot;
   word: string;
   correct: boolean;
+  /** Refused only because the answer was already said. */
+  used?: boolean;
 }
 
 /** Accepted and refused words as one conversation, oldest first. */
@@ -13,7 +15,13 @@ export function toConversation(moves: WordRaceMove[], misses: WordRaceMiss[]): W
   const addMisses = (afterMoves: number) =>
     misses.forEach((miss, index) => {
       if (miss.afterMoves === afterMoves)
-        messages.push({ key: `miss-${index}`, by: miss.by, word: miss.word, correct: false });
+        messages.push({
+          key: `miss-${index}`,
+          by: miss.by,
+          word: miss.word,
+          correct: false,
+          used: miss.used,
+        });
     });
   addMisses(0);
   moves.forEach((move, index) => {

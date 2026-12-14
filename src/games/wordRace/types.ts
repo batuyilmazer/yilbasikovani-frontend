@@ -22,6 +22,8 @@ export interface WordRaceMove {
 export interface WordRaceMiss {
   by: Slot;
   word: string;
+  /** The answer itself is right but was already said, perhaps in another spelling. */
+  used?: boolean;
   /** How many accepted words there were when it was sent: its place in the conversation. */
   afterMoves: number;
 }

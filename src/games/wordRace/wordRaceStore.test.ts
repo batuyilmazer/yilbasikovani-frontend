@@ -279,7 +279,7 @@ describe('wordRaceStore', () => {
     const { fire } = fakeSocket({ 'wordRace:word': { error: { code: 'WORD_NOT_IN_TOPIC', message: 'no' } } });
     fire('wordRace:start', state({ turn: 1, moves: [{ by: 0, word: 'Elma' }] }));
     await store.submitWord('masa');
-    const misses = [{ by: 1, word: 'masa', afterMoves: 1 }];
+    const misses = [{ by: 1, word: 'masa', used: false, afterMoves: 1 }];
     expect(store.getWordRace().game?.misses).toEqual(misses);
     fire(
       'wordRace:move',
@@ -295,6 +295,15 @@ describe('wordRaceStore', () => {
     expect(store.getWordRace().result?.misses).toEqual(misses);
     fire('wordRace:start', state({ gameId: 'g2' }));
     expect(store.getWordRace().game?.misses).toEqual([]);
+  });
+
+  it('tells an answer that was already said apart from a wrong one', async () => {
+    const { fire } = fakeSocket({
+      'wordRace:word': { error: { code: 'WORD_ALREADY_USED', message: 'used' } },
+    });
+    fire('wordRace:start', state({ turn: 1, moves: [{ by: 0, word: 'Elma' }] }));
+    await store.submitWord('elma');
+    expect(store.getWordRace().game?.misses).toEqual([{ by: 1, word: 'elma', used: true, afterMoves: 1 }]);
   });
 
   it('does not show a word as wrong when the refusal is not about the word', async () => {

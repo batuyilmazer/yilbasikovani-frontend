@@ -56,7 +56,7 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
   NOT_YOUR_TURN: 'Sıra sende değil, rakibinin kelimesini bekle.',
   GAME_OVER: 'Süre doldu, oyun bitti.',
   WORD_NOT_IN_TOPIC: 'Bu kelime konuya uymuyor ya da listede yok.',
-  WORD_ALREADY_USED: 'Bu kelime daha önce söylendi.',
+  WORD_ALREADY_USED: 'Bu cevap daha önce söylendi, belki başka bir yazımıyla.',
   RATE_LIMITED: 'Çok hızlı deniyorsun. Bir saniye bekle.',
 };
 

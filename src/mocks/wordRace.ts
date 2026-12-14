@@ -83,7 +83,16 @@ const normalize = (word: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]/g, '');
-const ACCEPTED = new Map(TOPIC.words.map((word) => [normalize(word), word]));
+/** Other spellings of an answer (backend #36): they count as the answer itself. */
+const ALIASES: [string, string][] = [
+  ['kiwi', 'Kivi'],
+  ['mersin', 'Yaban mersini'],
+  ['coconut', 'Hindistan cevizi'],
+];
+const ACCEPTED = new Map([
+  ...TOPIC.words.map((word): [string, string] => [normalize(word), word]),
+  ...ALIASES.map(([alias, word]): [string, string] => [normalize(alias), word]),
+]);
 
 const YOU: Slot = 0;
 const BOT: Slot = 1;
@@ -386,7 +395,7 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
       const key = normalize(typeof data.word === 'string' ? data.word.slice(0, 60) : '');
       const word = ACCEPTED.get(key);
       if (!word) return fail('WORD_NOT_IN_TOPIC', 'This word does not fit the topic.');
-      if (game.used.has(key)) return fail('WORD_ALREADY_USED', 'This word was already used.');
+      if (game.used.has(normalize(word))) return fail('WORD_ALREADY_USED', 'This word was already used.');
       play(game, YOU, word);
       return { ok: true, word };
     }

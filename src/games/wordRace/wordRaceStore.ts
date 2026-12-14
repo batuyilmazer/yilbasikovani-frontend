@@ -462,7 +462,12 @@ export const submitWord = async (word: string): Promise<ActionResult> => {
   });
   const game = snapshot.game;
   if (!result.ok && isWrongWord(result.code) && sentIn && game?.gameId === sentIn.gameId) {
-    const miss: WordRaceMiss = { by: game.you, word, afterMoves: sentIn.moves.length };
+    const miss: WordRaceMiss = {
+      by: game.you,
+      word,
+      used: result.code === 'WORD_ALREADY_USED',
+      afterMoves: sentIn.moves.length,
+    };
     update({ game: { ...game, misses: [...game.misses, miss] } });
   }
   return result;

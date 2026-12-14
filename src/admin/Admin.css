@@ -572,6 +572,10 @@
   font-size: 0.85rem;
 }
 
+.admin-words small {
+  color: #adbaae;
+}
+
 /* Login */
 .admin-login {
   max-width: 22rem;
