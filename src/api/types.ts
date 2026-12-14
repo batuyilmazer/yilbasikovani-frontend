@@ -321,11 +321,6 @@ export interface ChatErrorEvent {
   message: string;
 }
 
-// Socket.IO send message request
-export interface SendMessageRequest {
-  content: string; // 1-5000 karakter arası, trim edilmiş
-}
-
 // Socket.IO new message event (server'dan gelen yeni mesaj)
 // Backend'den ChatMessage formatında gelir
 export type NewMessageEvent = ChatMessage;

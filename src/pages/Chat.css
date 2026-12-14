@@ -197,6 +197,51 @@
   word-break: break-word;
 }
 
+/* A message on its way to the server, or one that did not get there */
+.chat-message.is-sending {
+  opacity: 0.7;
+}
+
+.chat-message.is-failed {
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  background-color: rgba(239, 68, 68, 0.15);
+}
+
+.chat-message-state {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: #adbaae;
+}
+
+.chat-message.is-failed .chat-message-state {
+  color: #fca5a5;
+}
+
+.chat-message-state p {
+  margin: 0;
+}
+
+.chat-message-actions {
+  @apply flex flex-wrap gap-2;
+  margin-top: 0.5rem;
+}
+
+.chat-message-actions button {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid rgba(245, 226, 207, 0.4);
+  border-radius: 999px;
+  background: transparent;
+  color: #f5e2cf;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chat-message-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .chat-input-form {
   @apply flex gap-2;
   padding: 1rem 0.5rem 0;

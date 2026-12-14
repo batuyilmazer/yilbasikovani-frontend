@@ -11,7 +11,8 @@ type Handler = (payload?: unknown) => void;
 
 const fake = vi.hoisted(() => ({
   handlers: new Map<string, Handler>(),
-  emit: vi.fn(),
+  /** Answers `sendMessage`; the default never answers. */
+  emitWithAck: vi.fn<(event: string, data: unknown) => Promise<unknown>>(),
   connected: false,
 }));
 
@@ -23,7 +24,7 @@ vi.mock('../api/chat', async (importOriginal) => {
     markChatRead: vi.fn().mockResolvedValue(undefined),
     createChatSocket: () => ({
       on: (event: string, handler: Handler) => fake.handlers.set(event, handler),
-      emit: fake.emit,
+      timeout: () => ({ emitWithAck: fake.emitWithAck }),
       removeAllListeners: vi.fn(),
       disconnect: vi.fn(),
       connect: vi.fn(),
@@ -70,7 +71,7 @@ async function renderChat() {
 
 beforeEach(() => {
   fake.handlers.clear();
-  fake.emit.mockReset();
+  fake.emitWithAck.mockReset().mockReturnValue(new Promise(() => {}));
   fake.connected = false;
   sessionStorage.setItem(CHAT_NOTICE.storageKey, 'true');
   Element.prototype.scrollTo = vi.fn();
@@ -86,24 +87,70 @@ describe('Chat', () => {
     expect(screen.getByText('Eşleştiğin Kişi')).toBeInTheDocument();
   });
 
-  it('sends a trimmed message once and clears the input', async () => {
+  it('shows a message as sending until the ack, then as the saved one', async () => {
+    let answer: (reply: unknown) => void = () => {};
+    fake.emitWithAck.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await renderChat();
     const input = screen.getByRole('textbox', { name: 'Mesajın' });
     await userEvent.type(input, '  merhaba  ');
     await userEvent.click(screen.getByRole('button', { name: 'Mesaj gönder' }));
-    expect(fake.emit).toHaveBeenCalledTimes(1);
-    expect(fake.emit).toHaveBeenCalledWith('sendMessage', { content: 'merhaba' });
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(1);
+    expect(fake.emitWithAck).toHaveBeenCalledWith('sendMessage', { content: 'merhaba' });
     expect(input).toHaveValue('');
+    expect(screen.getByText('merhaba')).toBeInTheDocument();
+    expect(screen.getByText('Gönderiliyor...')).toBeInTheDocument();
+
+    const saved = { ...message('9', 'me', '2026-12-05T10:09:00.000Z'), content: 'merhaba' };
+    await act(async () => {
+      answer({ ok: true, message: saved });
+      await Promise.resolve();
+    });
+    await vi.waitFor(() => expect(screen.queryByText('Gönderiliyor...')).not.toBeInTheDocument());
+    // The server also sends it to the whole room.
+    serverSends('newMessage', saved);
+    expect(screen.getAllByText('merhaba')).toHaveLength(1);
   });
 
-  it('shows a rejected message error and puts the text back', async () => {
+  it('keeps a refused message with the reason and sends it again on demand', async () => {
+    fake.emitWithAck.mockResolvedValueOnce({ error: { code: 'RATE_LIMITED', message: 'slow down' } });
     await renderChat();
-    const input = screen.getByRole('textbox', { name: 'Mesajın' });
-    await userEvent.type(input, 'çok hızlı{Enter}');
-    expect(input).toHaveValue('');
-    serverSends('error', { code: 'RATE_LIMITED', message: 'slow down' });
-    expect(screen.getByRole('alert')).toHaveTextContent('Çok hızlı mesaj gönderiyorsun');
-    expect(input).toHaveValue('çok hızlı');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), 'çok hızlı{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Gönderilemedi. Çok hızlı mesaj gönderiyorsun'
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }));
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(2);
+    expect(fake.emitWithAck).toHaveBeenLastCalledWith('sendMessage', { content: 'çok hızlı' });
+    expect(screen.getByText('Gönderiliyor...')).toBeInTheDocument();
+  });
+
+  it('removes a failed message on demand', async () => {
+    fake.emitWithAck.mockRejectedValueOnce(new Error('timeout'));
+    await renderChat();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), 'kayıp{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sil' }));
+    expect(screen.queryByText('kayıp')).not.toBeInTheDocument();
+  });
+
+  it('shows no failure when the message arrives although the ack did not', async () => {
+    fake.emitWithAck.mockRejectedValueOnce(new Error('timeout'));
+    await renderChat();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), 'geldi{Enter}');
+    expect(await screen.findByText(/Sunucudan cevap gelmedi/)).toBeInTheDocument();
+    serverSends('newMessage', { ...message('9', 'me', '2026-12-05T10:09:00.000Z'), content: 'geldi' });
+    expect(screen.queryByText(/Gönderilemedi/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('geldi')).toHaveLength(1);
+  });
+
+  it('keeps the reason when the server closes the connection after refusing a message', async () => {
+    fake.emitWithAck.mockResolvedValueOnce({ error: { code: 'ACCOUNT_SUSPENDED', message: 'suspended' } });
+    await renderChat();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), 'selam{Enter}');
+    await screen.findByText(/Gönderilemedi/);
+    serverSends('disconnect', 'io server disconnect');
+    expect(screen.getAllByText(/Hesabın askıya alındı/)).toHaveLength(2);
+    expect(screen.queryByText(/Sayfayı yenileyip tekrar dene/)).not.toBeInTheDocument();
   });
 
   it('adds messages from the socket without duplicates', async () => {

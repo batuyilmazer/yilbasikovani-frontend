@@ -10,9 +10,11 @@ import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { ChatMessageList } from './chat/ChatMessageList';
 import { CHAT_CLOSED_MESSAGE, MAX_MESSAGE_LENGTH } from './chat/chatText';
+import { withOutgoing } from './chat/outbox';
 import { useAutosizeTextarea } from './chat/useAutosizeTextarea';
 import { useChatHistory } from './chat/useChatHistory';
 import { useChatSocket } from './chat/useChatSocket';
+import { useOutbox } from './chat/useOutbox';
 import { useStickToBottom } from './chat/useStickToBottom';
 import './Chat.css';
 
@@ -81,12 +83,18 @@ function Chat() {
         // The next resume or reconnect tries again.
       });
     },
-    onRejected: (text) => setDraft((current) => current || text),
   });
+  const outbox = useOutbox({
+    send: chat.send,
+    messages: history.messages,
+    isOwn,
+    onSaved: (message) => history.add([message]),
+  });
+  const messages = withOutgoing(history.messages, outbox.outgoing, participantId);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sendButtonRef = useRef<HTMLButtonElement>(null);
-  const { containerRef: messagesRef, newBelow, scrollToBottom } = useStickToBottom(history.messages, isOwn);
+  const { containerRef: messagesRef, newBelow, scrollToBottom } = useStickToBottom(messages, isOwn);
   useAutosizeTextarea(textareaRef, sendButtonRef, draft);
 
   const trimmed = draft.trim();
@@ -94,7 +102,9 @@ function Chat() {
 
   const send = (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (canSend && chat.send(trimmed)) setDraft('');
+    if (!canSend) return;
+    outbox.submit(trimmed);
+    setDraft('');
   };
 
   const awaitingParticipant = chatOpen && !participantId && !participantError;
@@ -150,7 +160,11 @@ function Chat() {
 
         <div className="chat-body">
           <ChatMessageList
-            messages={history.messages}
+            messages={messages}
+            outgoing={outbox.outgoing}
+            canRetry={chat.connected}
+            onRetry={outbox.retry}
+            onDiscard={(item) => outbox.remove(item.localId)}
             isOwn={isOwn}
             containerRef={messagesRef}
             hasMore={history.hasMore}

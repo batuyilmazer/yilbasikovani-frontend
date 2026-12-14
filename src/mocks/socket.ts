@@ -6,7 +6,9 @@ import { connectDrawGuess } from './drawGuess';
 
 /**
  * Minimal socket.io server over MSW's WebSocket interception:
- * - `/chat`: handshake, `joinedRoom`, `sendMessage` → `newMessage`, and a canned partner reply;
+ * - `/chat`: handshake, `joinedRoom`, `sendMessage` → ack and `newMessage`, and a canned partner
+ *   reply. `window.mockChatFailure('RATE_LIMITED')` makes the next message fail with that code;
+ *   `'NO_ANSWER'` saves it without an ack, `'LOST'` drops it;
  * - `/games`: the word race against a bot (./wordRace.ts), events answered with acks, and the
  *   draw-guess live events (./drawGuess.ts);
  * - `/live`: server → client signals (backend #16); the partner's chat reply sends `newMessage`
@@ -26,6 +28,12 @@ const chat = ws.link(`${location.origin.replace(/^http/, 'ws')}/`);
 const REPLIES = ['Haha, aynen 😄', 'Teslimat için kampüste buluşalım mı?', 'Çok tatlısın 🎄', 'Tamamdır!'];
 
 let nextId = 1000;
+
+/** What happens to the next chat message instead of being saved and answered. */
+let nextChatFailure: string | null = null;
+export function setMockChatFailure(code = 'DB_SAVE_ERROR'): void {
+  nextChatFailure = code;
+}
 
 const CHAT_NAMESPACE = '/chat';
 const GAMES_NAMESPACE = '/games';
@@ -143,21 +151,31 @@ export const socketHandlers = [
           return;
         }
         if (namespace !== CHAT_NAMESPACE) return;
-        const [name, data] = JSON.parse(payload) as [string, { content?: string }];
+        const ackId = /^\d+/.exec(payload)?.[0] ?? '';
+        const [name, data] = JSON.parse(payload.slice(ackId.length)) as [string, { content?: string }];
         if (name !== 'sendMessage') return;
-        if (!data?.content?.trim() || data.content.trim().length > 5000) {
-          send('error', { code: 'INVALID_MESSAGE_DATA', message: 'Invalid message data.' });
+        // Like the backend (#21): with an ack the answer goes there, without one only errors do.
+        const ack = (reply: unknown) => client.send(`43${CHAT_NAMESPACE},${ackId}${JSON.stringify([reply])}`);
+        const failure = nextChatFailure;
+        nextChatFailure = null;
+        if (failure === 'LOST') return;
+        const invalid = !data?.content?.trim() || data.content.trim().length > 5000;
+        if (invalid || (failure && failure !== 'NO_ANSWER')) {
+          const error = { code: invalid ? 'INVALID_MESSAGE_DATA' : failure, message: 'Message refused.' };
+          if (ackId) ack({ error });
+          else send('error', error);
           return;
         }
 
         const mine: ChatMessage = {
           id: `m${nextId++}`,
           senderId: db.user.id,
-          content: data.content.trim(),
+          content: data.content!.trim(),
           createdAt: new Date().toISOString(),
         };
         db.messages.push(mine);
         db.chatReadAt = Date.now(); // like the backend: sending marks the chat read
+        if (ackId && failure !== 'NO_ANSWER') ack({ ok: true, message: mine });
         send('newMessage', mine);
 
         setTimeout(() => {
