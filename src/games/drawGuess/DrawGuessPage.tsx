@@ -126,7 +126,7 @@ function GuessCard({ item, onGuessed }: { item: DrawGuessItem; onGuessed: (item:
         <ReportDialog
           isOpen
           onClose={() => setReporting(false)}
-          targetType="DRAW_GUESS"
+          kinds="DRAW_GUESS"
           targetId={item.id}
           subject={"Match'inin çizimi"}
           onReported={() => setReported(true)}
@@ -238,7 +238,7 @@ function HistoryItem({ item }: { item: DrawGuessItem }) {
         <ReportDialog
           isOpen
           onClose={() => setReporting(false)}
-          targetType="DRAW_GUESS"
+          kinds="DRAW_GUESS"
           targetId={item.id}
           subject={mine ? "Match'inin tahmini" : "Match'inin çizimi"}
           onReported={() => setReported(true)}

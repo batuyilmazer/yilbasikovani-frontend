@@ -1304,7 +1304,7 @@ export const adminHandlers = [
         contentReports.filter(
           (r) =>
             (!q.get('status') || r.status === q.get('status')) &&
-            (!q.get('targetType') || r.targetType === q.get('targetType')) &&
+            (!q.get('targetType') || q.get('targetType')!.split(',').includes(r.targetType)) &&
             (!q.get('targetUserId') || r.targetUserId === q.get('targetUserId'))
         )
       );

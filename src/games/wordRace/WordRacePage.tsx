@@ -6,6 +6,8 @@ import { useServerFeature } from '../../status/serverFeatures';
 import { useAppStatus } from '../../status/useAppStatus';
 import { secondsUntil, useNow } from '../../hooks/useNow';
 import { ReportDialog } from '../../reports/ReportDialog';
+import type { ReportTargetType } from '../../reports/reports';
+import { reportKinds } from './reportKinds';
 import { SolidButton } from '../../components/ui/SolidButton';
 import { Modal } from '../../components/ui/Modal';
 import { useGamesConnection } from '../gamesSocket';
@@ -386,9 +388,10 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
-  const [reported, setReported] = useState(false);
+  const [reported, setReported] = useState<readonly ReportTargetType[]>([]);
   const opponent = opponentWords(result.opponent);
   const withStranger = !('partner' in result.opponent);
+  const reportable = reportKinds(result.opponent, (type) => reported.includes(type));
   const endReason = describeEnd(result.reason, result.result, opponent);
   // Again with the same kind of opponent: the match by invite, a stranger through the queue.
   const playAgain = async () => {
@@ -413,22 +416,25 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
           </p>
         )}
         <WordRaceChat moves={result.moves} misses={result.misses} you={result.you} opponent={opponent} />
-        {reported ? (
-          <p className="word-race-muted">Bildirimin alındı.</p>
-        ) : (
+        {reported.length > 0 && <p className="word-race-muted">Bildirimin alındı.</p>}
+        {reportable.length > 0 && (
           <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>
-            {withStranger ? 'Rakibini bildir' : "Match'ini bildir"}
+            {reported.length > 0
+              ? 'Başka bir şey bildir'
+              : withStranger
+                ? 'Rakibini bildir'
+                : "Match'ini bildir"}
           </button>
         )}
         {reporting && (
           <ReportDialog
             isOpen
             onClose={() => setReporting(false)}
-            targetType="WORD_RACE_GAME"
+            kinds={reportable}
             targetId={result.gameId}
             subject={opponent.label}
             context={'nickname' in result.opponent ? { nickname: result.opponent.nickname } : undefined}
-            onReported={() => setReported(true)}
+            onReported={(type) => setReported((current) => [...current, type])}
           />
         )}
       </section>
