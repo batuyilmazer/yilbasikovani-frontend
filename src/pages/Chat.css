@@ -319,7 +319,8 @@
   margin-left: auto;
 }
 
-.chat-report-preview {
+/* ".modal-body" to win over the modal's own list styles. */
+.modal-body .chat-report-preview {
   margin: 0;
   padding: 0;
   max-height: 10rem;
@@ -330,7 +331,8 @@
   gap: 0.35rem;
 }
 
-.chat-report-preview li {
+.modal-body .chat-report-preview li {
+  margin: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;

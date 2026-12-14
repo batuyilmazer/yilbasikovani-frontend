@@ -362,8 +362,11 @@ interface MockMatchReport {
   resolvedAt: string | null;
   createdAt: string;
 }
-/** match-1: with the reported messages; match-2: about questions; match-3: from before backend #33. */
-const matchReports: MockMatchReport[] = matches.slice(0, 3).map((m, i) => ({
+/**
+ * match-2: with the reported messages; match-3: about questions; match-4: from before backend #33.
+ * match-1 is the test user's and has none, so a report can be sent from the app.
+ */
+const matchReports: MockMatchReport[] = matches.slice(1, 4).map((m, i) => ({
   id: `mrep-${i + 1}`,
   matchId: m.id,
   reporterId: m.participantAId,
