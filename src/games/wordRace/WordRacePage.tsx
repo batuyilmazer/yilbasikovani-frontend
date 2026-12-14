@@ -6,10 +6,13 @@ import { useServerFeature } from '../../status/serverFeatures';
 import { useAppStatus } from '../../status/useAppStatus';
 import { secondsUntil, useNow } from '../../hooks/useNow';
 import { ReportDialog } from '../../reports/ReportDialog';
+import type { ReportTargetType } from '../../reports/reports';
+import { reportKinds } from './reportKinds';
 import { SolidButton } from '../../components/ui/SolidButton';
 import { Modal } from '../../components/ui/Modal';
 import { useGamesConnection } from '../gamesSocket';
 import { WordRaceBar } from './WordRaceBar';
+import { WordRaceChat } from './WordRaceChat';
 import { WordRaceHistory } from './WordRaceHistory';
 import { NicknameDialog } from '../../nickname/NicknameDialog';
 import {
@@ -20,7 +23,6 @@ import {
   describeInviteError,
   describeWordRaceError,
   opponentWords,
-  type OpponentWords,
 } from './messages';
 import {
   acceptInvite,
@@ -29,6 +31,7 @@ import {
   dismissResult,
   forfeit,
   invitePartner,
+  isWrongWord,
   joinQueue,
   leaveQueue,
   submitWord,
@@ -36,14 +39,17 @@ import {
   type WordRaceGame,
   type WordRaceSnapshot,
 } from './wordRaceStore';
-import type { Slot, WordRaceMove } from './types';
+import { useVisibleHeight } from './useVisibleHeight';
 import './WordRace.css';
 
 const MAX_WORD_LENGTH = 60;
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** `playing` turns the page into a fixed chat screen: only the conversation scrolls. */
+function Shell({ playing = false, children }: { playing?: boolean; children: React.ReactNode }) {
+  const pageRef = useRef<HTMLDivElement>(null);
+  useVisibleHeight(pageRef, playing);
   return (
-    <div className="word-race-page">
+    <div ref={pageRef} className={`word-race-page${playing ? ' word-race-page--playing' : ''}`}>
       <div className="word-race-inner">
         <Link to="/home" className="word-race-back-link">
           &lt; Geri
@@ -52,23 +58,6 @@ function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
-  );
-}
-
-function MoveList({ moves, you, opponent }: { moves: WordRaceMove[]; you: Slot; opponent: OpponentWords }) {
-  if (moves.length === 0) return <p className="word-race-muted">Henüz kelime yok.</p>;
-  return (
-    <ol className="word-race-moves" reversed>
-      {[...moves].reverse().map((move, index) => (
-        <li
-          key={`${moves.length - index}-${move.word}`}
-          className={move.by === you ? 'is-mine' : 'is-theirs'}
-        >
-          <span className="word-race-moves__who">{move.by === you ? 'Sen' : opponent.label}</span>
-          <span className="word-race-moves__word">{move.word}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -93,19 +82,16 @@ function Rules() {
 
 function IncomingInvite({ invite, now }: { invite: NonNullable<WordRaceSnapshot['incoming']>; now: number }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  // No error here: the invite closes with the answer, so a refusal is shown by the lobby (startError).
   const answer = async (accept: boolean) => {
     setBusy(true);
-    setError('');
-    const result = accept ? await acceptInvite(invite.inviteId) : await declineInvite(invite.inviteId);
+    await (accept ? acceptInvite(invite.inviteId) : declineInvite(invite.inviteId));
     setBusy(false);
-    if (!result.ok) setError(describeWordRaceError(result.code));
   };
   return (
     <section className="word-race-card word-race-card--highlight" role="alert">
       <h2 className="word-race-card__title">{PARTNER_NAME} seni yarışa çağırıyor!</h2>
       <p className="word-race-muted">Davet {secondsUntil(invite.expiresAt, now)} saniye içinde düşecek.</p>
-      {error && <p className="word-race-error">{error}</p>}
       <div className="word-race-actions">
         <SolidButton variant="outline" onClick={() => void answer(false)} disabled={busy}>
           Reddet
@@ -249,6 +235,11 @@ function Lobby({ race, now, hasMatch }: { race: WordRaceSnapshot; now: number; h
           Bağlantın koptuğu sırada oyun bitti. Sonucu aşağıdaki geçmişte görebilirsin.
         </p>
       )}
+      {race.startError && (
+        <p className="word-race-notice" role="alert">
+          {describeWordRaceError(race.startError)}
+        </p>
+      )}
       {race.incoming && <IncomingInvite invite={race.incoming} now={now} />}
       {hasMatch && <MatchCard race={race} now={now} />}
       <StrangerCard race={race} now={now} />
@@ -288,22 +279,31 @@ function Game({
     event.preventDefault();
     const trimmed = word.trim();
     if (!trimmed || sending || !yourTurn || !started) return;
+    // Within the tap on the button, so phones keep the keyboard open for the next word.
+    inputRef.current?.focus();
     setSending(true);
     const result = await submitWord(trimmed);
     setSending(false);
     if (result.ok) {
       setWord('');
       setError('');
-    } else {
-      setError(describeWordRaceError(result.code));
-      inputRef.current?.select();
+      return;
     }
+    setError(describeWordRaceError(result.code));
+    // A wrong word is already in the conversation; after any other refusal it can be sent again.
+    if (isWrongWord(result.code)) setWord('');
+    else inputRef.current?.select();
   };
 
   return (
     <>
-      <p className="word-race-topic">
-        Konu: <strong>{game.topic}</strong>
+      <button type="button" className="word-race-forfeit" onClick={() => setConfirmForfeit(true)}>
+        Çekil
+      </button>
+      <WordRaceBar motion={game.motion} you={game.you} deadline={game.deadline} opponent={opponent} />
+      <p className="word-race-card word-race-topic">
+        <span className="word-race-topic__label">Konu</span>
+        <strong>{game.topic}</strong>
       </p>
       {partnerAway && (
         <p className="word-race-notice" role="status">
@@ -317,12 +317,25 @@ function Game({
           {yourTurn ? 'İlk sıra sende!' : `İlk sıra ${opponent.locative}.`}
         </p>
       )}
-      <WordRaceBar motion={game.motion} you={game.you} deadline={game.deadline} opponent={opponent} />
 
+      <WordRaceChat
+        moves={game.moves}
+        misses={game.misses}
+        typed={game.typed}
+        you={game.you}
+        opponent={opponent}
+      />
+
+      {error && (
+        <p id="word-race-input-error" className="word-race-error" role="alert">
+          {error}
+        </p>
+      )}
       <form className="word-race-form" onSubmit={(event) => void send(event)}>
         <label htmlFor="word-race-input" className="sr-only">
           Kelimen
         </label>
+        {/* Never disabled: that would close the phone's keyboard on every turn. */}
         <input
           id="word-race-input"
           ref={inputRef}
@@ -332,14 +345,13 @@ function Game({
             setWord(event.target.value);
             if (error) setError('');
           }}
-          placeholder={yourTurn ? `${game.topic}: bir kelime yaz` : `${opponent.subject} düşünüyor…`}
+          placeholder={yourTurn ? 'Bir kelime yaz' : `${opponent.subject} düşünüyor…`}
           maxLength={MAX_WORD_LENGTH}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="send"
-          disabled={!yourTurn}
           aria-invalid={!!error}
           aria-describedby={error ? 'word-race-input-error' : undefined}
         />
@@ -351,19 +363,7 @@ function Game({
           Gönder
         </SolidButton>
       </form>
-      {error && (
-        <p id="word-race-input-error" className="word-race-error" role="alert">
-          {error}
-        </p>
-      )}
 
-      <section className="word-race-card" aria-label="Söylenen kelimeler">
-        <MoveList moves={game.moves} you={game.you} opponent={opponent} />
-      </section>
-
-      <button type="button" className="word-race-link-button" onClick={() => setConfirmForfeit(true)}>
-        Oyundan çekil
-      </button>
       <Modal
         isOpen={confirmForfeit}
         onClose={() => setConfirmForfeit(false)}
@@ -394,9 +394,11 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
-  const [reported, setReported] = useState(false);
+  const [reported, setReported] = useState<readonly ReportTargetType[]>([]);
   const opponent = opponentWords(result.opponent);
   const withStranger = !('partner' in result.opponent);
+  const reportable = reportKinds(result.opponent, (type) => reported.includes(type));
+  const endReason = describeEnd(result.reason, result.result, opponent);
   // Again with the same kind of opponent: the match by invite, a stranger through the queue.
   const playAgain = async () => {
     setBusy(true);
@@ -407,18 +409,47 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
       setError(withStranger ? describeWordRaceError(outcome.code) : describeInviteError(outcome));
   };
   return (
-    <section className={`word-race-card word-race-result is-${result.result.toLowerCase()}`} role="status">
-      <h2 className="word-race-result__title">{RESULT_TITLES[result.result]}</h2>
-      {withStranger && result.opponent && 'nickname' in result.opponent && result.opponent.nickname && (
-        <p className="word-race-muted">Rakibin: {result.opponent.nickname}</p>
-      )}
-      <p>{describeEnd(result.reason, result.result, opponent)}</p>
-      {result.topic && (
-        <p className="word-race-muted">
-          Konu: {result.topic} · {result.moves.length} kelime
-        </p>
-      )}
-      <MoveList moves={result.moves} you={result.you} opponent={opponent} />
+    <>
+      <section className={`word-race-card word-race-result is-${result.result.toLowerCase()}`} role="status">
+        <h2 className="word-race-result__title">{RESULT_TITLES[result.result]}</h2>
+        {withStranger && result.opponent && 'nickname' in result.opponent && result.opponent.nickname && (
+          <p className="word-race-muted">Rakibin: {result.opponent.nickname}</p>
+        )}
+        {endReason && <p>{endReason}</p>}
+        {result.topic && (
+          <p className="word-race-muted">
+            Konu: {result.topic} · {result.moves.length} kelime
+          </p>
+        )}
+        <WordRaceChat
+          moves={result.moves}
+          misses={result.misses}
+          typed={result.typed}
+          you={result.you}
+          opponent={opponent}
+        />
+        {reported.length > 0 && <p className="word-race-muted">Bildirimin alındı.</p>}
+        {reportable.length > 0 && (
+          <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>
+            {reported.length > 0
+              ? 'Başka bir şey bildir'
+              : withStranger
+                ? 'Rakibini bildir'
+                : "Match'ini bildir"}
+          </button>
+        )}
+        {reporting && (
+          <ReportDialog
+            isOpen
+            onClose={() => setReporting(false)}
+            kinds={reportable}
+            targetId={result.gameId}
+            subject={opponent.label}
+            context={'nickname' in result.opponent ? { nickname: result.opponent.nickname } : undefined}
+            onReported={(type) => setReported((current) => [...current, type])}
+          />
+        )}
+      </section>
       {error && <p className="word-race-error">{error}</p>}
       <div className="word-race-actions">
         <SolidButton variant="outline" onClick={dismissResult}>
@@ -428,25 +459,7 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
           {withStranger ? 'Yeni rakip bul' : 'Tekrar oyna'}
         </SolidButton>
       </div>
-      {reported ? (
-        <p className="word-race-muted">Bildirimin alındı.</p>
-      ) : (
-        <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>
-          {withStranger ? 'Rakibini bildir' : "Match'ini bildir"}
-        </button>
-      )}
-      {reporting && (
-        <ReportDialog
-          isOpen
-          onClose={() => setReporting(false)}
-          targetType="WORD_RACE_GAME"
-          targetId={result.gameId}
-          subject={opponent.label}
-          context={'nickname' in result.opponent ? { nickname: result.opponent.nickname } : undefined}
-          onReported={() => setReported(true)}
-        />
-      )}
-    </section>
+    </>
   );
 }
 
@@ -493,7 +506,7 @@ function WordRacePage() {
   const connected = connection.status === 'connected';
 
   return (
-    <Shell>
+    <Shell playing={!!race.game}>
       {!connected && (
         <p className="word-race-muted" role="status">
           Oyun sunucusuna bağlanılıyor...

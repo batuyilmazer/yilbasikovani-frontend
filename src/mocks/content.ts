@@ -103,16 +103,37 @@ export const contentReports: MockContentReport[] = [
     targetUserId: 'user-42',
     reason: 'REAL_NAME',
     description: 'Takma ad olarak tam adını yazmış.',
-    context: null,
+    context: { nickname: 'ayse.demir' },
     status: 'OPEN',
     adminNote: null,
     createdAt: ago(5),
     resolvedAt: null,
   },
+  {
+    id: 'crep-2',
+    reporterUserId: 'user-17',
+    targetType: 'WORD_RACE_NICKNAME',
+    targetId: 'mock-game-0',
+    targetUserId: 'user-41',
+    reason: 'OFFENSIVE',
+    description: null,
+    context: {
+      nickname: 'oyuncu40',
+      gameId: 'mock-game-0',
+      topic: 'Meyveler',
+      opponentId: 'user-41',
+      reporterId: 'user-17',
+      reporterNickname: 'oyuncu16',
+    },
+    status: 'OPEN',
+    adminNote: null,
+    createdAt: ago(3),
+    resolvedAt: null,
+  },
 ];
 
 const REPORT_REASONS = ['REAL_NAME', 'OFFENSIVE', 'SPAM', 'CHEATING', 'OTHER'];
-const REPORT_TARGETS = ['NICKNAME', 'WORD_RACE_GAME', 'DRAW_CHAIN_STEP'];
+const REPORT_TARGETS = ['NICKNAME', 'WORD_RACE_GAME', 'WORD_RACE_NICKNAME', 'DRAW_GUESS'];
 
 const fail = (status: number, error: string, message: string) =>
   HttpResponse.json({ error, message }, { status });
@@ -124,7 +145,9 @@ const authed =
       ? resolver(info)
       : fail(401, 'UNAUTHORIZED', 'Oturum bulunamadı');
 
-let nextReport = 2;
+let nextReport = 3;
+/** A seeded admin-panel user, so the report can be acted on there. */
+const MOCK_STRANGER_ID = 'user-42';
 
 export const contentHandlers = [
   http.get(
@@ -161,8 +184,12 @@ export const contentHandlers = [
         return fail(400, 'REPORT_TARGET_UNKNOWN', 'Unknown target type.');
       if (body.targetType === 'NICKNAME' && body.targetId === db.user.id)
         return fail(400, 'CANNOT_REPORT_SELF', 'You cannot report yourself.');
-      if (body.targetType === 'WORD_RACE_GAME' && !wordRaceHistory.some((g) => g.id === body.targetId))
-        return fail(404, 'REPORT_TARGET_NOT_FOUND', 'Game not found.');
+      const game = wordRaceHistory.find((g) => g.id === body.targetId);
+      const aboutGame = body.targetType === 'WORD_RACE_GAME' || body.targetType === 'WORD_RACE_NICKNAME';
+      if (aboutGame && !game) return fail(404, 'REPORT_TARGET_NOT_FOUND', 'Game not found.');
+      const nickname = game && 'nickname' in game.opponent ? game.opponent.nickname : null;
+      if (body.targetType === 'WORD_RACE_NICKNAME' && !nickname)
+        return fail(400, 'REPORT_TARGET_INVALID', 'Partner games have no nickname to report.');
       const mine = contentReports.filter((r) => r.reporterUserId === db.user.id);
       if (
         mine.some(
@@ -180,10 +207,22 @@ export const contentHandlers = [
         reporterUserId: db.user.id,
         targetType: body.targetType,
         targetId: body.targetId,
-        targetUserId: body.targetType === 'WORD_RACE_GAME' ? 'user-stranger' : body.targetId,
+        targetUserId: aboutGame ? MOCK_STRANGER_ID : body.targetId,
         reason: body.reason,
         description: body.description?.trim() || null,
-        context: body.context ?? null,
+        // The backend writes the context itself and ignores the one sent.
+        context:
+          game && aboutGame
+            ? {
+                ...(body.targetType === 'WORD_RACE_NICKNAME'
+                  ? { nickname, gameId: game.id }
+                  : { mode: game.mode, opponentNickname: nickname, moves: [] }),
+                topic: game.topic,
+                opponentId: MOCK_STRANGER_ID,
+                reporterId: db.user.id,
+                reporterNickname: db.user.nickname ?? null,
+              }
+            : (body.context ?? null),
         status: 'OPEN',
         adminNote: null,
         createdAt: new Date().toISOString(),

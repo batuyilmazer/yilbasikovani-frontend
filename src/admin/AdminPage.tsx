@@ -168,7 +168,7 @@ export default function AdminPage() {
           ‹ Siteye dön
         </Link>
         <strong>ITU Secret Santa · Admin paneli</strong>
-        {token && getAdminMode() === 'observer' && <Badge tone="warn">Gözlemci (salt okunur)</Badge>}
+        {token && getAdminMode() === 'observer' && <Badge tone="warn">Gözlemci</Badge>}
       </header>
       {!allowed ? DENIED : observer ? <ObserverGate /> : token ? <Panel /> : <AdminLogin />}
     </div>

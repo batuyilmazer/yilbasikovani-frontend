@@ -7,6 +7,7 @@ import {
   REPORT_REASON_LABELS,
   describeReportError,
   sendReport,
+  type ReportKind,
   type ReportReason,
   type ReportTargetType,
 } from './reports';
@@ -15,31 +16,54 @@ import './Report.css';
 interface ReportDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  targetType: ReportTargetType;
+  /** What is reported. With more than one kind the dialog first asks which one. */
+  kinds: readonly ReportKind[] | ReportTargetType;
   targetId: string;
   /** Who or what is reported, for the heading (e.g. "kartanesi"). */
   subject?: string;
   context?: unknown;
   /** Called once the report has been accepted. */
-  onReported?: () => void;
+  onReported?: (targetType: ReportTargetType) => void;
+}
+
+function RadioRow({
+  name,
+  label,
+  checked,
+  onSelect,
+}: {
+  name: string;
+  label: string;
+  checked: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <label className={`report-dialog__reason${checked ? ' is-selected' : ''}`}>
+      <input type="radio" name={name} checked={checked} onChange={onSelect} />
+      <span>{label}</span>
+    </label>
+  );
 }
 
 /** Reason + optional description, sent to `POST /reports`. Mount it only while open so it starts empty. */
 export function ReportDialog({
   isOpen,
   onClose,
-  targetType,
+  kinds,
   targetId,
   subject,
   context,
   onReported,
 }: ReportDialogProps) {
+  const choices = typeof kinds === 'string' ? [] : kinds;
+  const [chosen, setChosen] = useState<ReportTargetType | null>(null);
+  const targetType = typeof kinds === 'string' ? kinds : kinds.length === 1 ? kinds[0].targetType : chosen;
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [description, setDescription] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
-  const groupId = useId();
+  const hintId = useId();
   const descriptionId = useId();
   const counterId = useId();
 
@@ -47,13 +71,13 @@ export function ReportDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!reason || needsDescription) return;
+    if (!targetType || !reason || needsDescription) return;
     setSending(true);
     setError('');
     try {
       await sendReport({ targetType, targetId, reason, description, context });
       setSent(true);
-      onReported?.();
+      onReported?.(targetType);
     } catch (err) {
       setError(describeReportError(err));
     } finally {
@@ -77,30 +101,45 @@ export function ReportDialog({
               Bildirilen: <strong>{subject}</strong>
             </p>
           )}
-          <fieldset className="report-dialog__reasons" aria-describedby={groupId}>
-            <legend className="report-dialog__label">Neden bildiriyorsun?</legend>
-            <p id={groupId} className="report-dialog__hint">
-              Bildirimin karşı tarafa gösterilmez.
-            </p>
-            {REPORT_REASONS_FOR[targetType].map((option) => (
-              <label
-                key={option}
-                className={`report-dialog__reason${reason === option ? ' is-selected' : ''}`}
-              >
-                <input
-                  type="radio"
+          <p id={hintId} className="report-dialog__hint">
+            Bildirimin karşı tarafa gösterilmez.
+          </p>
+          {choices.length > 1 && (
+            <fieldset className="report-dialog__reasons" aria-describedby={hintId}>
+              <legend className="report-dialog__label">Neyi bildiriyorsun?</legend>
+              {choices.map((kind) => (
+                <RadioRow
+                  key={kind.targetType}
+                  name="report-kind"
+                  label={kind.label}
+                  checked={targetType === kind.targetType}
+                  onSelect={() => {
+                    setChosen(kind.targetType);
+                    // The reasons differ per kind.
+                    setReason(null);
+                    setError('');
+                  }}
+                />
+              ))}
+            </fieldset>
+          )}
+          {targetType && (
+            <fieldset className="report-dialog__reasons" aria-describedby={hintId}>
+              <legend className="report-dialog__label">Neden bildiriyorsun?</legend>
+              {REPORT_REASONS_FOR[targetType].map((option) => (
+                <RadioRow
+                  key={option}
                   name="report-reason"
-                  value={option}
+                  label={REPORT_REASON_LABELS[option]}
                   checked={reason === option}
-                  onChange={() => {
+                  onSelect={() => {
                     setReason(option);
                     setError('');
                   }}
                 />
-                <span>{REPORT_REASON_LABELS[option]}</span>
-              </label>
-            ))}
-          </fieldset>
+              ))}
+            </fieldset>
+          )}
 
           <label htmlFor={descriptionId} className="report-dialog__label">
             Açıklama {reason === 'OTHER' ? '' : '(isteğe bağlı)'}

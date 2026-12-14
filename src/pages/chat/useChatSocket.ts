@@ -2,12 +2,13 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { createChatSocket, isChatAuthError, markChatRead, normalizeChatError } from '../../api/chat';
 import { describeErrorCode } from '../../api/errorMessages';
+import { NOT_CONNECTED_CODE, SocketAckError, ackErrorCode, emitWithAck } from '../../api/socket';
 import { PUSH_TAGS } from '../../api/push';
-import type { ChatErrorEvent, NewMessageEvent, SendMessageRequest } from '../../api/types';
+import type { ChatErrorEvent, ChatMessage, NewMessageEvent } from '../../api/types';
 import { isPageVisible, onAppResume } from '../../live/appResume';
 import { notifyInBackground } from '../../pwa/attention';
 import { reportError } from '../../utils/reportError';
-import { CHAT_ERROR_MESSAGES, CONNECTION_FAILED_MESSAGE, MESSAGE_ERROR_CODES } from './chatText';
+import { CHAT_ERROR_MESSAGES, CLOSING_ERROR_CODES, CONNECTION_FAILED_MESSAGE } from './chatText';
 
 interface Options {
   /** This user's participant id (the user id); messages with it as sender are their own. */
@@ -17,24 +18,21 @@ interface Options {
   onMessage: (message: NewMessageEvent) => void;
   /** After a reconnect: fetch what was sent while the socket was down. */
   onReconnect: () => void;
-  /** The server refused the last message; its text, to put back in the input. */
-  onRejected: (text: string) => void;
 }
 
 /**
  * The `/chat` socket of the open chat page: connection state, Turkish error text, sending,
  * marking partner messages read, and a background notification for them.
  */
-export function useChatSocket({ participantId, enabled, onMessage, onReconnect, onRejected }: Options) {
+export function useChatSocket({ participantId, enabled, onMessage, onReconnect }: Options) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
   const socketRef = useRef<Socket | null>(null);
-  // Last message handed to the socket, put back in the input if the server rejects it.
-  const lastSentRef = useRef('');
+  // Set when the server explained why it is about to close the connection.
+  const closedWithReasonRef = useRef(false);
 
   const handleMessage = useEffectEvent(onMessage);
   const handleReconnect = useEffectEvent(onReconnect);
-  const handleRejected = useEffectEvent(onRejected);
 
   useEffect(() => {
     if (!participantId || !enabled) return;
@@ -58,8 +56,6 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect, 
     socketRef.current = socket;
 
     let hasConnectedBefore = false;
-    // Set when the server explained why it is about to close the connection.
-    let closedWithReason = false;
     // A partner message arrived while the app was in the background: mark it read once the
     // user is back (the server counts it as unread until then, for the badge and push count).
     let unreadWhileHidden = false;
@@ -75,7 +71,7 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect, 
     };
 
     socket.on('connect', () => {
-      closedWithReason = false;
+      closedWithReasonRef.current = false;
       setConnected(true);
       setError('');
       if (hasConnectedBefore) handleReconnect();
@@ -107,10 +103,7 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect, 
 
     socket.on('newMessage', (message: NewMessageEvent) => {
       handleMessage(message);
-      if (message.senderId === participantId) {
-        lastSentRef.current = '';
-        return;
-      }
+      if (message.senderId === participantId) return;
       if (isPageVisible()) markReadSoon();
       else unreadWhileHidden = true;
       // Only a hint without the content, which could show on a lock screen.
@@ -123,23 +116,17 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect, 
       });
     });
 
-    // Errors after connecting. Message errors keep the connection open; for the others
-    // (phase closed, account suspended or deleted) the server disconnects right after.
+    // Sent right before the server closes the connection by itself (account suspended or
+    // deleted). Errors about a message come in its ack, see `send`.
     socket.on('error', (event: ChatErrorEvent) => {
-      const chatError = normalizeChatError(event);
-      if (MESSAGE_ERROR_CODES.has(chatError.code)) {
-        if (lastSentRef.current) handleRejected(lastSentRef.current);
-        lastSentRef.current = '';
-      } else {
-        closedWithReason = true;
-      }
-      setError(describeErrorCode(chatError.code, CHAT_ERROR_MESSAGES));
+      closedWithReasonRef.current = true;
+      setError(describeErrorCode(normalizeChatError(event).code, CHAT_ERROR_MESSAGES));
     });
 
     socket.on('disconnect', (reason) => {
       setConnected(false);
       // Keep the server's own reason (shown by the error handler) when it gave one.
-      if (reconnectingAfterAuthError || closedWithReason) return;
+      if (reconnectingAfterAuthError || closedWithReasonRef.current) return;
       if (reason === 'io server disconnect') {
         setError('Bağlantı kesildi. Sayfayı yenileyip tekrar dene.');
       } else if (reason === 'transport close' || reason === 'ping timeout') {
@@ -165,17 +152,27 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect, 
   }, [participantId, enabled]);
 
   /**
-   * Sends a message. The server answers with `newMessage` (to both sides) or an `error` event;
-   * the `/chat` namespace has no acks. Returns false when nothing could be sent.
+   * Sends a message and resolves with the saved one from the server's ack (it also arrives as
+   * `newMessage`, like on the partner's side). Rejects with a SocketAckError: the server's code,
+   * ACK_TIMEOUT without an answer, or NOT_CONNECTED when nothing was sent.
    */
-  const send = (content: string): boolean => {
+  const send = async (content: string): Promise<ChatMessage> => {
     const socket = socketRef.current;
-    if (!socket?.connected) return false;
-    const request: SendMessageRequest = { content };
-    socket.emit('sendMessage', request);
-    lastSentRef.current = content;
+    if (!socket?.connected)
+      throw new SocketAckError({ code: NOT_CONNECTED_CODE, message: 'The chat is not connected.' });
     setError('');
-    return true;
+    try {
+      const { message } = await emitWithAck<{ message: ChatMessage }>(socket, 'sendMessage', { content });
+      return message;
+    } catch (err) {
+      const code = ackErrorCode(err);
+      if (CLOSING_ERROR_CODES.has(code)) {
+        // The server disconnects right after this answer: say why under the list too.
+        closedWithReasonRef.current = true;
+        setError(describeErrorCode(code, CHAT_ERROR_MESSAGES));
+      }
+      throw err;
+    }
   };
 
   return { connected, error, send };

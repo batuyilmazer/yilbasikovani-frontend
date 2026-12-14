@@ -14,6 +14,7 @@ import type {
  * with a bot playing the partner. The bot accepts invites after a moment, answers with a
  * topic word after 1–3.5 s, and starts running out of words as the game goes on. It also
  * invites the player once, a few seconds after the first connection, to show the invite toast.
+ * `window.mockNoTopic()` in the console makes every later game fail with NO_TOPIC_AVAILABLE.
  * The stranger queue needs a nickname (NICKNAME_REQUIRED) and finds a bot stranger after 3 s.
  */
 
@@ -82,7 +83,46 @@ const normalize = (word: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]/g, '');
-const ACCEPTED = new Map(TOPIC.words.map((word) => [normalize(word), word]));
+/** Other spellings of an answer (backend #36): they count as the answer itself. */
+const ALIASES: [string, string][] = [
+  ['kiwi', 'Kivi'],
+  ['mersin', 'Yaban mersini'],
+  ['coconut', 'Hindistan cevizi'],
+];
+const ACCEPTED = new Map([
+  ...TOPIC.words.map((word): [string, string] => [normalize(word), word]),
+  ...ALIASES.map(([alias, word]): [string, string] => [normalize(alias), word]),
+]);
+
+/** One letter wrong, missing, extra or swapped with its neighbour (backend #34, level 2). */
+function withinOneEdit(a: string, b: string): boolean {
+  if (a.length === b.length) {
+    const diff = [...a].flatMap((letter, i) => (letter === b[i] ? [] : [i]));
+    if (diff.length <= 1) return true;
+    const [i, j] = diff;
+    return diff.length === 2 && j === i + 1 && a[i] === b[j] && a[j] === b[i];
+  }
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  if (long.length - short.length !== 1) return false;
+  return [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+}
+
+/**
+ * The answer a typed word stands for: exact or an alias, else one typo when both sides have at
+ * least 5 letters. The backend also takes one word off ("mersin" → "Yaban mersini"); left out here.
+ */
+function findAnswer(typed: string, used: Set<string>): string | undefined {
+  const key = normalize(typed);
+  const exact = ACCEPTED.get(key);
+  if (exact || key.length < 5 || /[0-9]/.test(key)) return exact;
+  const near = [...ACCEPTED].filter(([form]) => form.length >= 5 && withinOneEdit(key, form));
+  return (near.find(([, word]) => !used.has(normalize(word))) ?? near[0])?.[1];
+}
+
+/** Words the bot tries that are not in the topic. */
+const BOT_MISSES = ['Domates', 'Patates', 'Havuç', 'Ceviz'];
+/** The bot's typo: the last two letters of a long word swapped ("Karpuz" → "Karpzu"). */
+const misspell = (word: string) => (word.length < 6 ? word : word.slice(0, -2) + word.at(-1) + word.at(-2));
 
 const YOU: Slot = 0;
 const BOT: Slot = 1;
@@ -115,6 +155,12 @@ let queueTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 let lastInviteAt = 0;
 let botInvited = false;
 let nextId = 1;
+let noTopic = false;
+
+/** Like a backend without a topic of at least `minTopicWords` words: games cannot start. */
+export function setMockNoTopic(value = true): void {
+  noTopic = value;
+}
 export const wordRaceHistory: WordRaceHistoryItem[] = [];
 
 const fail = (code: string, message: string, details?: unknown): Ack => ({
@@ -188,12 +234,22 @@ function scheduleBot(g: Game) {
   const unused = TOPIC.words.filter((word) => !g.used.has(normalize(word)));
   if (unused.length === 0) return;
   const word = unused[Math.floor(Math.random() * unused.length)];
-  g.botTimer = setTimeout(
-    () => {
-      if (game === g && g.turn === BOT) play(g, BOT, word);
-    },
-    Math.max(0, g.startsAt - Date.now()) + 1000 + Math.random() * 2500
-  );
+  const attempt = (typed: string, result: object) =>
+    emit('wordRace:attempt', { gameId: g.id, by: BOT, word: typed, ...result, serverNow: Date.now() });
+  const answer = () => {
+    if (game !== g || g.turn !== BOT) return;
+    attempt(Math.random() < 0.3 ? misspell(word) : word, { accepted: true, answer: word });
+    play(g, BOT, word);
+  };
+  const tryIt = () => {
+    if (game !== g || g.turn !== BOT) return;
+    // Now and then a wrong word first (backend #38: the opponent sees it).
+    if (Math.random() > 0.35) return answer();
+    const miss = BOT_MISSES[Math.floor(Math.random() * BOT_MISSES.length)];
+    attempt(miss, { accepted: false, code: 'WORD_NOT_IN_TOPIC' });
+    g.botTimer = setTimeout(answer, 1200);
+  };
+  g.botTimer = setTimeout(tryIt, Math.max(0, g.startsAt - Date.now()) + 1000 + Math.random() * 2500);
 }
 
 function clearQueue() {
@@ -338,7 +394,7 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
             closeInvite(inviteId, 'DECLINED');
           } else {
             closeInvite(inviteId, 'ACCEPTED');
-            start();
+            if (!noTopic) start();
           }
         }, 2500),
       };
@@ -356,6 +412,12 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
     case 'wordRace:accept': {
       if (!incoming || incoming.inviteId !== data.inviteId || incoming.expiresAt < Date.now())
         return fail('INVITE_NOT_FOUND', 'Invite not found or expired.');
+      if (noTopic) {
+        // The backend closes the invite before it looks for a topic.
+        closeInvite(incoming.inviteId, 'ACCEPTED');
+        incoming = null;
+        return fail('NO_TOPIC_AVAILABLE', 'No topic is available right now.');
+      }
       return { ok: true, gameId: start() };
     }
 
@@ -370,10 +432,9 @@ export function handleWordRaceEvent(name: string, data: Record<string, unknown>)
       if (!game) return fail('NOT_IN_GAME', 'You are not in a game.');
       if (Date.now() < game.startsAt) return fail('GAME_NOT_STARTED', 'The game has not started yet.');
       if (game.turn !== YOU) return fail('NOT_YOUR_TURN', 'It is not your turn.');
-      const key = normalize(typeof data.word === 'string' ? data.word.slice(0, 60) : '');
-      const word = ACCEPTED.get(key);
+      const word = findAnswer(typeof data.word === 'string' ? data.word.slice(0, 60) : '', game.used);
       if (!word) return fail('WORD_NOT_IN_TOPIC', 'This word does not fit the topic.');
-      if (game.used.has(key)) return fail('WORD_ALREADY_USED', 'This word was already used.');
+      if (game.used.has(normalize(word))) return fail('WORD_ALREADY_USED', 'This word was already used.');
       play(game, YOU, word);
       return { ok: true, word };
     }

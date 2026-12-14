@@ -1,6 +1,6 @@
 # Kod analizi — Aralık 2026
 
-`dev` @ `135a553`, PR [#18](https://github.com/batuyilmazer/itu_tree_frontend/pull/18) (`dev → main`) için yapıldı. Backend tarafı `arcaerdogar/itu-secretsanta-backend` @ `agent/P0-01-test-infra` (`0210e54`) ile karşılaştırıldı.
+`dev` @ `135a553`, PR [#18](https://github.com/batuyilmazer/yilbasikovani-frontend/pull/18) (`dev → main`) için yapıldı. Backend tarafı `arcaerdogar/itu-secretsanta-backend` @ `agent/P0-01-test-infra` (`0210e54`) ile karşılaştırıldı.
 
 Önem: 🔴 yüksek · 🟠 orta · 🟡 düşük · ⚪ kozmetik
 

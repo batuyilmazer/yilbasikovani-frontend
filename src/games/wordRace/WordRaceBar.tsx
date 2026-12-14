@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { barPositionAt, toPercent, toPlayerView, type BarMotion } from './bar';
 import type { OpponentWords } from './messages';
+import { WordRaceAvatar } from './WordRaceAvatar';
 import type { Slot } from './types';
 
 interface WordRaceBarProps {
@@ -11,9 +12,22 @@ interface WordRaceBarProps {
   opponent: OpponentWords;
 }
 
+function Player({ mine, name, active }: { mine: boolean; name: string; active: boolean }) {
+  return (
+    <div className={`word-race-player${active ? ' is-active' : ''}`}>
+      <WordRaceAvatar mine={mine} active={active} />
+      <span className="word-race-player__name">{name}</span>
+      <span className="word-race-player__turn">
+        {active ? (mine ? 'Sıra sende' : 'Sıra onda') : 'Bekliyor'}
+      </span>
+    </div>
+  );
+}
+
 /**
- * The track with the moving marker. Own edge on the left, the partner's on the right.
- * The position is computed every frame from the last server state (no re-render per frame).
+ * The two players and the track with the moving marker below them. Own edge on the left, the partner's on
+ * the right. The position is computed every frame from the last server state (no re-render per
+ * frame).
  */
 export function WordRaceBar({ motion, you, deadline, opponent }: WordRaceBarProps) {
   const markerRef = useRef<HTMLDivElement>(null);
@@ -37,25 +51,27 @@ export function WordRaceBar({ motion, you, deadline, opponent }: WordRaceBarProp
   }, [motion, you, deadline]);
 
   return (
-    <div className="word-race-bar">
-      <div className="word-race-bar__labels" aria-hidden="true">
-        <span className={yourTurn ? 'is-active' : ''}>Sen</span>
-        <span className={yourTurn ? '' : 'is-active'}>{opponent.label}</span>
+    <div className="word-race-card word-race-bar">
+      <p className="sr-only" aria-live="polite">
+        {yourTurn ? 'Sıra sende!' : `Sıra ${opponent.locative}`}
+      </p>
+      <div className="word-race-bar__top" aria-hidden="true">
+        <Player mine name="Sen" active={yourTurn} />
+        <p className="word-race-bar__seconds">
+          <span ref={secondsRef}>–</span> sn
+        </p>
+        <Player mine={false} name={opponent.label} active={!yourTurn} />
       </div>
       <div className="word-race-bar__track" aria-hidden="true">
         <div className="word-race-bar__zone word-race-bar__zone--left" />
         <div className="word-race-bar__zone word-race-bar__zone--right" />
         <div className="word-race-bar__centre" />
-        <div ref={markerRef} className={`word-race-bar__marker${yourTurn ? ' is-yours' : ''}`}>
-          <span>🎁</span>
+        <div className="word-race-bar__rail">
+          <div ref={markerRef} className={`word-race-bar__marker${yourTurn ? ' is-yours' : ''}`}>
+            <span>🎁</span>
+          </div>
         </div>
       </div>
-      <p className="word-race-bar__turn" aria-live="polite">
-        {yourTurn ? 'Sıra sende!' : `Sıra ${opponent.locative}`}{' '}
-        <span className="word-race-bar__seconds">
-          (<span ref={secondsRef}>–</span> sn)
-        </span>
-      </p>
     </div>
   );
 }

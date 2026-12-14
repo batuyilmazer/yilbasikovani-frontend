@@ -15,6 +15,31 @@ export interface WordRaceMove {
   word: string;
 }
 
+/**
+ * A refused word: this player's from the ack of `wordRace:word`, the opponent's from
+ * `wordRace:attempt`. The server does not store them, so they are gone after a reload.
+ */
+export interface WordRaceMiss {
+  by: Slot;
+  word: string;
+  /** The answer itself is right but was already said, perhaps in another spelling. */
+  used?: boolean;
+  /** How many accepted words there were when it was sent: its place in the conversation. */
+  afterMoves: number;
+}
+
+/**
+ * `wordRace:attempt` (backend #38): what the opponent typed on their turn, sent only to the other
+ * player. An accepted one is followed by the usual `wordRace:move`. Attempts with profanity are
+ * never sent.
+ */
+export type WordRaceAttempt = { gameId: string; by: Slot; word: string; serverNow: number } & (
+  { accepted: true; answer: string } | { accepted: false; code: string }
+);
+
+/** What was typed for an accepted word, by its index in `moves`, when it differs from the answer. */
+export type TypedWords = Readonly<Record<number, string>>;
+
 /** Who the opponent is: the Secret Santa match (MATCH mode) or a stranger shown by nickname (RANDOM). */
 export type WordRaceOpponent = { partner: true } | { nickname: string | null };
 

@@ -16,10 +16,42 @@ import {
 } from '../ui';
 import { DrawingView } from '../../games/drawGuess/DrawingView';
 import type { Drawing } from '../../games/drawGuess/types';
-import type { AdminDrawGuess, AdminWordRaceGame, GameStatus, GameTopic, Paged, TopicWord } from '../types';
+import type {
+  AdminDrawGuess,
+  AdminWordRaceGame,
+  FeatureState,
+  GameStatus,
+  GameTopic,
+  Paged,
+  TopicWord,
+} from '../types';
+import {
+  describeAdded,
+  describeRemoved,
+  hasAliases,
+  parseWordList,
+  wordListBody,
+  type AddWordsResult,
+} from '../wordList';
 
-/** Words are sent as text: one per line or comma separated (the backend splits and normalizes). */
 const WORDS_HINT = 'Her satıra bir kelime ya da virgülle ayır.';
+const ALIASES_HINT =
+  'Aynı cevabın başka yazımları için: "Elektronik ve Haberleşme Mühendisliği = EHB, Elektronik". Kısa yazımları ayrı kelime olarak ekleme; aynı cevap oyunda birden çok kez söylenebilir.';
+
+/**
+ * The fewest words a topic needs to be picked for a game (`minTopicWords` of the `game.wordRace`
+ * flag). Null when unknown: still loading, failed, or an observer, who may not read the flags.
+ */
+function useMinTopicWords(): number | null {
+  const canWrite = useCanWrite();
+  const { data } = useLoad(
+    () => (canWrite ? adminFetch<Paged<FeatureState>>('/features') : Promise.resolve(null)),
+    String(canWrite)
+  );
+  const config = data?.items.find((feature) => feature.key === 'game.wordRace')?.config;
+  const min = (config as { minTopicWords?: unknown } | null | undefined)?.minTopicWords;
+  return typeof min === 'number' ? min : null;
+}
 
 function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => void }) {
   const [text, setText] = useState('');
@@ -32,21 +64,25 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
     topic.id
   );
 
+  // Deleting takes plain spellings: an answer goes with its aliases, an alias goes alone.
+  const withAliases = hasAliases(parseWordList(text));
+
   const change = async (method: 'POST' | 'DELETE') => {
-    const result = await action.run(
-      () =>
-        adminFetch<{ result: { added?: number; skipped?: number; removed?: number } }>(
-          `/games/topics/${segment(topic.id)}/words`,
-          {
-            method,
-            body: { text },
-          }
-        ),
-      ({ result }) =>
-        method === 'POST'
-          ? `${result.added ?? 0} kelime eklendi${result.skipped ? `, ${result.skipped} zaten vardı` : ''}.`
-          : `${result.removed ?? 0} kelime silindi.`
-    );
+    const path = `/games/topics/${segment(topic.id)}/words`;
+    const result =
+      method === 'POST'
+        ? await action.run(
+            () => adminFetch<{ result: AddWordsResult }>(path, { method, body: wordListBody(text) }),
+            (response) => describeAdded(response.result)
+          )
+        : await action.run(
+            () =>
+              adminFetch<{ result: { removed?: number; aliasesRemoved?: number } }>(path, {
+                method,
+                body: { text },
+              }),
+            (response) => describeRemoved(response.result)
+          );
     if (result) {
       setText('');
       words.reload();
@@ -58,6 +94,7 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
     <div className="admin-detail">
       <h3 className="admin-subtitle">
         {topic.name} · {topic.wordCount} kelime
+        {topic.aliasCount ? `, ${topic.aliasCount} alternatif` : ''}
       </h3>
       <WriteOnly>
         <label className="admin-field">
@@ -69,6 +106,7 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
             onChange={(event) => setText(event.target.value)}
           />
         </label>
+        <p className="admin-muted">{ALIASES_HINT}</p>
         <div className="admin-actions">
           <button
             type="button"
@@ -81,12 +119,17 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
           <button
             type="button"
             className="admin-button admin-button--danger"
-            disabled={action.busy || !text.trim()}
+            disabled={action.busy || !text.trim() || withAliases}
             onClick={() => void change('DELETE')}
           >
             Sil
           </button>
         </div>
+        {withAliases && (
+          <p className="admin-muted">
+            Silmek için &quot;=&quot; kullanmadan yalnızca silinecek yazımları yaz.
+          </p>
+        )}
         <Feedback error={action.error} notice={action.notice} />
       </WriteOnly>
       <ListState loading={words.loading} error={words.error} empty={!words.items.length} />
@@ -94,6 +137,7 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
         {words.items.map((word) => (
           <span key={word.normalized} title={word.normalized}>
             {word.word}
+            {word.aliases && word.aliases.length > 0 && <small> = {word.aliases.join(', ')}</small>}
           </span>
         ))}
       </p>
@@ -104,11 +148,13 @@ function TopicWords({ topic, onChanged }: { topic: GameTopic; onChanged: () => v
 
 function TopicRow({
   topic,
+  minWords,
   selected,
   onSelect,
   onSaved,
 }: {
   topic: GameTopic;
+  minWords: number | null;
   selected: boolean;
   onSelect: () => void;
   onSaved: () => void;
@@ -158,7 +204,13 @@ function TopicRow({
         )}
         <Feedback error={action.error} />
       </td>
-      <td>{topic.wordCount}</td>
+      <td>
+        {topic.wordCount}{' '}
+        {minWords !== null && topic.wordCount < minWords && (
+          <Badge tone="warn">En az {minWords} gerekli</Badge>
+        )}
+        {topic.aliasCount ? <div className="admin-muted">+{topic.aliasCount} alternatif</div> : null}
+      </td>
       <td>
         <Badge tone={topic.isActive ? 'good' : 'neutral'}>{topic.isActive ? 'Aktif' : 'Pasif'}</Badge>
       </td>
@@ -193,16 +245,17 @@ function Topics() {
     isActive
   );
   const current = list.items.find((topic) => topic.id === selected);
+  const minWords = useMinTopicWords();
 
   const add = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = await create.run(
       () =>
-        adminFetch<{ topic: GameTopic; added: number }>('/games/topics', {
+        adminFetch<{ topic: GameTopic } & AddWordsResult>('/games/topics', {
           method: 'POST',
-          body: { name: name.trim(), text: words },
+          body: { name: name.trim(), ...wordListBody(words) },
         }),
-      (r) => `"${r.topic.name}" eklendi (${r.added} kelime).`
+      (r) => `"${r.topic.name}" oluşturuldu: ${describeAdded(r)}`
     );
     if (result) {
       setName('');
@@ -213,6 +266,12 @@ function Topics() {
 
   return (
     <Section title="Kelime yarışı konuları">
+      {minWords !== null && (
+        <p className="admin-muted">
+          Oyunda yalnızca aktif ve en az {minWords} kelimeli konular kullanılır. Böyle bir konu yoksa kelime
+          yarışı başlamaz.
+        </p>
+      )}
       <WriteOnly>
         <form className="admin-form" onSubmit={(event) => void add(event)}>
           <div className="admin-row">
@@ -227,6 +286,7 @@ function Topics() {
               onChange={(event) => setWords(event.target.value)}
             />
           </label>
+          <p className="admin-muted">{ALIASES_HINT}</p>
           <div>
             <button
               type="submit"
@@ -262,6 +322,7 @@ function Topics() {
                   <TopicRow
                     key={`${topic.id}-${topic.name}-${topic.isActive}`}
                     topic={topic}
+                    minWords={minWords}
                     selected={topic.id === selected}
                     onSelect={() => setSelected(topic.id)}
                     onSaved={list.reload}

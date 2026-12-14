@@ -14,20 +14,17 @@ export interface OpponentWords {
   label: string;
   /** Sentence subject, capitalised: "Match'in" / "Rakibin". */
   subject: string;
-  /** Genitive, lower case: "match'inin" / "rakibinin". */
-  genitive: string;
   /** Locative, lower case: "match'inde" / "rakibinde". */
   locative: string;
 }
 
 export function opponentWords(opponent: WordRaceOpponent | undefined): OpponentWords {
   if (!opponent || 'partner' in opponent) {
-    return { label: PARTNER_NAME, subject: PARTNER_NAME, genitive: "match'inin", locative: "match'inde" };
+    return { label: PARTNER_NAME, subject: PARTNER_NAME, locative: "match'inde" };
   }
   return {
     label: opponent.nickname ?? 'Rakibin',
     subject: 'Rakibin',
-    genitive: 'rakibinin',
     locative: 'rakibinde',
   };
 }
@@ -49,6 +46,8 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
   ALREADY_IN_GAME: 'Zaten devam eden bir oyunun var.',
   ALREADY_QUEUED: 'Zaten rakip arıyorsun.',
   NICKNAME_REQUIRED: 'Yabancılarla oynamak için önce bir takma ad seçmelisin.',
+  // Client-side (START_FAILED_CODE): the partner accepted but no game came.
+  START_FAILED: `${PARTNER_NAME} daveti kabul etti ama oyun başlatılamadı. Biraz sonra tekrar dene.`,
   NO_TOPIC_AVAILABLE: 'Şu anda oynanabilecek bir konu yok. Organizatörler konu eklediğinde tekrar dene.',
 
   // Playing
@@ -57,7 +56,7 @@ export const WORD_RACE_ERRORS: Record<string, string> = {
   NOT_YOUR_TURN: 'Sıra sende değil, rakibinin kelimesini bekle.',
   GAME_OVER: 'Süre doldu, oyun bitti.',
   WORD_NOT_IN_TOPIC: 'Bu kelime konuya uymuyor ya da listede yok.',
-  WORD_ALREADY_USED: 'Bu kelime daha önce söylendi.',
+  WORD_ALREADY_USED: 'Bu cevap daha önce söylendi, belki başka bir yazımıyla.',
   RATE_LIMITED: 'Çok hızlı deniyorsun. Bir saniye bekle.',
 };
 
@@ -79,17 +78,17 @@ export const RESULT_TITLES: Record<WordRaceResult, string> = {
   ABORTED: 'Oyun yarıda kaldı',
 };
 
-/** Why the game ended, from this player's point of view. */
+/** Why the game ended, from this player's point of view. Null after a timeout: the title says enough. */
 export function describeEnd(
   reason: WordRaceEndReason,
   result: WordRaceResult,
   opponent: OpponentWords = opponentWords(undefined)
-): string {
+): string | null {
   if (result === 'ABORTED' || reason === 'ABORTED') return 'Sunucu yeniden başladığı için oyun kapandı.';
   const won = result === 'WIN';
   switch (reason) {
     case 'TIMEOUT':
-      return won ? `Çubuk ${opponent.genitive} tarafına ulaştı.` : 'Çubuk senin tarafına ulaştı.';
+      return null;
     case 'FORFEIT':
       return won ? `${opponent.subject} oyundan çekildi.` : 'Oyundan çekildin.';
     case 'DISCONNECT':

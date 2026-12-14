@@ -3,6 +3,7 @@ import { ReportDialog } from '../../reports/ReportDialog';
 import { describeApiError } from '../../api/errorMessages';
 import { getWordRaceHistory } from './api';
 import { RESULT_TITLES } from './messages';
+import { reportKinds } from './reportKinds';
 import type { WordRaceHistoryItem } from './types';
 
 const formatDate = (iso: string) =>
@@ -20,9 +21,12 @@ export function WordRaceHistory({ refreshKey }: { refreshKey: string }) {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  // The stranger game being reported, and the games already reported in this visit.
+  // The stranger game being reported, and what was already reported in this visit (`id:targetType`).
   const [reporting, setReporting] = useState<WordRaceHistoryItem | null>(null);
   const [reported, setReported] = useState<Set<string>>(() => new Set());
+
+  const reportable = (item: WordRaceHistoryItem) =>
+    reportKinds(item.opponent, (type) => reported.has(`${item.id}:${type}`));
 
   const load = useCallback(async (nextPage: number) => {
     setLoading(true);
@@ -64,7 +68,7 @@ export function WordRaceHistory({ refreshKey }: { refreshKey: string }) {
                 </span>{' '}
                 · {item.moveCount} kelime · {formatDate(item.startedAt)}
                 {'nickname' in item.opponent &&
-                  (reported.has(item.id) ? (
+                  (reportable(item).length === 0 ? (
                     <span className="word-race-history__reported"> · Bildirildi</span>
                   ) : (
                     <>
@@ -94,11 +98,11 @@ export function WordRaceHistory({ refreshKey }: { refreshKey: string }) {
         <ReportDialog
           isOpen
           onClose={() => setReporting(null)}
-          targetType="WORD_RACE_GAME"
+          kinds={reportable(reporting)}
           targetId={reporting.id}
           subject={'nickname' in reporting.opponent ? (reporting.opponent.nickname ?? 'Rakibin') : undefined}
           context={'nickname' in reporting.opponent ? { nickname: reporting.opponent.nickname } : undefined}
-          onReported={() => setReported((current) => new Set(current).add(reporting.id))}
+          onReported={(type) => setReported((current) => new Set(current).add(`${reporting.id}:${type}`))}
         />
       )}
     </section>

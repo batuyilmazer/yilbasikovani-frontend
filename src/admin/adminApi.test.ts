@@ -55,15 +55,16 @@ describe('admin API client', () => {
     expect(getAdminToken()).toBeNull();
   });
 
-  it('keeps the token when an observer is refused an action (ADMIN_READ_ONLY)', async () => {
-    setAdminToken('observer-jwt', 'observer');
-    fetchMock.mockResolvedValueOnce(json(403, { error: 'ADMIN_READ_ONLY', message: 'read only' }));
-    await expect(adminFetch('/users/u1/suspend', { method: 'POST' })).rejects.toMatchObject({
-      code: 'ADMIN_READ_ONLY',
-    });
-    expect(getAdminToken()).toBe('observer-jwt');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
+  it.each(['ADMIN_READ_ONLY', 'ADMIN_FORBIDDEN_FOR_OBSERVER'])(
+    'reports %s at once, without renewing the observer token',
+    async (code) => {
+      setAdminToken('observer-jwt', 'observer');
+      fetchMock.mockResolvedValueOnce(json(403, { error: code, message: 'no' }));
+      await expect(adminFetch('/audit-log')).rejects.toMatchObject({ code });
+      expect(getAdminToken()).toBe('observer-jwt');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("renews an observer's expired token from the user session and retries once", async () => {
     setAdminToken('old-observer-jwt', 'observer');

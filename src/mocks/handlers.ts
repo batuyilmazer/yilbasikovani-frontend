@@ -16,6 +16,7 @@ import {
   seedUser,
   session,
 } from './state';
+import { addMatchReport } from './admin';
 import { wordRaceHistory } from './wordRace';
 
 const fail = (status: number, error: string, message: string) =>
@@ -260,7 +261,27 @@ export const handlers = [
   ),
   http.post(
     '/match/report',
-    authed(() => HttpResponse.json({ msg: 'Şikayet alındı' }))
+    // Same rules as the backend (#33).
+    authed(async ({ request }) => {
+      const body = (await request.json()) as {
+        scope?: 'CHAT' | 'QUESTIONS';
+        messageIds?: string[];
+        description?: string;
+      };
+      if ((body.scope !== 'CHAT' && body.scope !== 'QUESTIONS') || (body.description ?? '').length > 1000)
+        return fail(400, 'VALIDATION_ERROR', 'Invalid report.');
+      const ids = new Set(body.scope === 'CHAT' ? body.messageIds : []);
+      const reportedMessages = db.messages.filter((m) => ids.has(m.id) && m.senderId !== db.user.id);
+      if (body.scope === 'CHAT' && (ids.size < 1 || ids.size > 20 || reportedMessages.length !== ids.size))
+        return fail(400, 'INVALID_REPORTED_MESSAGES', 'Select 1-20 messages of your match.');
+      const report = addMatchReport({
+        scope: body.scope,
+        description: body.description || null,
+        reportedMessages,
+      });
+      if (!report) return fail(409, 'REPORT_ALREADY_EXISTS', 'You already have an open report.');
+      return HttpResponse.json({ success: true, report }, { status: 201 });
+    })
   ),
   http.get(
     '/questions',
