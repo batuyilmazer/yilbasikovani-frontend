@@ -318,7 +318,13 @@ function Game({
         </p>
       )}
 
-      <WordRaceChat moves={game.moves} misses={game.misses} you={game.you} opponent={opponent} />
+      <WordRaceChat
+        moves={game.moves}
+        misses={game.misses}
+        typed={game.typed}
+        you={game.you}
+        opponent={opponent}
+      />
 
       {error && (
         <p id="word-race-input-error" className="word-race-error" role="alert">
@@ -415,7 +421,13 @@ function Result({ result }: { result: NonNullable<WordRaceSnapshot['result']> })
             Konu: {result.topic} · {result.moves.length} kelime
           </p>
         )}
-        <WordRaceChat moves={result.moves} misses={result.misses} you={result.you} opponent={opponent} />
+        <WordRaceChat
+          moves={result.moves}
+          misses={result.misses}
+          typed={result.typed}
+          you={result.you}
+          opponent={opponent}
+        />
         {reported.length > 0 && <p className="word-race-muted">Bildirimin alındı.</p>}
         {reportable.length > 0 && (
           <button type="button" className="word-race-link-button" onClick={() => setReporting(true)}>

@@ -306,6 +306,45 @@ describe('wordRaceStore', () => {
     expect(store.getWordRace().game?.misses).toEqual([{ by: 1, word: 'elma', used: true, afterMoves: 1 }]);
   });
 
+  it("shows the opponent's attempts: refused words and how an accepted one was typed", () => {
+    const { fire } = fakeSocket();
+    const attempt = { gameId: 'g1', by: 0, serverNow: 50_000 };
+    fire('wordRace:start', state());
+    fire('wordRace:attempt', { ...attempt, word: 'masa', accepted: false, code: 'WORD_NOT_IN_TOPIC' });
+    fire('wordRace:attempt', {
+      ...attempt,
+      gameId: 'old',
+      word: 'x',
+      accepted: false,
+      code: 'WORD_NOT_IN_TOPIC',
+    });
+    fire('wordRace:attempt', { ...attempt, word: 'kapruz', accepted: true, answer: 'Karpuz' });
+    fire('wordRace:move', state({ turn: 1, moves: [{ by: 0, word: 'Karpuz' }] }));
+    expect(store.getWordRace().game?.misses).toEqual([{ by: 0, word: 'masa', used: false, afterMoves: 0 }]);
+    expect(store.getWordRace().game?.typed).toEqual({ 0: 'kapruz' });
+    fire('wordRace:end', { gameId: 'g1', reason: 'TIMEOUT', result: 'WIN', moves: [] });
+    expect(store.getWordRace().result?.typed).toEqual({ 0: 'kapruz' });
+  });
+
+  it('remembers how this player typed an accepted word, also when the move came first', async () => {
+    const { fire, emitWithAck } = fakeSocket();
+    fire('wordRace:start', state({ turn: 1, moves: [{ by: 0, word: 'Elma' }] }));
+    emitWithAck.mockImplementationOnce(() => {
+      fire(
+        'wordRace:move',
+        state({
+          moves: [
+            { by: 0, word: 'Elma' },
+            { by: 1, word: 'Çilek' },
+          ],
+        })
+      );
+      return Promise.resolve({ ok: true, word: 'Çilek' });
+    });
+    await store.submitWord('cilke');
+    expect(store.getWordRace().game?.typed).toEqual({ 1: 'cilke' });
+  });
+
   it('does not show a word as wrong when the refusal is not about the word', async () => {
     const { fire } = fakeSocket({ 'wordRace:word': { error: { code: 'RATE_LIMITED', message: 'slow' } } });
     fire('wordRace:start', state({ turn: 1 }));

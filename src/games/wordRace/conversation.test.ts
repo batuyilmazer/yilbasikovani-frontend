@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toConversation } from './conversation';
+import { isOtherSpelling, toConversation } from './conversation';
 
 describe('toConversation', () => {
   it('puts refused words where they were said', () => {
@@ -22,5 +22,30 @@ describe('toConversation', () => {
       ['Armut', true],
     ]);
     expect(new Set(messages.map((message) => message.key)).size).toBe(messages.length);
+  });
+
+  it('says how an accepted word was typed', () => {
+    const messages = toConversation(
+      [
+        { by: 0, word: 'Elma' },
+        { by: 1, word: 'Tarkan' },
+      ],
+      [],
+      { 1: 'Tarkn' }
+    );
+    expect(messages.map((message) => message.typed)).toEqual([undefined, 'Tarkn']);
+  });
+});
+
+describe('isOtherSpelling', () => {
+  it('ignores case, Turkish letters, spaces and punctuation', () => {
+    expect(isOtherSpelling('cig kofte', 'Çiğ Köfte')).toBe(false);
+    expect(isOtherSpelling('INCIR', 'İncir')).toBe(false);
+    expect(isOtherSpelling('yabanmersini', 'Yaban mersini')).toBe(false);
+  });
+
+  it('notices typos and alternative spellings', () => {
+    expect(isOtherSpelling('Tarkn', 'Tarkan')).toBe(true);
+    expect(isOtherSpelling('EHB', 'Elektronik ve Haberleşme Mühendisliği')).toBe(true);
   });
 });

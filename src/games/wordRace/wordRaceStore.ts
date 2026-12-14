@@ -4,8 +4,11 @@ import { NOT_CONNECTED_CODE, ackErrorCode, ackRetryAfterSec, emitWithAck } from 
 import { createServerClock } from '../../utils/serverClock';
 import { getGamesSocket, registerGameModule } from '../gamesSocket';
 import type { BarMotion } from './bar';
+import { isOtherSpelling } from './conversation';
 import type {
   Slot,
+  TypedWords,
+  WordRaceAttempt,
   WordRaceEndPayload,
   WordRaceInviteCloseReason,
   WordRaceInvitedPayload,
@@ -39,8 +42,10 @@ export interface WordRaceGame {
   /** Local time at which the bar reaches the edge of the player whose turn it is. */
   deadline: number;
   moves: WordRaceMove[];
-  /** This player's refused words, kept across updates of the same game (lost on a reload). */
+  /** Both players' refused words, kept across updates of the same game (lost on a reload). */
   misses: WordRaceMiss[];
+  /** How accepted words were typed, where that differs; kept like `misses`. */
+  typed: TypedWords;
 }
 
 export interface WordRaceSnapshot {
@@ -75,6 +80,7 @@ export interface WordRaceSnapshot {
         topic: string;
         opponent: WordRaceOpponent;
         misses: WordRaceMiss[];
+        typed: TypedWords;
       })
     | null;
   /** The game ended while this device was offline, so the result was missed. */
@@ -154,12 +160,17 @@ export function toGame(
     deadline: clock.toLocal(state.deadline),
     moves: state.moves,
     misses: [],
+    typed: {},
   };
 }
 
 function onState(state: WordRaceStatePayload) {
   const known = snapshot.game?.gameId === state.gameId ? snapshot.game : undefined;
-  const game = { ...toGame(state, Date.now(), known?.opponent), misses: known?.misses ?? [] };
+  const game = {
+    ...toGame(state, Date.now(), known?.opponent),
+    misses: known?.misses ?? [],
+    typed: known?.typed ?? {},
+  };
   clearTimer('outgoing');
   clearTimer('incoming');
   clearTimer('start');
@@ -195,8 +206,38 @@ function onEnd(end: WordRaceEndPayload) {
   update({
     game: null,
     partnerAway: null,
-    result: { ...end, you: game.you, topic: game.topic, opponent: game.opponent, misses: game.misses },
+    result: {
+      ...end,
+      you: game.you,
+      topic: game.topic,
+      opponent: game.opponent,
+      misses: game.misses,
+      typed: game.typed,
+    },
   });
+}
+
+/** Adds a refused word to the running game, after the first `afterMoves` accepted words. */
+function addMiss(by: Slot, word: string, code: string, afterMoves: number) {
+  const game = snapshot.game;
+  if (!game) return;
+  const miss: WordRaceMiss = { by, word, used: code === 'WORD_ALREADY_USED', afterMoves };
+  update({ game: { ...game, misses: [...game.misses, miss] } });
+}
+
+/** Remembers how the accepted word at `index` was typed, if that is worth showing. */
+function addTyped(index: number, typed: string, answer: string) {
+  const game = snapshot.game;
+  if (!game || !isOtherSpelling(typed, answer)) return;
+  update({ game: { ...game, typed: { ...game.typed, [index]: typed } } });
+}
+
+/** The opponent tried a word. An accepted one comes just before its `wordRace:move`. */
+function onAttempt(attempt: WordRaceAttempt) {
+  const game = snapshot.game;
+  if (game?.gameId !== attempt.gameId || attempt.by === game.you) return;
+  if (attempt.accepted) addTyped(game.moves.length, attempt.word, attempt.answer);
+  else addMiss(attempt.by, attempt.word, attempt.code, game.moves.length);
 }
 
 /** Shows the partner's invite (server times) until it closes or expires. */
@@ -310,6 +351,7 @@ registerGameModule({
     socket.on('wordRace:start', onStart);
     socket.on('wordRace:state', (state: WordRaceStatePayload) => onState(state));
     socket.on('wordRace:move', (state: WordRaceStatePayload) => onState(state));
+    socket.on('wordRace:attempt', onAttempt);
     // A dropped connection keeps the queue while another tab is open; the `wordRace:state`
     // ack after the reconnect says whether the player is still queued.
     socket.on('wordRace:queueTimeout', () => leftQueue('timeout'));
@@ -457,19 +499,13 @@ export const isWrongWord = (code: string) => code === 'WORD_NOT_IN_TOPIC' || cod
 export const submitWord = async (word: string): Promise<ActionResult> => {
   const sentIn = snapshot.game;
   const result = await run(async (socket) => {
-    await emitWithAck<{ word: string }>(socket, 'wordRace:word', { word });
-    // `wordRace:move` follows with the new state.
+    const { word: answer } = await emitWithAck<{ word?: string }>(socket, 'wordRace:word', { word });
+    // `wordRace:move` follows (or came just before) with the new state.
+    if (answer && sentIn && snapshot.game?.gameId === sentIn.gameId)
+      addTyped(sentIn.moves.length, word, answer);
   });
-  const game = snapshot.game;
-  if (!result.ok && isWrongWord(result.code) && sentIn && game?.gameId === sentIn.gameId) {
-    const miss: WordRaceMiss = {
-      by: game.you,
-      word,
-      used: result.code === 'WORD_ALREADY_USED',
-      afterMoves: sentIn.moves.length,
-    };
-    update({ game: { ...game, misses: [...game.misses, miss] } });
-  }
+  if (!result.ok && isWrongWord(result.code) && sentIn && snapshot.game?.gameId === sentIn.gameId)
+    addMiss(sentIn.you, word, result.code, sentIn.moves.length);
   return result;
 };
 

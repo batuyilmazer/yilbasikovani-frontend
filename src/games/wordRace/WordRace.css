@@ -510,6 +510,14 @@
   color: #ff9a9a;
 }
 
+/* How an accepted word was typed, on its own line under the answer. */
+.word-race-message__typed {
+  flex-basis: 100%;
+  color: #adbaae;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
 /* Result */
 .word-race-result {
   align-items: center;

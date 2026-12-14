@@ -2,11 +2,12 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { toConversation } from './conversation';
 import type { OpponentWords } from './messages';
 import { WordRaceAvatar } from './WordRaceAvatar';
-import type { Slot, WordRaceMiss, WordRaceMove } from './types';
+import type { Slot, TypedWords, WordRaceMiss, WordRaceMove } from './types';
 
 interface WordRaceChatProps {
   moves: WordRaceMove[];
   misses: WordRaceMiss[];
+  typed: TypedWords;
   you: Slot;
   opponent: OpponentWords;
 }
@@ -15,9 +16,9 @@ interface WordRaceChatProps {
  * The words as a conversation: own words on the left and the opponent's on the right, like the
  * two ends of the bar. Always follows the newest word; nobody reads back during a race.
  */
-export function WordRaceChat({ moves, misses, you, opponent }: WordRaceChatProps) {
+export function WordRaceChat({ moves, misses, typed, you, opponent }: WordRaceChatProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const messages = useMemo(() => toConversation(moves, misses), [moves, misses]);
+  const messages = useMemo(() => toConversation(moves, misses, typed), [moves, misses, typed]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -55,6 +56,7 @@ export function WordRaceChat({ moves, misses, you, opponent }: WordRaceChatProps
                   <span aria-hidden="true">{message.correct ? '✓' : '✕'}</span>
                   {message.correct ? 'Doğru' : message.used ? 'Söylendi' : 'Yanlış'}
                 </span>
+                {message.typed && <span className="word-race-message__typed">“{message.typed}” yazıldı</span>}
               </p>
             </div>
           </div>
