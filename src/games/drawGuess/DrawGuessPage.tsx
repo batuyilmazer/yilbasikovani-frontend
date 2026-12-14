@@ -50,16 +50,17 @@ function Rules() {
   );
 }
 
-/** Text of a revealed drawing, from this user's side. */
+/**
+ * Text of a revealed drawing, from this user's side. A miss is never called wrong: it only says
+ * what the match wrote.
+ */
 function outcomeText(item: DrawGuessItem): string {
   if (item.role === 'GUESSER') {
-    return item.isCorrect
-      ? 'Doğru bildin! 🎉'
-      : `Bilemedin. ${PARTNER_NAME} “${item.answer ?? ''}” çizmişti.`;
+    return item.isCorrect ? 'Doğru bildin! 🎉' : `${PARTNER_NAME} “${item.answer ?? ''}” çizmişti.`;
   }
   return item.isCorrect
     ? `${PARTNER_NAME} çizimini doğru bildi! 🎉`
-    : `${PARTNER_NAME} “${item.guess ?? ''}” dedi, sen “${item.answer ?? ''}” çizmiştin.`;
+    : `${PARTNER_NAME} “${item.guess ?? ''}” dedi.`;
 }
 
 function GuessCard({ item, onGuessed }: { item: DrawGuessItem; onGuessed: (item: DrawGuessItem) => void }) {
@@ -224,7 +225,8 @@ function HistoryItem({ item }: { item: DrawGuessItem }) {
           Cevap: <strong>{item.answer}</strong>
         </p>
         <p>
-          Tahmin: <strong>{item.guess}</strong> {item.isCorrect ? '✓' : '✗'}
+          Tahmin: <strong>{item.guess}</strong>
+          {item.isCorrect && ' ✓'}
         </p>
         {reported ? (
           <p className="word-race-muted">Bildirimin alındı.</p>
