@@ -6,13 +6,14 @@ Gözlemci paneli açtığında aşağıdakileri artık göremiyor. Ana admin hep
 
 Bu sekmeler menüde yok. Adresi elle yazınca (ör. `/admin/audit-log`) Genel bakış'a yönlendiriliyor.
 
-| Sekme          | Adres                  |
-| -------------- | ---------------------- |
-| Özellikler     | `/admin/features`      |
-| Keşif soruları | `/admin/questions`     |
-| Duyurular      | `/admin/announcements` |
-| Toplu mail     | `/admin/emails`        |
-| İşlem kaydı    | `/admin/audit-log`     |
+| Sekme           | Adres                  |
+| --------------- | ---------------------- |
+| Özellikler      | `/admin/features`      |
+| Keşif soruları  | `/admin/questions`     |
+| Duyurular       | `/admin/announcements` |
+| Toplu mail      | `/admin/emails`        |
+| İşlem kaydı     | `/admin/audit-log`     |
+| İnaktif kişiler | `/admin/inactivity`    |
 
 Dosya: `src/admin/AdminPage.tsx` (`OBSERVER_HIDDEN`)
 
@@ -70,7 +71,7 @@ Dosyalar: `src/admin/ReportReview.tsx`, `src/admin/sections/MatchReportsSection.
 
 Backend #31 ile kapatılanlar (2026-12-14'te master'a girdi):
 
-- Gözlemciye `403 ADMIN_FORBIDDEN_FOR_OBSERVER` dönen uçlar: `GET /admin/users/:id`, `GET /admin/matches/:id/messages`, `GET /admin/audit-log`, `GET /admin/features`, `GET /admin/questions`, `GET /admin/announcements`, `GET /admin/matching/presets`.
+- Gözlemciye `403 ADMIN_FORBIDDEN_FOR_OBSERVER` dönen uçlar: `GET /admin/users/:id`, `GET /admin/matches/:id/messages`, `GET /admin/audit-log`, `GET /admin/features`, `GET /admin/questions`, `GET /admin/announcements`, `GET /admin/matching/presets`, `GET /admin/inactivity` (backend #43).
 - Mesaj sayısı, mesaj içeriği ve `preset` alanları gözlemciye giden cevaplarda yok.
 
 Hâlâ açık olanlar: `GET /admin/matching/preview` ve `GET /admin/matching/preview/latest`. Gözlemciye `preset` bilgisi olmadan cevap dönüyorlar, yani kimin kiminle eşleşeceği gözlemci token'ıyla alınabiliyor. Kart arayüzde gizli.

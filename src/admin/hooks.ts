@@ -116,6 +116,25 @@ export function localInputToIso(value: string): string {
   return `${value.length === 16 ? `${value}:00` : value}${sign}${pad(offset / 60)}:${pad(offset % 60)}`;
 }
 
+/**
+ * ISO string for a `datetime-local` value meant as Turkey time, whatever the browser's time zone
+ * is. Turkey has been on UTC+3 all year since 2016.
+ */
+export const istanbulInputToIso = (value: string): string =>
+  `${value.length === 16 ? `${value}:00` : value}+03:00`;
+
+/** "21 Aralık 2026 Pazartesi 12:00" in Turkey time. */
+export const formatIstanbul = (iso: string): string =>
+  new Date(iso).toLocaleString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 /** `datetime-local` value (local time) for an ISO string. */
 export function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return '';

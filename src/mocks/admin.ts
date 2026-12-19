@@ -34,7 +34,7 @@ const OBSERVER_WRITABLE = [
 const OBSERVER_FORBIDDEN = [
   /^\/admin\/users\/[^/]+$/,
   /^\/admin\/matches\/[^/]+\/messages$/,
-  /^\/admin\/(matching\/presets|audit-log|features|questions|announcements)$/,
+  /^\/admin\/(matching\/presets|audit-log|features|questions|announcements|inactivity)$/,
 ];
 
 const fail = (status: number, error: string, message = error) =>
@@ -66,6 +66,7 @@ const admin =
   };
 
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
 const now = () => new Date().toISOString();
 
@@ -203,7 +204,8 @@ const users: MockUser[] = Array.from({ length: 42 }, (_, i) => {
     isSuspended: i === 13,
     failedLoginCount: i === 17 ? 5 : 0,
     lockUntil: i === 17 ? new Date(Date.now() + 10 * 60_000).toISOString() : null,
-    lastLoginAt: ago(i * 3),
+    // Up to 8 days ago, and one who never signed in (for the inactive list).
+    lastLoginAt: i === 7 ? null : ago(i * 5),
     nickname: i % 4 === 0 ? `oyuncu${i}` : null,
     suspendedAt: i === 13 ? ago(20) : null,
     suspendReason: i === 13 ? 'Sohbette hakaret' : null,
@@ -315,6 +317,67 @@ const matches: MockMatch[] = [];
     });
 }
 const isMatched = (id: string) => matches.some((m) => m.participantAId === id || m.participantBId === id);
+
+// --- inactive people (K-031) ---
+/** `match:user` → when the warning mail for that match was sent. */
+const inactivityWarnings = new Map<string, string>();
+/** Like the backend: each side of a match on its own, without preset pairs and suspended accounts. */
+function assessInactivity(seenWithinDays: number) {
+  const evaluated = matches.filter((m) => !isPresetPair(m.participantAId, m.participantBId));
+  const sides = evaluated.flatMap((m) => [
+    { match: m, user: userById(m.participantAId)!, partnerId: m.participantBId },
+    { match: m, user: userById(m.participantBId)!, partnerId: m.participantAId },
+  ]);
+  const rows = sides.filter(({ user }) => !user.isSuspended);
+  const notSeenFor = (user: MockUser, days: number) =>
+    !user.lastLoginAt || Date.parse(user.lastLoginAt) < Date.now() - days * DAY;
+  const inactive = rows
+    .map(({ match, user, partnerId }) => ({
+      userId: user.id,
+      email: user.email,
+      firstName: user.participant?.firstName ?? '',
+      lastName: user.participant?.lastName ?? '',
+      matchId: match.id,
+      partnerId,
+      matchCreatedAt: match.createdAt,
+      lastSeenAt: user.lastLoginAt,
+      reasons: [
+        ...(notSeenFor(user, seenWithinDays) ? ['NOT_SEEN'] : []),
+        ...(users.indexOf(user) % 3 === 1 ? ['NO_ENGAGEMENT'] : []),
+      ],
+      warnedAt: inactivityWarnings.get(`${match.id}:${user.id}`) ?? null,
+    }))
+    .filter((row) => row.reasons.length > 0)
+    .map((row, _, all) => ({
+      ...row,
+      partnerInactive: all.some((other) => other.matchId === row.matchId && other.userId === row.partnerId),
+    }));
+  const only = (reason: string) =>
+    inactive.filter((r) => r.reasons.length === 1 && r.reasons[0] === reason).length;
+  const bothInactive = inactive.filter((r) => r.partnerInactive).length / 2;
+  return {
+    params: { seenWithinDays, evaluatedAt: now() },
+    summary: {
+      evaluated: rows.length,
+      inactive: inactive.length,
+      notSeenOnly: only('NOT_SEEN'),
+      noEngagementOnly: only('NO_ENGAGEMENT'),
+      both: inactive.filter((r) => r.reasons.length === 2).length,
+      neverSeen: rows.filter(({ user }) => !user.lastLoginAt).length,
+      pairs: { bothInactive, oneInactive: inactive.length - 2 * bothInactive },
+      notSeenByDays: Object.fromEntries(
+        [1, 2, 3, 5, 7].map((d) => [d, rows.filter(({ user }) => notSeenFor(user, d)).length])
+      ),
+      presetPairsSkipped: matches.length - evaluated.length,
+      suspendedSkipped: sides.length - rows.length,
+      alreadyWarned: inactive.filter((r) => r.warnedAt).length,
+    },
+    users: inactive,
+  };
+}
+const validSeenWithinDays = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 30;
+
 const soloOf = (user: MockUser) => ({
   userId: user.id,
   firstName: user.participant!.firstName,
@@ -471,7 +534,6 @@ const features = [
 ];
 
 // --- settings ---
-const DAY = 24 * HOUR;
 const settings = {
   registrationDeadline: new Date(Date.now() - 6 * DAY).toISOString(),
   matchingDate: new Date(Date.now() - 3 * DAY).toISOString(),
@@ -1536,6 +1598,55 @@ export const adminHandlers = [
         { result: { type: body.type, audience: body.audience, recipientCount, queued: !body.dryRun } },
         { status: body.dryRun ? 200 : 202 }
       );
+    })
+  ),
+
+  // --- inactive people ---
+  http.get(
+    '/admin/inactivity',
+    admin(({ request }) => {
+      const seenWithinDays = Number(params(request).get('seenWithinDays') ?? 5);
+      if (!validSeenWithinDays(seenWithinDays)) return fail(400, 'VALIDATION_ERROR');
+      return HttpResponse.json(assessInactivity(seenWithinDays));
+    })
+  ),
+  http.post(
+    '/admin/inactivity/warnings',
+    admin(async ({ request }) => {
+      const {
+        seenWithinDays = 5,
+        deadline,
+        dryRun = false,
+        ...unknown
+      } = (await request.json()) as { seenWithinDays?: number; deadline?: string; dryRun?: boolean };
+      if (
+        !validSeenWithinDays(seenWithinDays) ||
+        !/(Z|[+-]\d{2}:\d{2})$/.test(deadline ?? '') ||
+        !(Date.parse(deadline!) > Date.now()) ||
+        Object.keys(unknown).length
+      )
+        return fail(400, 'VALIDATION_ERROR');
+      if (!['MATCHED_PHASE', 'DELIVERY_AND_CHAT_PHASE'].includes(getPhase()))
+        return fail(400, 'PHASE_NOT_OPEN');
+      const { users: inactive, summary } = assessInactivity(seenWithinDays);
+      const recipients = inactive.filter((r) => !r.warnedAt);
+      const result = {
+        seenWithinDays,
+        deadline: new Date(deadline!).toISOString(),
+        alreadyWarned: summary.alreadyWarned,
+        recipientCount: recipients.length,
+      };
+      if (dryRun) return HttpResponse.json({ result: { ...result, batchId: null, queued: false } });
+      if (!recipients.length) return fail(409, 'NO_RECIPIENTS');
+      for (const r of recipients) inactivityWarnings.set(`${r.matchId}:${r.userId}`, now());
+      const batchId = crypto.randomUUID();
+      record('inactivity.warn', 'email', null, {
+        batchId,
+        seenWithinDays,
+        deadline: result.deadline,
+        recipientCount: recipients.length,
+      });
+      return HttpResponse.json({ result: { ...result, batchId, queued: true } }, { status: 202 });
     })
   ),
 

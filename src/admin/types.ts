@@ -383,3 +383,55 @@ export interface Statistics {
    */
   nonStudent?: { count: number; percentage: number };
 }
+
+/**
+ * Why a matched person counts as inactive (backend K-031): no sign-in for `seenWithinDays` days,
+ * or nothing done towards the partner since the match.
+ */
+export type InactivityReason = 'NOT_SEEN' | 'NO_ENGAGEMENT';
+
+export interface InactiveUser {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  matchId: string;
+  partnerId: string;
+  matchCreatedAt: string;
+  /** Last sign-in, also from before the match; null when there is no record of one at all. */
+  lastSeenAt: string | null;
+  reasons: InactivityReason[];
+  partnerInactive: boolean;
+  /** When the warning mail for this match was sent; one person gets one per match. */
+  warnedAt: string | null;
+}
+
+/** `GET /admin/inactivity`. Preset pairs and suspended accounts are left out. */
+export interface Inactivity {
+  params: { seenWithinDays: number; evaluatedAt: string };
+  summary: {
+    evaluated: number;
+    inactive: number;
+    notSeenOnly: number;
+    noEngagementOnly: number;
+    both: number;
+    neverSeen: number;
+    pairs: { bothInactive: number; oneInactive: number };
+    /** Days → people not seen for that long, whatever `seenWithinDays` is. */
+    notSeenByDays: Record<string, number>;
+    presetPairsSkipped: number;
+    suspendedSkipped: number;
+    alreadyWarned: number;
+  };
+  users: InactiveUser[];
+}
+
+/** `POST /admin/inactivity/warnings`; a dry run has no `batchId` and is not queued. */
+export interface InactivityWarningResult {
+  seenWithinDays: number;
+  deadline: string;
+  alreadyWarned: number;
+  recipientCount: number;
+  batchId: string | null;
+  queued: boolean;
+}

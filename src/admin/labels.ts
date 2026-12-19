@@ -1,5 +1,5 @@
 import type { AppState } from '../api/types';
-import type { AnnouncementStatus, Audience, GameStatus, ReportStatus } from './types';
+import type { AnnouncementStatus, Audience, GameStatus, InactivityReason, ReportStatus } from './types';
 
 export const PHASE_NAMES: Record<AppState, string> = {
   REGISTRATION_OPEN: 'Kayıtlar açık',
@@ -65,6 +65,11 @@ export const REPORT_REASON_NAMES: Record<string, string> = {
   SPAM: 'Spam',
   CHEATING: 'Hile',
   OTHER: 'Diğer',
+};
+
+export const INACTIVITY_REASON_NAMES: Record<InactivityReason, string> = {
+  NOT_SEEN: 'Giriş yapmadı',
+  NO_ENGAGEMENT: 'Eşiyle etkileşmedi',
 };
 
 /** Text the backend wants typed to confirm a phase change. */
