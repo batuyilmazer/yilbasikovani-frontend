@@ -317,6 +317,11 @@
   border-collapse: collapse;
 }
 
+/* A wide table scrolls on its own on a phone, not the whole page. */
+.admin-table-scroll {
+  overflow-x: auto;
+}
+
 .admin-table th,
 .admin-table td {
   padding: 0.45rem 0.5rem;

@@ -15,6 +15,7 @@ import { ContentReportsSection } from './sections/ContentReportsSection';
 import { EmailsSection } from './sections/EmailsSection';
 import { FeaturesSection } from './sections/FeaturesSection';
 import { GamesSection } from './sections/GamesSection';
+import { InactivitySection } from './sections/InactivitySection';
 import { MatchReportsSection } from './sections/MatchReportsSection';
 import { MatchesSection } from './sections/MatchesSection';
 import { MatchingSection } from './sections/MatchingSection';
@@ -32,6 +33,7 @@ const SECTIONS = [
   ['users', 'Kullanıcılar'],
   ['matching', 'Eşleştirme'],
   ['matches', 'Eşleşmeler'],
+  ['inactivity', 'İnaktif kişiler'],
   ['match-reports', 'Eşleşme raporları'],
   ['content-reports', 'İçerik raporları'],
   ['questions', 'Keşif soruları'],
@@ -45,6 +47,7 @@ type SectionKey = (typeof SECTIONS)[number][0];
 /** Tabs an observer does not get at all: they are not listed and their address leads to the overview. */
 const OBSERVER_HIDDEN: ReadonlySet<SectionKey> = new Set([
   'features',
+  'inactivity',
   'questions',
   'announcements',
   'emails',
@@ -64,7 +67,7 @@ function Panel() {
   if (!isSection(section) || !visible.some(([key]) => key === section))
     return <Navigate to={`${ADMIN_PATH}/overview`} replace />;
 
-  // From a report to the reported (or reporting) user's details.
+  // From a report or the inactive list to that user's details.
   const openUser = (userId: string) => {
     setFocusUser(userId);
     void navigate(`${ADMIN_PATH}/users`);
@@ -76,6 +79,7 @@ function Panel() {
     users: <UsersSection key={focusUser ?? 'all'} focusUserId={focusUser} />,
     matching: <MatchingSection />,
     matches: <MatchesSection />,
+    inactivity: <InactivitySection onOpenUser={openUser} />,
     'match-reports': <MatchReportsSection />,
     'content-reports': <ContentReportsSection onOpenUser={openUser} />,
     questions: <QuestionsSection />,

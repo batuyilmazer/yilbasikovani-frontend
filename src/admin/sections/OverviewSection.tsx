@@ -1,18 +1,9 @@
 import { adminFetch } from '../adminApi';
 import { useLoad } from '../hooks';
-import { Feedback, JsonView, Section } from '../ui';
+import { Feedback, JsonView, Section, Stat } from '../ui';
 import { PHASE_NAMES } from '../labels';
 import { useCanWrite } from '../role';
 import type { Overview } from '../types';
-
-function Stat({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="admin-stat">
-      <span className="admin-stat__value">{value}</span>
-      <span className="admin-stat__label">{label}</span>
-    </div>
-  );
-}
 
 /** `GET /admin/overview`: the numbers on one screen. Observers do not see the message count. */
 export function OverviewSection() {

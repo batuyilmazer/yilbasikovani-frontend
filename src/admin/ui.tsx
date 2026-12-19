@@ -83,6 +83,16 @@ export function Section({
   );
 }
 
+/** A number with its name, inside `.admin-stats`. */
+export function Stat({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="admin-stat">
+      <span className="admin-stat__value">{value}</span>
+      <span className="admin-stat__label">{label}</span>
+    </div>
+  );
+}
+
 export function Badge({
   tone = 'neutral',
   children,
