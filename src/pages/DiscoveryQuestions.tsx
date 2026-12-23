@@ -10,6 +10,7 @@ import {
 } from '../api/types';
 import { FramedButton } from '../components/ui/FramedButton';
 import { useCanWrite } from '../hooks/useCanWrite';
+import { onLiveEvent } from '../live/liveEvents';
 import { useLiveRefresh } from '../live/useLiveRefresh';
 import { notifyInBackground } from '../pwa/attention';
 import { PUSH_TAGS } from '../api/push';
@@ -107,6 +108,16 @@ function DiscoveryQuestions() {
     events: ['questions'],
     enabled: questionsOpen && canWrite && !showModal,
   });
+
+  // A new partner's answers replace the old one's, also under an open dialog.
+  useEffect(() => {
+    if (!questionsOpen || !canWrite) return;
+    return onLiveEvent('match', () => {
+      // Nothing to compare with: another person's answers are not news from this partner.
+      partnerAnswersRef.current = null;
+      void fetchData({ quiet: true });
+    });
+  }, [questionsOpen, canWrite, fetchData]);
 
   // Get questions I haven't answered yet (for asking new questions)
   const myAnsweredQuestionIds = new Set(myAnswers.map((a) => a.questionId));

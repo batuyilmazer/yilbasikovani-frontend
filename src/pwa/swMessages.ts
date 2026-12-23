@@ -1,4 +1,5 @@
 import { emitLiveEvent, type LiveEventType } from '../live/liveEvents';
+import { signalMatchChanged } from '../live/matchChanged';
 import type { PushEventType, PushPayload } from '../api/push';
 
 /** Messages posted by public/push-sw.js to open pages. */
@@ -32,6 +33,8 @@ export function handleServiceWorkerMessage(data: unknown, navigate: (url: string
   const type = data.payload?.type;
   const liveEvent = type ? LIVE_EVENT_FOR_PUSH[type] : undefined;
   if (liveEvent) emitLiveEvent(liveEvent);
+  // Sent at the reveal and again when the user gets a new partner.
+  if (type === 'matchReady') signalMatchChanged();
 }
 
 /** Listens to service worker messages. Returns a function that stops listening. */
