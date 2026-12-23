@@ -13,6 +13,7 @@ import {
   TextField,
   WriteOnly,
 } from '../ui';
+import { RematchForm } from './RematchForm';
 import type { Inactivity, InactivityReason, InactivityWarningResult, InactiveUser } from '../types';
 
 const DEFAULT_DAYS = 5;
@@ -283,6 +284,7 @@ export function InactivitySection({ onOpenUser }: { onOpenUser: (userId: string)
       {days !== null && current && <Summary summary={current.summary} />}
       <WriteOnly>
         <WarningForm days={current ? days : null} onSent={reload} />
+        <RematchForm days={current ? days : null} onDone={reload} />
       </WriteOnly>
       {days !== null && current && <InactiveList users={current.users} onOpenUser={onOpenUser} />}
     </Section>

@@ -17,7 +17,9 @@ export type LiveEventType =
   /** An announcement was published for this user. */
   | 'announcements'
   /** Draw-guess news: a new drawing to guess, or the match guessed this user's drawing. */
-  | 'drawGuess';
+  | 'drawGuess'
+  /** The user may have a new partner: refetch everything that belongs to the match. */
+  | 'match';
 
 export const LIVE_EVENT_TYPES: readonly LiveEventType[] = [
   'status',
@@ -26,6 +28,7 @@ export const LIVE_EVENT_TYPES: readonly LiveEventType[] = [
   'questions',
   'announcements',
   'drawGuess',
+  'match',
 ];
 
 const bus = new EventTarget();

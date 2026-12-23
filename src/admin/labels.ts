@@ -72,5 +72,8 @@ export const INACTIVITY_REASON_NAMES: Record<InactivityReason, string> = {
   NO_ENGAGEMENT: 'Eşiyle etkileşmedi',
 };
 
+/** Text the backend wants typed to confirm the re-matching of inactive people. */
+export const REMATCH_CONFIRMATION_TEXT = 'Yeniden eşleştir';
+
 /** Text the backend wants typed to confirm a phase change. */
 export const PHASE_CONFIRMATION_TEXT = 'Sonraki faza geç';

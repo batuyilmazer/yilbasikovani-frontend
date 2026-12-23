@@ -1,6 +1,7 @@
 import type { Socket } from 'socket.io-client';
 import { createAuthedSocket } from '../api/socket';
 import { setLiveConnected as setConnected } from './liveConnection';
+import { signalMatchChanged } from './matchChanged';
 import { emitLiveEvent, LIVE_EVENT_TYPES, type LiveEventType } from './liveEvents';
 
 /**
@@ -41,6 +42,7 @@ export function attachLiveSocket(socket: Socket, settle: () => void = () => {}):
   socket.on('disconnect', () => setConnected(false));
   socket.on('connect_error', () => setConnected(false));
   socket.onAny((event: string) => {
+    if (event === 'matchChanged') signalMatchChanged();
     const type = LIVE_EVENT_FOR_SOCKET[event];
     if (type) emitLiveEvent(type);
   });

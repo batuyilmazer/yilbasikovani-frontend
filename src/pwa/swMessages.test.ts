@@ -5,6 +5,7 @@ import { handleServiceWorkerMessage } from './swMessages';
 describe('handleServiceWorkerMessage', () => {
   it.each([
     ['matchReady', 'status'],
+    ['matchReady', 'match'],
     ['chatOpened', 'status'],
     ['newMessage', 'chat'],
   ] as const)('turns a %s push into a %s live event', (type, liveEvent) => {

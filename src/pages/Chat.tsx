@@ -6,11 +6,12 @@ import type { ChatMessage } from '../api/types';
 import { ChatAnnouncementModal } from '../components/ChatAnnouncementModal';
 import { CHAT_NOTICE } from '../config/event';
 import { useAuth } from '../contexts/useAuth';
+import { signalMatchChanged } from '../live/matchChanged';
 import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { ChatMessageList } from './chat/ChatMessageList';
 import { ChatReportDialog } from './chat/ChatReportDialog';
-import { CHAT_CLOSED_MESSAGE } from './chat/chatText';
+import { CHAT_CLOSED_MESSAGE, MATCH_CHANGED_CONNECTED, MATCH_CHANGED_CONNECTING } from './chat/chatText';
 import { MessageForm } from './chat/MessageForm';
 import { withOutgoing } from './chat/outbox';
 import { ReportBar } from './chat/ReportBar';
@@ -64,7 +65,14 @@ function ChatShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Chat() {
+interface ChatRoomProps {
+  /** The partner changed while this page was open (or since the last visit). */
+  partnerChanged: boolean;
+  onMatchChanged: () => void;
+}
+
+/** The chat with one partner. */
+function ChatRoom({ partnerChanged, onMatchChanged }: ChatRoomProps) {
   const { isOfflineSession } = useAuth();
   // Live phase: the page opens or closes by itself when the chat phase starts or ends.
   const { phase, loading: statusLoading, error: statusError } = useAppStatus();
@@ -86,6 +94,7 @@ function Chat() {
         // The next resume or reconnect tries again.
       });
     },
+    onMatchChanged,
   });
   const outbox = useOutbox({
     send: chat.send,
@@ -188,6 +197,12 @@ function Chat() {
             </button>
           )}
 
+          {partnerChanged && (
+            <p className="chat-inline-notice" role="status">
+              {chat.connected ? MATCH_CHANGED_CONNECTED : MATCH_CHANGED_CONNECTING}
+            </p>
+          )}
+
           {chat.error && (
             <p className="chat-inline-error" role="alert">
               {chat.error}
@@ -211,6 +226,24 @@ function Chat() {
         />
       )}
     </>
+  );
+}
+
+/**
+ * A new partner gets a new room: the history, the unsent messages, the draft and the socket all
+ * start over, so nothing written to or by the old partner can show up or be sent there.
+ */
+function Chat() {
+  const [room, setRoom] = useState(0);
+  return (
+    <ChatRoom
+      key={room}
+      partnerChanged={room > 0}
+      onMatchChanged={() => {
+        signalMatchChanged();
+        setRoom((current) => current + 1);
+      }}
+    />
   );
 }
 

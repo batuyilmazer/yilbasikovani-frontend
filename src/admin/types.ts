@@ -77,6 +77,8 @@ export interface AdminMatch {
   participantAId: string;
   participantBId: string;
   createdAt?: string;
+  /** Set when re-matching closed the match; the list has those only with `ended=true`. */
+  endedAt?: string | null;
   /** Compatibility points (backend #13), admins only. Null for matches made before #13. */
   score?: number | null;
   matchingRunId?: string | null;
@@ -434,4 +436,46 @@ export interface InactivityWarningResult {
   recipientCount: number;
   batchId: string | null;
   queued: boolean;
+}
+
+export interface RematchPerson {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+export interface RematchPair {
+  participantA: RematchPerson;
+  participantB: RematchPerson;
+  score: number;
+  lowScore: boolean;
+}
+
+/** `POST /admin/inactivity/rematch`; a dry run (`done: false`) is only the plan. */
+export interface RematchResult {
+  seenWithinDays: number;
+  evaluatedAt: string;
+  done: boolean;
+  matchingRunId: string | null;
+  mailQueued: number;
+  pushQueued: number;
+  summary: { endedMatchCount: number; newMatchCount: number; changedUserCount: number };
+  inactivePairs: RematchPair[];
+  activePairs: RematchPair[];
+  /** Left as they are because of an odd number of people. */
+  kept: {
+    pairs: { matchId: string; inactive: RematchPerson; active: RematchPerson }[];
+    /** `matchId` null: stays without a match; otherwise in the match with a suspended partner. */
+    people: (RematchPerson & { matchId: string | null })[];
+  };
+  untouched: {
+    bothInactivePairs: number;
+    /** Inactive with an active partner, but never sent the warning mail. */
+    notWarned: number;
+    /** Warned, but the deadline in the mail has not passed yet. */
+    deadlinePending: number;
+    unmatchedNotSeen: number;
+    presetPairs: number;
+  };
 }
