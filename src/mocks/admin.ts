@@ -247,6 +247,7 @@ interface MockMatch {
   createdAt: string;
   score: number | null;
   matchingRunId: string | null;
+  endedAt?: string;
 }
 /** Rough stand-in for the backend score: 10 per shared hobby, 3 × share of equal answers. */
 const scoreOf = (aId: string, bId: string) => {
@@ -304,6 +305,8 @@ function matchingPlan() {
 let matchingRun = 1;
 let matchId = 1;
 const matches: MockMatch[] = [];
+/** Closed by re-matching (K-032). */
+const endedMatches: MockMatch[] = [];
 {
   const pool = users.filter(eligible).slice(0, 24);
   for (let i = 0; i + 1 < pool.length; i += 2)
@@ -413,6 +416,63 @@ const presentMatch = (m: MockMatch) => ({
 
 // --- match reports ---
 type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+const wasPair = (aId: string, bId: string) =>
+  endedMatches.some((m) => [m.participantAId, m.participantBId].every((id) => id === aId || id === bId));
+
+/**
+ * Like the backend, simplified: the warned person of each half-inactive match goes to one pool and
+ * the active partner to the other; with an odd number one match stays. The deadline of the warning
+ * is not awaited, so the whole flow can be tried at once.
+ */
+function rematchPlan(seenWithinDays: number) {
+  const { users: inactive, summary } = assessInactivity(seenWithinDays);
+  const person = (id: string) => {
+    const { email, participant } = userById(id)!;
+    return {
+      userId: id,
+      email,
+      firstName: participant?.firstName ?? '',
+      lastName: participant?.lastName ?? '',
+    };
+  };
+  const half = inactive.filter((r) => !r.partnerInactive && !userById(r.partnerId)!.isSuspended);
+  const splits = half.filter((r) => r.warnedAt);
+  const kept = splits.length % 2 ? splits.splice(0, 1) : [];
+  const pairUp = (ids: string[]) =>
+    Array.from({ length: ids.length / 2 }, (_, i) => {
+      const score = scoreOf(ids[2 * i], ids[2 * i + 1]);
+      return {
+        participantA: person(ids[2 * i]),
+        participantB: person(ids[2 * i + 1]),
+        score,
+        lowScore: score < LOW_SCORE,
+      };
+    });
+  const inactivePairs = pairUp(splits.map((r) => r.userId));
+  const activePairs = pairUp(splits.map((r) => r.partnerId));
+  return {
+    ended: splits.map((r) => matches.find((m) => m.id === r.matchId)!),
+    pairs: [...inactivePairs, ...activePairs],
+    inactivePairs,
+    activePairs,
+    kept: {
+      pairs: kept.map((r) => ({
+        matchId: r.matchId,
+        inactive: person(r.userId),
+        active: person(r.partnerId),
+      })),
+      people: [],
+    },
+    untouched: {
+      bothInactivePairs: summary.pairs.bothInactive,
+      notWarned: half.filter((r) => !r.warnedAt).length,
+      deadlinePending: 0,
+      unmatchedNotSeen: 0,
+      presetPairs: summary.presetPairsSkipped,
+    },
+  };
+}
+
 interface MockMatchReport {
   id: string;
   matchId: string;
@@ -967,7 +1027,9 @@ export const adminHandlers = [
       const id = params(request).get('participantId');
       return paged(
         request,
-        matches.filter((m) => !id || m.participantAId === id || m.participantBId === id).map(presentMatch)
+        (params(request).get('ended') === 'true' ? endedMatches : matches)
+          .filter((m) => !id || m.participantAId === id || m.participantBId === id)
+          .map(presentMatch)
       );
     })
   ),
@@ -996,14 +1058,14 @@ export const adminHandlers = [
   http.get(
     '/admin/matches/:id',
     admin(({ params: route }) => {
-      const match = matches.find((m) => m.id === route.id);
+      const match = [...matches, ...endedMatches].find((m) => m.id === route.id);
       return match ? HttpResponse.json({ match: presentMatch(match) }) : fail(404, 'MATCH_NOT_FOUND');
     })
   ),
   http.get(
     '/admin/matches/:id/messages',
     admin(({ request, params: route }) => {
-      const match = matches.find((m) => m.id === route.id);
+      const match = [...matches, ...endedMatches].find((m) => m.id === route.id);
       return match ? paged(request, messagesOf(match)) : fail(404, 'MATCH_NOT_FOUND');
     })
   ),
@@ -1020,6 +1082,7 @@ export const adminHandlers = [
       if (!a?.participant || !b?.participant) return fail(404, 'PARTICIPANT_NOT_FOUND');
       if (!eligible(a) || !eligible(b)) return fail(409, 'NOT_ELIGIBLE');
       if (isMatched(a.id) || isMatched(b.id)) return fail(409, 'ALREADY_MATCHED');
+      if (wasPair(a.id, b.id)) return fail(409, 'PREVIOUSLY_MATCHED');
       const match: MockMatch = {
         id: `match-${matchId++}`,
         participantAId,
@@ -1647,6 +1710,59 @@ export const adminHandlers = [
         recipientCount: recipients.length,
       });
       return HttpResponse.json({ result: { ...result, batchId, queued: true } }, { status: 202 });
+    })
+  ),
+
+  http.post(
+    '/admin/inactivity/rematch',
+    admin(async ({ request }) => {
+      const {
+        seenWithinDays = 5,
+        dryRun = false,
+        confirmation,
+        ...unknown
+      } = (await request.json()) as { seenWithinDays?: number; dryRun?: boolean; confirmation?: string };
+      if (!validSeenWithinDays(seenWithinDays) || Object.keys(unknown).length)
+        return fail(400, 'VALIDATION_ERROR');
+      if (!dryRun && confirmation?.trim() !== 'Yeniden eşleştir') return fail(400, 'CONFIRMATION_REQUIRED');
+      if (!['MATCHED_PHASE', 'DELIVERY_AND_CHAT_PHASE'].includes(getPhase()))
+        return fail(400, 'PHASE_NOT_OPEN');
+      const { ended, pairs, ...plan } = rematchPlan(seenWithinDays);
+      const summary = {
+        endedMatchCount: ended.length,
+        newMatchCount: pairs.length,
+        changedUserCount: 2 * pairs.length,
+      };
+      const result = { seenWithinDays, evaluatedAt: now(), summary, ...plan };
+      if (dryRun)
+        return HttpResponse.json({
+          result: { ...result, done: false, matchingRunId: null, mailQueued: 0, pushQueued: 0 },
+        });
+      if (!pairs.length) return fail(409, 'NOTHING_TO_REMATCH');
+      const matchingRunId = `run-${matchingRun++}`;
+      for (const match of ended) {
+        matches.splice(matches.indexOf(match), 1);
+        endedMatches.unshift({ ...match, endedAt: now() });
+      }
+      for (const { participantA, participantB, score } of pairs)
+        matches.push({
+          id: `match-${matchId++}`,
+          participantAId: participantA.userId,
+          participantBId: participantB.userId,
+          createdAt: now(),
+          score,
+          matchingRunId,
+        });
+      record('matching.rematch', 'matching', matchingRunId, {
+        seenWithinDays,
+        endedMatchIds: ended.map((m) => m.id),
+        inactivePairCount: plan.inactivePairs.length,
+        activePairCount: plan.activePairs.length,
+      });
+      const queued = summary.changedUserCount;
+      return HttpResponse.json({
+        result: { ...result, done: true, matchingRunId, mailQueued: queued, pushQueued: queued },
+      });
     })
   ),
 

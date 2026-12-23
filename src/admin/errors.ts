@@ -24,6 +24,9 @@ export const ADMIN_ERRORS: Record<string, string> = {
   PARTICIPANT_NOT_FOUND: 'Katılımcı bulunamadı.',
   SAME_PARTICIPANT: 'Bir katılımcı kendisiyle eşleştirilemez.',
   ALREADY_MATCHED: 'Katılımcılardan biri zaten eşleşmiş.',
+  PREVIOUSLY_MATCHED: 'Bu iki kişi daha önce eşleşip ayrılmış; yeniden eşleştirilemez.',
+  NOTHING_TO_REMATCH: 'Yeniden eşleştirilecek kimse yok.',
+  NO_NEW_PARTNER: 'Bazı kişilere yalnızca eski eşleri kalıyor, bu yüzden yeniden eşleştirme yapılamadı.',
   NOT_ELIGIBLE:
     'Katılımcı eşleşmeye uygun değil (doğrulanmamış, askıda ya da eşleştirmeye katılmamayı seçmiş bir gözlemci).',
   MATCHING_NOT_DONE: 'Eşleşme fazına geçmeden önce eşleştirmeyi çalıştır.',
