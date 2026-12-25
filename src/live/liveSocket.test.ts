@@ -78,6 +78,23 @@ describe('attachLiveSocket', () => {
     signals.stop();
   });
 
+  it("drops the old partner's offline data on matchChanged, but not after a reconnect", () => {
+    const del = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal('caches', { delete: del });
+    const { socket, fire, server } = fakeSocket();
+    detach = attachLiveSocket(socket);
+    fire('connect');
+    fire('connect');
+    expect(del).not.toHaveBeenCalled();
+
+    const signals = recordSignals();
+    server('matchChanged', {});
+    expect(signals.got).toEqual(['match']);
+    expect(del).toHaveBeenCalledOnce();
+    signals.stop();
+    vi.unstubAllGlobals();
+  });
+
   it('reports the connection state and closes the socket on detach', () => {
     const { socket, raw, fire } = fakeSocket();
     const settle = vi.fn();

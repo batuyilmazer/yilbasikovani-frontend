@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useAuth } from '../../contexts/useAuth';
+import { onLiveEvent } from '../../live/liveEvents';
 import { refreshMatchStatus, resetMatchStatus } from '../../status/matchStatus';
 import { isFeatureOpen } from '../../status/phaseConfig';
 import { useServerFeature } from '../../status/serverFeatures';
@@ -25,6 +26,8 @@ export function useSignedInState() {
   useEffect(() => {
     if (!isAuthenticated || !userId || !emailVerified || !matchPhase) return;
     void refreshMatchStatus(userId);
+    // Someone left without a match can get one later (re-matching of inactive people).
+    return onLiveEvent('match', () => void refreshMatchStatus(userId));
   }, [isAuthenticated, userId, emailVerified, matchPhase]);
 
   // Preferences also silence the app's own notifications, so load them even without push.

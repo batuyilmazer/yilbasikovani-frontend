@@ -4,11 +4,17 @@ import { createChatSocket, isChatAuthError, markChatRead, normalizeChatError } f
 import { describeErrorCode } from '../../api/errorMessages';
 import { NOT_CONNECTED_CODE, SocketAckError, ackErrorCode, emitWithAck } from '../../api/socket';
 import { PUSH_TAGS } from '../../api/push';
-import type { ChatErrorEvent, ChatMessage, NewMessageEvent } from '../../api/types';
+import type { ChatErrorEvent, ChatMessage, JoinedRoomEvent, NewMessageEvent } from '../../api/types';
 import { isPageVisible, onAppResume } from '../../live/appResume';
 import { notifyInBackground } from '../../pwa/attention';
 import { reportError } from '../../utils/reportError';
-import { CHAT_ERROR_MESSAGES, CLOSING_ERROR_CODES, CONNECTION_FAILED_MESSAGE } from './chatText';
+import { readChatMatchId, saveChatMatchId } from './chatMatch';
+import {
+  CHAT_ERROR_MESSAGES,
+  CLOSING_ERROR_CODES,
+  CONNECTION_FAILED_MESSAGE,
+  MATCH_CHANGED_CODE,
+} from './chatText';
 
 interface Options {
   /** This user's participant id (the user id); messages with it as sender are their own. */
@@ -18,13 +24,15 @@ interface Options {
   onMessage: (message: NewMessageEvent) => void;
   /** After a reconnect: fetch what was sent while the socket was down. */
   onReconnect: () => void;
+  /** The user has another partner now: nothing of this chat may stay, this socket included. */
+  onMatchChanged: () => void;
 }
 
 /**
  * The `/chat` socket of the open chat page: connection state, Turkish error text, sending,
  * marking partner messages read, and a background notification for them.
  */
-export function useChatSocket({ participantId, enabled, onMessage, onReconnect }: Options) {
+export function useChatSocket({ participantId, enabled, onMessage, onReconnect, onMatchChanged }: Options) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
   const socketRef = useRef<Socket | null>(null);
@@ -33,6 +41,7 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect }
 
   const handleMessage = useEffectEvent(onMessage);
   const handleReconnect = useEffectEvent(onReconnect);
+  const handleMatchChanged = useEffectEvent(onMatchChanged);
 
   useEffect(() => {
     if (!participantId || !enabled) return;
@@ -56,6 +65,8 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect }
     socketRef.current = socket;
 
     let hasConnectedBefore = false;
+    // This tab's match; another tab may have stored the new one already.
+    let joinedMatchId: string | null = null;
     // A partner message arrived while the app was in the background: mark it read once the
     // user is back (the server counts it as unread until then, for the badge and push count).
     let unreadWhileHidden = false;
@@ -95,7 +106,14 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect }
       setError(describeErrorCode(chatError.code, CHAT_ERROR_MESSAGES));
     });
 
-    socket.on('joinedRoom', () => {
+    socket.on('joinedRoom', ({ matchId }: JoinedRoomEvent) => {
+      const previous = joinedMatchId ?? readChatMatchId(participantId);
+      joinedMatchId = matchId;
+      saveChatMatchId(participantId, matchId);
+      if (previous && previous !== matchId) {
+        handleMatchChanged();
+        return;
+      }
       reconnectingAfterAuthError = false;
       setConnected(true);
       setError('');
@@ -117,10 +135,14 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect }
     });
 
     // Sent right before the server closes the connection by itself (account suspended or
-    // deleted). Errors about a message come in its ack, see `send`.
+    // deleted, or the user got a new partner). Errors about a message come in its ack, see `send`.
     socket.on('error', (event: ChatErrorEvent) => {
+      const { code } = normalizeChatError(event);
       closedWithReasonRef.current = true;
-      setError(describeErrorCode(normalizeChatError(event).code, CHAT_ERROR_MESSAGES));
+      setError(describeErrorCode(code, CHAT_ERROR_MESSAGES));
+      if (code !== MATCH_CHANGED_CODE) return;
+      saveChatMatchId(participantId, null);
+      handleMatchChanged();
     });
 
     socket.on('disconnect', (reason) => {
@@ -166,6 +188,11 @@ export function useChatSocket({ participantId, enabled, onMessage, onReconnect }
       return message;
     } catch (err) {
       const code = ackErrorCode(err);
+      // Only if this chat is still open: the socket's own `error` event may have come first.
+      if (code === MATCH_CHANGED_CODE && participantId && socketRef.current === socket) {
+        saveChatMatchId(participantId, null);
+        onMatchChanged();
+      }
       if (CLOSING_ERROR_CODES.has(code)) {
         // The server disconnects right after this answer: say why under the list too.
         closedWithReasonRef.current = true;

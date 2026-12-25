@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getMatchInfo } from '../api/match';
 import { describeApiError } from '../api/errorMessages';
@@ -8,6 +8,7 @@ import { isFeatureOpen } from '../status/phaseConfig';
 import { useAppStatus } from '../status/useAppStatus';
 import { FramedButton } from '../components/ui/FramedButton';
 import { useAuth } from '../contexts/useAuth';
+import { useLiveRefresh } from '../live/useLiveRefresh';
 import { useUnreadChatCount } from '../live/useUnreadChatCount';
 import { UnreadPill } from '../components/UnreadPill';
 import './MatchProfile.css';
@@ -37,39 +38,42 @@ function MatchProfile() {
   const unread = useUnreadChatCount(chatOpen && !isOfflineSession && !!matchedParticipant);
   const loadedRef = useRef(false);
 
+  const latestFetchRef = useRef(0);
+
+  const fetchData = useCallback(async () => {
+    const fetchId = ++latestFetchRef.current;
+    const outdated = () => fetchId !== latestFetchRef.current;
+    try {
+      const matchInfo = await getMatchInfo();
+      if (outdated()) return;
+      setMatchedParticipant(matchInfo.matchedParticipant);
+      setBlend(matchInfo.blend);
+      setError('');
+      loadedRef.current = true;
+    } catch (err) {
+      if (outdated()) return;
+      reportError('match profile', err);
+      // Keep showing an already loaded match; only a first load shows the error.
+      if (!loadedRef.current)
+        setError(
+          describeApiError(err, {
+            MATCH_NOT_FOUND: NO_MATCH_MESSAGE,
+            PHASE_NOT_OPEN: 'Eşleşmeler henüz açıklanmadı. Açıklandığında burada göreceksin.',
+          })
+        );
+    } finally {
+      if (!outdated()) setLoading(false);
+    }
+  }, []);
+
   // Refetched whenever the phase changes: the backend may reveal more of the match
   // (e.g. at DELIVERY_AND_CHAT_PHASE), and a first failure gets another chance.
   useEffect(() => {
-    if (!phaseKey) return;
-    let cancelled = false;
-    const fetchData = async () => {
-      try {
-        const matchInfo = await getMatchInfo();
-        if (cancelled) return;
-        setMatchedParticipant(matchInfo.matchedParticipant);
-        setBlend(matchInfo.blend);
-        setError('');
-        loadedRef.current = true;
-      } catch (err) {
-        if (cancelled) return;
-        reportError('match profile', err);
-        // Keep showing an already loaded match; only a first load shows the error.
-        if (!loadedRef.current)
-          setError(
-            describeApiError(err, {
-              MATCH_NOT_FOUND: NO_MATCH_MESSAGE,
-              PHASE_NOT_OPEN: 'Eşleşmeler henüz açıklanmadı. Açıklandığında burada göreceksin.',
-            })
-          );
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    void fetchData();
-    return () => {
-      cancelled = true;
-    };
-  }, [phaseKey]);
+    if (phaseKey) void fetchData();
+  }, [fetchData, phaseKey]);
+
+  // The user can get a new partner; the resume covers a signal missed in the background.
+  useLiveRefresh(fetchData, { events: ['match'], enabled: phaseKey !== null && !isOfflineSession });
 
   if (loading) {
     return (

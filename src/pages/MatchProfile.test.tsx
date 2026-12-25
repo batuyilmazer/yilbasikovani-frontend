@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMatchInfo } from '../api/match';
 import type { AppState, AppStatus } from '../api/types';
+import { signalMatchChanged } from '../live/matchChanged';
 import { StatusProvider } from '../status/StatusProvider';
 import { createStatusStore, type StatusStore } from '../status/statusStore';
 import MatchProfile from './MatchProfile';
@@ -81,6 +82,17 @@ describe('MatchProfile with live status', () => {
     expect(await screen.findByText('Mesajlaş')).toBeInTheDocument();
     expect(screen.getByText('A*** B***')).toBeInTheDocument();
     expect(screen.queryByText(/alınamadı/)).not.toBeInTheDocument();
+  });
+
+  it('shows the new partner after a match change', async () => {
+    renderPage();
+    expect(await screen.findByText('A*** B***')).toBeInTheDocument();
+    vi.mocked(getMatchInfo).mockResolvedValue({
+      ...matchInfo,
+      matchedParticipant: { ...matchInfo.matchedParticipant, firstName: 'C***' },
+    });
+    act(() => signalMatchChanged());
+    expect(await screen.findByText('C*** B***')).toBeInTheDocument();
   });
 
   it('hides the blend score when the backend does not send one', async () => {

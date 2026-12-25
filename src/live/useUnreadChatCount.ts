@@ -41,7 +41,7 @@ export function useUnreadChatCount(enabled: boolean): number {
   useLiveRefresh(refresh, {
     enabled,
     intervalMs: live ? LIVE_POLL_MS : POLL_MS,
-    events: ['chat', 'unread'],
+    events: ['chat', 'unread', 'match'],
   });
 
   return enabled ? count : 0;

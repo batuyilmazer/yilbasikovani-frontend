@@ -29,6 +29,19 @@ const REPLIES = ['Haha, aynen 😄', 'Teslimat için kampüste buluşalım mı?'
 
 let nextId = 1000;
 
+/** Changes with `window.mockMatchChanged()`. */
+let chatMatchId = 'mock-match';
+const chatClients = new Set<() => void>();
+
+/** Gives the user a new partner like re-matching does: an empty chat, and every signal about it. */
+export function mockMatchChanged(): void {
+  chatMatchId = `mock-match-${nextId++}`;
+  db.messages.length = 0;
+  chatClients.forEach((close) => close());
+  chatClients.clear();
+  emitMockLive('matchChanged');
+}
+
 /** What happens to the next chat message instead of being saved and answered. */
 let nextChatFailure: string | null = null;
 export function setMockChatFailure(code = 'DB_SAVE_ERROR'): void {
@@ -67,6 +80,10 @@ export const socketHandlers = [
       client.send(`42${namespace},${JSON.stringify([event, data])}`);
     const send = sendTo(CHAT_NAMESPACE);
     let closeGames: (() => void) | null = null;
+    const closeChat = () => {
+      send('error', { code: 'MATCH_CHANGED', message: 'Your match has changed. Please reconnect.' });
+      client.send(`41${CHAT_NAMESPACE},`);
+    };
     const sendLive = sendTo(LIVE_NAMESPACE);
     const refuse = (namespace: string, code: string, message: string) =>
       client.send(
@@ -80,6 +97,7 @@ export const socketHandlers = [
     client.addEventListener('close', () => {
       clearInterval(ping);
       closeGames?.();
+      chatClients.delete(closeChat);
       liveClients.delete(sendLive);
     });
 
@@ -125,7 +143,8 @@ export const socketHandlers = [
           return;
         }
         client.send(`40${CHAT_NAMESPACE},${JSON.stringify({ sid: `mock-sock-${Date.now()}` })}`);
-        send('joinedRoom', { matchId: 'mock-match' });
+        chatClients.add(closeChat);
+        send('joinedRoom', { matchId: chatMatchId });
         return;
       }
 
@@ -136,6 +155,7 @@ export const socketHandlers = [
           closeGames?.();
           closeGames = null;
         }
+        if (namespace === CHAT_NAMESPACE) chatClients.delete(closeChat);
         if (namespace === LIVE_NAMESPACE) liveClients.delete(sendLive);
         return;
       }
@@ -187,7 +207,7 @@ export const socketHandlers = [
           };
           db.messages.push(reply);
           send('newMessage', reply);
-          emitMockLive('newMessage', { matchId: 'mock-match' });
+          emitMockLive('newMessage', { matchId: chatMatchId });
           emitMockLive('unreadCount', {
             count: db.messages.filter(
               (m) => m.senderId === db.partnerId && Date.parse(m.createdAt) > db.chatReadAt

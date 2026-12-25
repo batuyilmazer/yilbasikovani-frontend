@@ -524,6 +524,16 @@
   margin: 0.5rem 0;
 }
 
+.chat-inline-notice {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 .chat-inline-error {
   margin: 0.5rem 0;
   padding: 0.5rem 0.75rem;

@@ -204,7 +204,7 @@ interface PushPayload {
 
 Service worker'ın davranışı:
 
-- Uygulamanın açık bir sekmesi varsa mesaj sekmeye iletilir. Sekme `matchReady` ve `chatOpened` için `/status`'u, `newMessage` için chat geçmişini hemen yeniden çeker. `announcements` ve `gameInvites` ekranda bir şeyi değiştirmez.
+- Uygulamanın açık bir sekmesi varsa mesaj sekmeye iletilir. Sekme `matchReady` ve `chatOpened` için `/status`'u, `newMessage` için chat geçmişini hemen yeniden çeker. `matchReady` eş değişince de gelir: service worker saklanan kişisel cevapları siler, sekme `matchChanged`'deki gibi davranır. `announcements` ve `gameInvites` ekranda bir şeyi değiştirmez.
 - Sekme görünürse bildirim gösterilmez, çünkü sayfa değişikliği zaten gösteriyor. Değilse bildirim ve ikon rozeti gösterilir.
 - Bildirime tıklanınca açık sekme öne getirilir ve `url`'e gidilir. Açık sekme yoksa yeni pencere açılır. Başka origin'e giden URL'ler yok sayılır.
 
@@ -247,19 +247,20 @@ Tarayıcı aboneliği yenileyebilir (`pushsubscriptionchange`). Access token yal
 - Yeniden bağlanınca bütün sinyaller bir kez tetikleniyor: sunucu kaçırılan olayları tutmuyor.
 - Socket bağlıyken keşif soruları polling'i 30 sn'den 5 dk'ya, okunmamış mesaj sayısınınki 1 dk'dan 5 dk'ya iniyor. `/status` polling'i (2 dk, faz tarihinde ayrıca) değişmedi.
 
-| Olay                    | Kime                   | Payload                         | Frontend tepkisi                                                |
-| ----------------------- | ---------------------- | ------------------------------- | --------------------------------------------------------------- |
-| `statusChanged`         | herkes                 | `{ currentState }`              | `/status` yeniden çekilir                                       |
-| `questionsChanged`      | herkes                 | `{}`                            | Keşif soruları sayfası yeniden çeker                            |
-| `discoveryAnswered`     | eş                     | `{ questionId }`                | Aynı                                                            |
-| `newMessage`            | alıcı                  | `{ matchId }`                   | Sohbet geçmişi ve okunmamış sayısı yeniden çekilir              |
-| `unreadCount`           | alıcı; okuyunca okuyan | `{ count }`                     | Okunmamış sayısı yeniden çekilir                                |
-| `announcementPublished` | hedef kitle            | `{ id }`                        | Ana sayfa zilinin noktası ve duyurular sayfası yenilenir        |
-| `drawGuess`             | tahmin eden / çizen    | `{ id }`                        | Çiz-tahmin sayfası yeniden çeker                                |
-| `gameInvite`            | davet edilen           | `{ game, inviteId, expiresAt }` | Kullanılmıyor: oyun açıkken `/games` socket'i her sayfada bağlı |
-| `gameInviteClosed`      | iki taraf              | `{ game, inviteId, reason }`    | Aynı                                                            |
+| Olay                    | Kime                   | Payload                         | Frontend tepkisi                                                                                          |
+| ----------------------- | ---------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `statusChanged`         | herkes                 | `{ currentState }`              | `/status` yeniden çekilir                                                                                 |
+| `questionsChanged`      | herkes                 | `{}`                            | Keşif soruları sayfası yeniden çeker                                                                      |
+| `discoveryAnswered`     | eş                     | `{ questionId }`                | Aynı                                                                                                      |
+| `newMessage`            | alıcı                  | `{ matchId }`                   | Sohbet geçmişi ve okunmamış sayısı yeniden çekilir                                                        |
+| `unreadCount`           | alıcı; okuyunca okuyan | `{ count }`                     | Okunmamış sayısı yeniden çekilir                                                                          |
+| `announcementPublished` | hedef kitle            | `{ id }`                        | Ana sayfa zilinin noktası ve duyurular sayfası yenilenir                                                  |
+| `drawGuess`             | tahmin eden / çizen    | `{ id }`                        | Çiz-tahmin sayfası yeniden çeker                                                                          |
+| `matchChanged`          | eşi değişen            | `{}`                            | Eski eşin çevrimdışı verisi silinir; eşleşme, sohbet, keşif, çizimler ve okunmamış sayısı yeniden çekilir |
+| `gameInvite`            | davet edilen           | `{ game, inviteId, expiresAt }` | Kullanılmıyor: oyun açıkken `/games` socket'i her sayfada bağlı                                           |
+| `gameInviteClosed`      | iki taraf              | `{ game, inviteId, reason }`    | Aynı                                                                                                      |
 
-Mock backend'de de var: sohbette eşin cevabı `newMessage` ve `unreadCount` gönderiyor, konsoldan `window.mockLive('statusChanged', { currentState: 'OVER' })` ile her olay denenebiliyor.
+Mock backend'de de var: sohbette eşin cevabı `newMessage` ve `unreadCount` gönderiyor, konsoldan `window.mockLive('statusChanged', { currentState: 'OVER' })` ile her olay denenebiliyor. `window.mockMatchChanged()` kullanıcıya boş sohbetli yeni bir eş verir.
 
 ## 6. Altyapı notları
 

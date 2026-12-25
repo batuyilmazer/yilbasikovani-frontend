@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,7 @@ beforeEach(() => {
   fake.emitWithAck.mockReset().mockReturnValue(new Promise(() => {}));
   fake.connected = false;
   vi.mocked(apiFetch).mockReset().mockResolvedValue({});
+  localStorage.clear();
   sessionStorage.setItem(CHAT_NOTICE.storageKey, 'true');
   Element.prototype.scrollTo = vi.fn();
   vi.mocked(getChatMessages)
@@ -179,6 +180,68 @@ describe('Chat', () => {
     expect(await screen.findByText('mesaj 4')).toBeInTheDocument();
     expect(getChatMessages).toHaveBeenLastCalledWith(100, 1);
     expect(screen.queryByRole('button', { name: 'Daha eski mesajlar' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a new partner', () => {
+  const failMessage = async (text: string) => {
+    fake.emitWithAck.mockResolvedValueOnce({ error: { code: 'RATE_LIMITED', message: 'slow down' } });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), `${text}{Enter}`);
+    await screen.findByText(/Gönderilemedi/);
+  };
+  const newHistory = () =>
+    vi.mocked(getChatMessages).mockResolvedValue(page([{ ...message('n1', 'new'), content: 'yeni eş' }]));
+  const expectOnlyNewChat = async () => {
+    expect(await screen.findByText('yeni eş')).toBeInTheDocument();
+    expect(screen.queryByText('mesaj 1')).not.toBeInTheDocument();
+    expect(screen.queryByText('eskiye')).not.toBeInTheDocument();
+    expect(screen.getByText('Eşin değişti. Yeni eşinle sohbet açılıyor.')).toBeInTheDocument();
+    serverSends('connect');
+    serverSends('joinedRoom', { matchId: 'm2' });
+    expect(screen.getByText('Eşin değişti. Artık yeni eşinle yazışıyorsun.')).toBeInTheDocument();
+    expect(getChatMessages).toHaveBeenCalledTimes(2);
+  };
+
+  it('starts the chat over when the server says the match changed', async () => {
+    await renderChat();
+    serverSends('joinedRoom', { matchId: 'm1' });
+    await failMessage('eskiye');
+    newHistory();
+    serverSends('error', { code: 'MATCH_CHANGED', message: 'changed' });
+    await expectOnlyNewChat();
+  });
+
+  it('starts over when a reconnect joins another match', async () => {
+    await renderChat();
+    serverSends('joinedRoom', { matchId: 'm1' });
+    await failMessage('eskiye');
+    newHistory();
+    serverSends('joinedRoom', { matchId: 'm2' });
+    await expectOnlyNewChat();
+  });
+
+  it('starts over when a message is refused because the match changed', async () => {
+    await renderChat();
+    serverSends('joinedRoom', { matchId: 'm1' });
+    newHistory();
+    fake.emitWithAck.mockResolvedValueOnce({ error: { code: 'MATCH_CHANGED', message: 'changed' } });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), 'eskiye{Enter}');
+    await expectOnlyNewChat();
+  });
+
+  it('notices a change since the last visit, but not on the first visit or a plain reconnect', async () => {
+    localStorage.setItem('chat:matchId:me', 'm1');
+    await renderChat();
+    serverSends('joinedRoom', { matchId: 'm1' });
+    expect(screen.queryByText(/Eşin değişti/)).not.toBeInTheDocument();
+    cleanup();
+
+    localStorage.setItem('chat:matchId:me', 'm0');
+    vi.mocked(getChatMessages).mockClear();
+    await renderChat();
+    newHistory();
+    serverSends('joinedRoom', { matchId: 'm2' });
+    await expectOnlyNewChat();
   });
 });
 

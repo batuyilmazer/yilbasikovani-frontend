@@ -5,6 +5,8 @@
 const DEFAULT_TITLE = 'Yılbaşı Kovanı';
 const ICON = '/favicon/android-chrome-192x192.png';
 const MESSAGE_SOURCE = 'yk-sw';
+// API_PERSONAL_CACHE in src/pwa/cacheNames.ts.
+const PERSONAL_CACHE = 'api-personal-v1';
 
 function readPayload(event) {
   if (!event.data) return {};
@@ -20,6 +22,8 @@ async function windowClients() {
 }
 
 async function handlePush(payload) {
+  // Possibly a new partner: the old one's match and chat must not come up on a slow connection.
+  if (payload.type === 'matchReady') await self.caches.delete(PERSONAL_CACHE).catch(() => {});
   const clients = await windowClients();
   // Open pages refetch the affected data (status, chat, questions) right away.
   clients.forEach((client) => client.postMessage({ source: MESSAGE_SOURCE, kind: 'push', payload }));

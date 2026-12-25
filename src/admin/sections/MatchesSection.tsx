@@ -66,6 +66,12 @@ function MatchDetail({ id }: { id: string }) {
       <dl className="admin-dl">
         <dt>Uyum puanı</dt>
         <dd>{formatScore(match.score)}</dd>
+        {match.endedAt && (
+          <>
+            <dt>Kapandı</dt>
+            <dd>{formatDateTime(match.endedAt)}</dd>
+          </>
+        )}
       </dl>
       <JsonView value={canWrite ? match : forObserver(match)} label="Eşleşme kaydı (cevaplar, raporlar)" />
       {canWrite && <Messages match={match} />}
@@ -74,22 +80,28 @@ function MatchDetail({ id }: { id: string }) {
 }
 
 /**
- * `GET /matches` (filter by participant), `GET /matches-with-score`, `GET /matches/:id` and its
+ * `GET /matches` (filter by participant; running ones, or closed ones with `ended=true`), `GET /matches-with-score`, `GET /matches/:id` and its
  * messages. Observers get neither the messages nor their count.
  */
 export function MatchesSection() {
   const canWrite = useCanWrite();
   const [byScore, setByScore] = useState(false);
   const [lowOnly, setLowOnly] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [participant, setParticipant] = useState('');
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const plain = usePaged(
     (page) =>
       adminFetch<Paged<AdminMatch>>('/matches', {
-        query: { participantId: filter || undefined, page, pageSize: PAGE_SIZE },
+        query: {
+          participantId: filter || undefined,
+          ended: ended ? 'true' : undefined,
+          page,
+          pageSize: PAGE_SIZE,
+        },
       }),
-    `plain:${filter}`
+    `plain:${filter}:${ended}`
   );
   const scored = usePaged(
     (page) =>
@@ -111,6 +123,19 @@ export function MatchesSection() {
           <label className="admin-check">
             <input type="checkbox" checked={lowOnly} onChange={(event) => setLowOnly(event.target.checked)} />
             Yalnızca düşük puanlılar
+          </label>
+        )}
+        {!byScore && (
+          <label className="admin-check">
+            <input
+              type="checkbox"
+              checked={ended}
+              onChange={(event) => {
+                setEnded(event.target.checked);
+                setSelected(null);
+              }}
+            />
+            Kapanmış eşleşmeler (yeniden eşleştirilenler)
           </label>
         )}
         {!byScore && (
@@ -153,6 +178,9 @@ export function MatchesSection() {
                       </button>
                       {match.participantA.user && (
                         <div className="admin-muted">{match.participantA.user.email}</div>
+                      )}
+                      {'endedAt' in match && match.endedAt && (
+                        <div className="admin-muted">Kapandı: {formatDateTime(match.endedAt)}</div>
                       )}
                     </td>
                     <td>
